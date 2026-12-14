@@ -42,7 +42,8 @@ public class CreateUsuarioHandler : IRequestHandler<CreateUsuarioRequest, Create
 
                 if (departamento is null)
                 {
-                    throw new InvalidOperationException($"Departamento {departamentoId} não encontrado.");
+                    throw new CreateUsuarioValidationException(
+                        "departamentoIds", ["Um dos departamentos selecionados não está mais disponível. Revise a seleção."]);
                 }
 
                 usuario.Departamentos.Add(departamento);

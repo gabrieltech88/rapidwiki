@@ -36,6 +36,7 @@ interface SidebarProps {
     collapsed?: boolean;
     onToggleCollapsed?: () => void;
     onClose?: () => void;
+    menuContainer?: HTMLElement | null;
 }
 
 function SidebarTooltip({ label, enabled, children }: {
@@ -139,7 +140,7 @@ function AccountMenu({ collapsed, onClose }: { collapsed: boolean; onClose?: () 
     );
 }
 
-export function Sidebar({ collapsed = false, onToggleCollapsed, onClose }: SidebarProps) {
+export function Sidebar({ collapsed = false, onToggleCollapsed, onClose, menuContainer }: SidebarProps) {
     const { hasRole } = useAuth();
     const { favorites, reloadFavorites } = useDepartmentFavorites();
     const [favoritesOpen, setFavoritesOpen] = useState(true);
@@ -228,7 +229,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onClose }: Sideb
                                     <span className={styles.itemLabel}>Criar</span>
                                     {!collapsed && <ChevronDown size={14} aria-hidden="true" />}
                                 </DropdownMenu.Trigger>
-                                <DropdownMenu.Portal>
+                                <DropdownMenu.Portal container={menuContainer}>
                                     <DropdownMenu.Content className={clsx(styles.accountMenu, styles.createMenu)}
                                         side={collapsed ? "right" : "bottom"} align="start" sideOffset={6}>
                                         {([

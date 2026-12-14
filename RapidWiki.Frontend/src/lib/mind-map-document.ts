@@ -64,8 +64,9 @@ export function addMindMapBranch(document: MindMapDocument, parent: MindMapNode,
 }
 
 export function removeMindMapBranch(document: MindMapDocument, id: string): MindMapDocument {
-    if (id === document.noCentralId) return document;
+    if (!document.nos.some(node => node.id === id)) return document;
 
+    const removesCenter = id === document.noCentralId;
     const removed = new Set<string>([id]);
     const pending = [id];
     while (pending.length) {
@@ -80,6 +81,8 @@ export function removeMindMapBranch(document: MindMapDocument, id: string): Mind
 
     return {
         ...document,
+        schemaVersion: removesCenter ? 2 : document.schemaVersion,
+        noCentralId: removesCenter ? null : document.noCentralId,
         nos: document.nos.filter(node => !removed.has(node.id)),
         conexoes: document.conexoes.filter(edge => !removed.has(edge.origemId ?? "") && !removed.has(edge.destinoId ?? "")),
     };

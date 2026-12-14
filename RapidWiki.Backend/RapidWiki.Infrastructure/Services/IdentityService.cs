@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using MySqlConnector;
 using RapidWiki.Application.Common.Dto;
+using RapidWiki.Application.CreateUsuario;
 using RapidWiki.Application.Interfaces;
 
 namespace RapidWiki.Infrastructure.Services;
@@ -23,26 +26,57 @@ public class IdentityService : IIdentityService
             EmailConfirmed = true
         };
 
-        var result = await _userManager.CreateAsync(identityUser, password);
+        IdentityResult result;
+        try
+        {
+            result = await _userManager.CreateAsync(identityUser, password);
+        }
+        catch (DbUpdateException error) when (
+            error.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry } duplicate &&
+            error.Entries.Any(entry => ReferenceEquals(entry.Entity, identityUser)) &&
+            duplicate.Message.Contains("UserNameIndex", StringComparison.Ordinal))
+        {
+            throw DuplicateEmail();
+        }
 
         if (!result.Succeeded)
         {
-            throw new InvalidOperationException(
-                string.Join(", ", result.Errors.Select(x => x.Description))
-            );
+            var codes = result.Errors.Select(error => error.Code).ToArray();
+            if (codes.Any(code => code is "DuplicateEmail" or "DuplicateUserName"))
+                throw DuplicateEmail();
+            if (codes.Any(code => code is "InvalidEmail" or "InvalidUserName"))
+                throw new CreateUsuarioValidationException("email", ["Informe um e-mail com caracteres aceitos pelo cadastro."]);
+
+            var policy = _userManager.Options.Password;
+            var messages = codes.Select(code => code switch
+            {
+                "PasswordTooShort" => $"Use pelo menos {policy.RequiredLength} caracteres.",
+                "PasswordRequiresUpper" => "Inclua uma letra maiúscula de A a Z.",
+                "PasswordRequiresLower" => "Inclua uma letra minúscula de a a z.",
+                "PasswordRequiresDigit" => "Inclua um número de 0 a 9.",
+                "PasswordRequiresNonAlphanumeric" => "Inclua um caractere especial, como ! ou @.",
+                "PasswordRequiresUniqueChars" => $"Use pelo menos {policy.RequiredUniqueChars} caracteres diferentes.",
+                _ => null
+            }).OfType<string>().ToArray();
+
+            if (messages.Length == codes.Length && messages.Length > 0)
+                throw new CreateUsuarioValidationException("password", messages);
+
+            throw new InvalidOperationException("O Identity não conseguiu criar a conta.");
         }
 
         var roleResult = await _userManager.AddToRoleAsync(identityUser, role);
 
         if (!roleResult.Succeeded)
         {
-            throw new InvalidOperationException(
-                string.Join(", ", roleResult.Errors.Select(x => x.Description))
-            );
+            throw new InvalidOperationException("O Identity não conseguiu atribuir a permissão inicial.");
         }
 
         return identityUser.Id;
     }
+
+    private static CreateUsuarioValidationException DuplicateEmail() =>
+        new("email", ["Já existe um usuário com este e-mail."], conflict: true);
 
     public async Task UpdateUsuarioAsync(Guid id, string email, string role)
     {

@@ -7,7 +7,7 @@
 
 
 .header {
-    margin-bottom: var(--spacing-xxl);
+    margin-bottom: var(--spacing-xl);
 }
 
 
@@ -89,15 +89,16 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-
-    margin-top: 14px;
+    gap: var(--spacing-sm);
+    margin-top: var(--spacing-lg);
+    padding-top: var(--spacing-md);
+    border-top: 1px solid var(--color-border-primary);
 }
 
 
 .paginationButton {
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
 
     display: flex;
     align-items: center;
@@ -139,36 +140,23 @@
 }
 
 
+.paginationButton:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
 .paginationInfo {
     min-width: 104px;
-    height: 32px;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-
-    padding: 0 10px;
-
-    border: 1px solid var(--color-border-primary);
-    border-radius: var(--radius-sm);
-
-    background-color: var(--color-background-secondary);
-
-    color: var(--color-text-muted);
-
-    font-size: 0.75rem;
+    color: var(--color-text-secondary);
+    font-size: 0.85rem;
+    text-align: center;
     white-space: nowrap;
 }
 
-
 .paginationInfo strong {
     color: var(--color-text-primary);
-
-    font-size: 0.78rem;
     font-weight: 600;
 }
-
 
 /* ============================= */
 /* Procedures                    */
@@ -176,6 +164,9 @@
 
 .sectionHeader {
     display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-xs) var(--spacing-md);
+    scroll-margin-top: var(--spacing-md);
     align-items: center;
     justify-content: space-between;
 
@@ -243,12 +234,13 @@
 /* Responsive                    */
 /* ============================= */
 
-@media (max-width: 640px) {
-    .header {
-        margin-bottom: var(--spacing-xl);
+@media (max-width: 1024px) {
+    .sectionHeader {
+        scroll-margin-top: calc(60px + var(--spacing-md));
     }
+}
 
-
+@media (max-width: 640px) {
     .header h1 {
         font-size: 1.65rem;
     }
@@ -261,11 +253,6 @@
 
     .search {
         padding: 10px 12px;
-    }
-
-
-    .pagination {
-        margin-top: 12px;
     }
 
 

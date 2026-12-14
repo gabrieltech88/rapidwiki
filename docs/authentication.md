@@ -4,6 +4,8 @@
 
 O ASP.NET Core Identity usa `IdentityUser<Guid>` e `IdentityRole<Guid>`, persistidos no MySQL. O perfil `Usuario` do domínio compartilha o GUID da conta de Identity e guarda nome, departamentos e `DeveAlterarSenha`. O login usa e-mail e senha. `AuthenticationService` trata `EmailConfirmed` como indicador de conta ativa. A administração de usuários atualiza esse campo para ativar ou desativar o login.
 
+O formulário administrativo de cadastro consulta as opções efetivas de senha do Identity e indica os requisitos atendidos durante a digitação. O Identity valida a senha no servidor quando a conta é criada. [Contratos de cadastro e política de senha](api.md#usuários)
+
 O `SignInManager` emite o cookie `RapidWiki.Auth`. A configuração usa `HttpOnly`, `SameSite=Lax`, `SecurePolicy=SameAsRequest` e validade do ticket de três horas. O login pede uma sessão não persistente. A SPA mantém o usuário no contexto React e deixa o navegador gerenciar o cookie, sem usar JWT no fluxo de login.
 
 ```mermaid

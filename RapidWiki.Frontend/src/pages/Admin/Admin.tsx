@@ -9,8 +9,12 @@ import {
 
 import {
     Building2,
+    Check,
     ChevronLeft,
     ChevronRight,
+    Circle,
+    Eye,
+    EyeOff,
     Pencil,
     Plus,
     Search,
@@ -31,9 +35,13 @@ import {
 
 import {
     createUser,
+    getCreateUserFieldErrors,
+    getPasswordPolicy,
     getUsers,
     updateUser,
     updateUserStatus,
+    type CreateUserFieldErrors,
+    type PasswordPolicy,
 } from "@/services/userService";
 
 import type {
@@ -88,9 +96,31 @@ const EMPTY_DEPARTMENT_FORM: DepartmentForm = {
     name: "",
 };
 
+function getPasswordRequirements(policy: PasswordPolicy, password: string) {
+    return [
+        { enabled: policy.requiredLength > 0, label: `Pelo menos ${policy.requiredLength} caracteres`,
+            met: password.length >= policy.requiredLength },
+        { enabled: policy.requireUppercase, label: "Uma letra maiúscula (A–Z)", met: /[A-Z]/.test(password) },
+        { enabled: policy.requireLowercase, label: "Uma letra minúscula (a–z)", met: /[a-z]/.test(password) },
+        { enabled: policy.requireDigit, label: "Um número (0–9)", met: /[0-9]/.test(password) },
+        { enabled: policy.requireNonAlphanumeric, label: "Um caractere especial (como ! ou @)",
+            met: /[^A-Za-z0-9]/.test(password) },
+        // O Identity conta unidades UTF-16, inclusive ao medir caracteres distintos.
+        { enabled: policy.requiredUniqueChars > 1, label: `Pelo menos ${policy.requiredUniqueChars} caracteres diferentes`,
+            met: new Set(password.split("")).size >= policy.requiredUniqueChars },
+    ].filter(requirement => requirement.enabled);
+}
+
+function UserFieldError({ id, message }: { id: string; message?: string }) {
+    return message ? <span className={styles.fieldError} id={id}>{message}</span> : null;
+}
 
 export function Admin() {
     const notify = useToast();
+    const [userFieldErrors, setUserFieldErrors] = useState<CreateUserFieldErrors>({});
+    const [passwordVisible, setPasswordVisible] = useState(false);
+    const [passwordPolicy, setPasswordPolicy] = useState<PasswordPolicy | null>();
+    const [passwordPolicyAttempt, setPasswordPolicyAttempt] = useState(0);
     const [
         activeTab,
         setActiveTab,
@@ -327,6 +357,23 @@ export function Admin() {
     }
 
 
+    const creatingUser = userModalOpen && !userForm.id;
+    const passwordRequirements = passwordPolicy ? getPasswordRequirements(passwordPolicy, userForm.password) : [];
+
+    useEffect(() => {
+        if (!creatingUser) return;
+
+        const request = new AbortController();
+        void getPasswordPolicy(request.signal)
+            .then(policy => {
+                if (!request.signal.aborted) setPasswordPolicy(policy);
+            })
+            .catch(() => {
+                if (!request.signal.aborted) setPasswordPolicy(null);
+            });
+        return () => request.abort();
+    }, [creatingUser, passwordPolicyAttempt]);
+
     function openCreateUser() {
         setUserForm({
             ...EMPTY_USER_FORM,
@@ -334,6 +381,9 @@ export function Admin() {
         });
 
         setUserError("");
+        setUserFieldErrors({});
+        setPasswordVisible(false);
+        setPasswordPolicy(undefined);
 
         setUserModalOpen(true);
     }
@@ -369,14 +419,30 @@ export function Admin() {
         });
 
         setUserError("");
+        setUserFieldErrors({});
 
         setUserModalOpen(true);
     }
 
 
+    function clearUserFieldError(field: keyof CreateUserFieldErrors) {
+        setUserFieldErrors(current => {
+            if (!current[field]) return current;
+            const next = { ...current };
+            delete next[field];
+            return next;
+        });
+    }
+
+    function updateUserField<Field extends keyof CreateUserFieldErrors>(field: Field, value: UserForm[Field]) {
+        setUserForm(current => ({ ...current, [field]: value }));
+        clearUserFieldError(field);
+    }
+
     function toggleDepartment(
         departmentId: string
     ) {
+        clearUserFieldError("departmentIds");
         setUserForm(
             (current) => {
                 const exists =
@@ -404,9 +470,29 @@ export function Admin() {
     }
 
 
-    async function handleSaveUser() {
+    async function handleSaveUser(form: HTMLFormElement) {
         if (savingUser) return;
-        if (
+        if (!userForm.id) {
+            if (!passwordPolicy) return;
+
+            const errors: CreateUserFieldErrors = {};
+            const emailInput = form.elements.namedItem("email");
+            if (!userForm.name.trim()) errors.name = "Informe o nome do usuário.";
+            if (!userForm.email.trim() || (emailInput instanceof HTMLInputElement && emailInput.validity.typeMismatch))
+                errors.email = "Informe um e-mail válido.";
+            // Ao contrário de \s no JavaScript, o Identity considera U+0085 espaço e U+FEFF conteúdo.
+            if (!/[^\s\u0085]/u.test(userForm.password) && !userForm.password.includes("\uFEFF"))
+                errors.password = "Informe a senha inicial.";
+            else if (passwordRequirements.some(requirement => !requirement.met))
+                errors.password = "Atenda aos requisitos da senha indicados abaixo.";
+            if (!userForm.departmentIds.length) errors.departmentIds = "Selecione pelo menos um departamento.";
+
+            setUserFieldErrors(errors);
+            if (Object.keys(errors).length) {
+                notify({ type: "error", message: "Revise os campos destacados para criar o usuário." });
+                return;
+            }
+        } else if (
             !userForm.name.trim() ||
             !userForm.email.trim()
         ) {
@@ -424,18 +510,6 @@ export function Admin() {
         ) {
             setUserError(
                 "Selecione pelo menos um departamento."
-            );
-
-            return;
-        }
-
-
-        if (
-            !userForm.id &&
-            !userForm.password
-        ) {
-            setUserError(
-                "Informe uma senha para o novo usuário."
             );
 
             return;
@@ -510,12 +584,20 @@ export function Admin() {
                 false
             );
         } catch (error) {
+            if (!userForm.id) {
+                const errors = getCreateUserFieldErrors(error);
+                if (Object.keys(errors).length) {
+                    setUserFieldErrors(errors);
+                    notify({ type: "error", message: "Revise os campos destacados para criar o usuário." });
+                    return;
+                }
+            }
             const message = getOperationError(
                 error,
                 userForm.id ? "Não foi possível atualizar o usuário." : "Não foi possível criar o usuário.",
             );
             if (message) {
-                setUserError(message);
+                if (userForm.id) setUserError(message);
                 notify({ type: "error", message });
             }
         } finally {
@@ -920,7 +1002,7 @@ export function Admin() {
                                             {
                                                 user.role
                                             }
-                                            {user.manager && " · Gerente"}
+                                            {user.manager && " · Validador de GMUD"}
                                         </span>
 
 
@@ -1202,10 +1284,13 @@ export function Admin() {
                         }
                     }}
                 >
-                    <div
-                        className={
-                            styles.modal
-                        }
+                    <form
+                        className={styles.modal}
+                        noValidate
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            void handleSaveUser(event.currentTarget);
+                        }}
                         onMouseDown={(
                             event
                         ) =>
@@ -1257,132 +1342,90 @@ export function Admin() {
                                 styles.form
                             }
                         >
-                            <label>
-                                Nome
-
-                                <input
-                                    value={
-                                        userForm.name
-                                    }
-                                    onChange={(
-                                        event
-                                    ) =>
-                                        setUserForm(
-                                            (
-                                                current
-                                            ) => ({
-                                                ...current,
-
-                                                name:
-                                                    event
-                                                        .target
-                                                        .value,
-                                            })
-                                        )
-                                    }
+                            <div className={styles.label}>
+                                <label htmlFor="admin-user-name">Nome</label>
+                                <input id="admin-user-name" name="name" autoComplete="off" required
+                                    value={userForm.name}
+                                    onChange={event => updateUserField("name", event.target.value)}
                                     placeholder="Nome do usuário"
+                                    aria-invalid={Boolean(userFieldErrors.name)}
+                                    aria-describedby={userFieldErrors.name ? "new-user-name-error" : undefined}
                                 />
-                            </label>
+                                <UserFieldError id="new-user-name-error" message={userFieldErrors.name} />
+                            </div>
 
-
-                            <label>
-                                E-mail
-
-                                <input
-                                    type="email"
-                                    value={
-                                        userForm.email
-                                    }
-                                    onChange={(
-                                        event
-                                    ) =>
-                                        setUserForm(
-                                            (
-                                                current
-                                            ) => ({
-                                                ...current,
-
-                                                email:
-                                                    event
-                                                        .target
-                                                        .value,
-                                            })
-                                        )
-                                    }
+                            <div className={styles.label}>
+                                <label htmlFor="admin-user-email">E-mail</label>
+                                <input id="admin-user-email" name="email" type="email" autoComplete="off" required
+                                    value={userForm.email}
+                                    onChange={event => updateUserField("email", event.target.value)}
                                     placeholder="usuario@empresa.com"
+                                    aria-invalid={Boolean(userFieldErrors.email)}
+                                    aria-describedby={userFieldErrors.email ? "new-user-email-error" : undefined}
                                 />
-                            </label>
-
+                                <UserFieldError id="new-user-email-error" message={userFieldErrors.email} />
+                            </div>
 
                             {!userForm.id && (
-                                <label>
-                                    Senha
-
-                                    <input
-                                        type="password"
-                                        value={
-                                            userForm.password
-                                        }
-                                        onChange={(
-                                            event
-                                        ) =>
-                                            setUserForm(
-                                                (
-                                                    current
-                                                ) => ({
-                                                    ...current,
-
-                                                    password:
-                                                        event
-                                                            .target
-                                                            .value,
-                                                })
-                                            )
-                                        }
-                                        placeholder="Senha inicial"
-                                    />
-                                </label>
+                                <div className={styles.passwordField}>
+                                    <label className={styles.label} htmlFor="new-user-password">Senha</label>
+                                    <div className={styles.passwordInput}>
+                                        <input id="new-user-password" name="password"
+                                            type={passwordVisible ? "text" : "password"} autoComplete="new-password" required
+                                            value={userForm.password}
+                                            onChange={event => updateUserField("password", event.target.value)}
+                                            placeholder="Senha inicial"
+                                            aria-invalid={Boolean(userFieldErrors.password)}
+                                            aria-describedby={userFieldErrors.password
+                                                ? "new-user-password-error new-user-password-requirements"
+                                                : "new-user-password-requirements"}
+                                        />
+                                        <button type="button" className={styles.passwordToggle}
+                                            onClick={() => setPasswordVisible(visible => !visible)}
+                                            aria-label={passwordVisible ? "Ocultar senha" : "Mostrar senha"}
+                                            aria-controls="new-user-password">
+                                            {passwordVisible ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                                        </button>
+                                    </div>
+                                    <UserFieldError id="new-user-password-error" message={userFieldErrors.password} />
+                                    <div className={styles.passwordRequirements} id="new-user-password-requirements">
+                                        {passwordPolicy === undefined && <span role="status">Carregando requisitos da senha…</span>}
+                                        {passwordPolicy === null && (
+                                            <div>
+                                                Não foi possível carregar os requisitos da senha.{" "}
+                                                <button type="button" className={styles.retryPolicy} onClick={() => {
+                                                    setPasswordPolicy(undefined);
+                                                    setPasswordPolicyAttempt(attempt => attempt + 1);
+                                                }}>Tentar novamente</button>
+                                            </div>
+                                        )}
+                                        {passwordRequirements.length > 0 && (
+                                            <ul aria-label="Requisitos da senha">
+                                                {passwordRequirements.map(({ label, met }) => (
+                                                    <li key={label} data-met={met}>
+                                                        {met ? <Check size={14} aria-hidden="true" /> : <Circle size={12} aria-hidden="true" />}
+                                                        <span className={styles.visuallyHidden}>{met ? "Atendido: " : "Pendente: "}</span>
+                                                        {label}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </div>
+                                </div>
                             )}
 
-
-                            <label>
-                                Permissão
-
-                                <select
-                                    value={
-                                        userForm.role
-                                    }
-                                    onChange={(
-                                        event
-                                    ) =>
-                                        setUserForm(
-                                            (
-                                                current
-                                            ) => ({
-                                                ...current,
-
-                                                role:
-                                                    event
-                                                        .target
-                                                        .value as UserRole,
-                                            })
-                                        )
-                                    }
-                                >
-                                    <option value="User">
-                                        User
-                                    </option>
-
-                                    <option value="Editor">
-                                        Editor
-                                    </option>
-
-                                    <option value="Admin">
-                                        Admin
-                                    </option>
+                            <div className={styles.label}>
+                                <label htmlFor="admin-user-role">Permissão</label>
+                                <select id="admin-user-role" name="role" value={userForm.role}
+                                    onChange={event => updateUserField("role", event.target.value as UserRole)}
+                                    aria-invalid={Boolean(userFieldErrors.role)}
+                                    aria-describedby={userFieldErrors.role ? "new-user-role-error" : undefined}>
+                                    <option value="User">User</option>
+                                    <option value="Editor">Editor</option>
+                                    <option value="Admin">Admin</option>
                                 </select>
-                            </label>
-
+                                <UserFieldError id="new-user-role-error" message={userFieldErrors.role} />
+                            </div>
 
                             {/* Fora de .form > label, que empilha rótulo e campo. */}
                             <div>
@@ -1399,22 +1442,20 @@ export function Admin() {
                                     />
 
                                     <span>
-                                        Gerente (aprova GMUD emergencial)
+                                        Validador de GMUD
                                     </span>
                                 </label>
                             </div>
 
 
                             <div
-                                className={
-                                    styles.departmentSelector
-                                }
+                                className={styles.departmentSelector}
+                                role="group"
+                                aria-labelledby="user-departments-label"
+                                aria-invalid={Boolean(userFieldErrors.departmentIds)}
+                                aria-describedby={userFieldErrors.departmentIds ? "new-user-departments-error" : undefined}
                             >
-                                <span
-                                    className={
-                                        styles.label
-                                    }
-                                >
+                                <span id="user-departments-label" className={styles.label}>
                                     Departamentos
                                 </span>
 
@@ -1456,10 +1497,10 @@ export function Admin() {
                                         )
                                     )}
                                 </div>
+                                <UserFieldError id="new-user-departments-error" message={userFieldErrors.departmentIds} />
                             </div>
 
-
-                            {userError && (
+                            {userForm.id && userError && (
                                 <div
                                     className={
                                         styles.error
@@ -1496,16 +1537,9 @@ export function Admin() {
                             </button>
 
                             <button
-                                type="button"
-                                className={
-                                    styles.primaryButton
-                                }
-                                disabled={
-                                    savingUser
-                                }
-                                onClick={
-                                    handleSaveUser
-                                }
+                                type="submit"
+                                className={styles.primaryButton}
+                                disabled={savingUser || (!userForm.id && !passwordPolicy)}
                             >
                                 {savingUser
                                     ? "Salvando..."
@@ -1514,7 +1548,7 @@ export function Admin() {
                                       : "Criar usuário"}
                             </button>
                         </div>
-                    </div>
+                    </form>
                 </div>
             )}
 
