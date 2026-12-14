@@ -148,9 +148,26 @@
 .favoritesList {
     overflow: auto;
     overscroll-behavior-y: contain;
-    scrollbar-width: thin;
 }
 
+.navigation,
+.favoritesList,
+.accountMenu {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-text-muted) transparent;
+}
+
+@supports not (scrollbar-color: auto) {
+    :is(.navigation, .favoritesList, .accountMenu)::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+
+    :is(.navigation, .favoritesList, .accountMenu)::-webkit-scrollbar-thumb {
+        border-radius: var(--radius-sm);
+        background-color: var(--color-text-muted);
+    }
+}
 .hasFavorites:not([hidden]) {
     min-height: min(95px, 25dvh);
 }

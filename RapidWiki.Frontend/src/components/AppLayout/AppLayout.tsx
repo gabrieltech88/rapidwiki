@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Menu } from "lucide-react";
 import { Outlet } from "react-router";
 import clsx from "clsx";
@@ -21,7 +21,7 @@ function isMobileLayout() {
 }
 
 function MobileNavigation() {
-    const dialog = useRef<HTMLDialogElement>(null);
+    const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
     const [isOpen, setIsOpen] = useState(false);
 
     useEffect(() => {
@@ -38,7 +38,7 @@ function MobileNavigation() {
     }, [isOpen]);
 
     function closeSidebar() {
-        dialog.current?.close();
+        dialog?.close();
     }
 
     return (
@@ -51,7 +51,7 @@ function MobileNavigation() {
                     aria-controls="mobile-navigation"
                     aria-expanded={isOpen}
                     onClick={() => {
-                        dialog.current?.showModal();
+                        dialog?.showModal();
                         setIsOpen(true);
                     }}
                 >
@@ -62,7 +62,7 @@ function MobileNavigation() {
 
             <dialog
                 id="mobile-navigation"
-                ref={dialog}
+                ref={setDialog}
                 className={styles.mobileDrawer}
                 aria-label="Menu da RapidWiki"
                 onClose={() => setIsOpen(false)}
@@ -72,7 +72,7 @@ function MobileNavigation() {
                     }
                 }}
             >
-                <Sidebar onClose={closeSidebar} />
+                <Sidebar onClose={closeSidebar} menuContainer={dialog} />
             </dialog>
         </>
     );

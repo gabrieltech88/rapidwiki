@@ -45,6 +45,8 @@ Endereços sem rota exibem a página **Página não encontrada**, com um link pa
 
 A Sidebar reúne Acesso rápido, GMUD, Favoritos, Gerenciamento para administradores e o menu de conta com tema e logout. A seção GMUD mostra **Nova GMUD** para `Editor` e `Admin` e **GMUDs** para todos. No desktop, a Sidebar pode ser recolhida para uma barra de ícones. Em telas menores, abre como um painel modal. Os favoritos podem ser recolhidos e têm rolagem própria. Os cards de departamentos e os favoritos oferecem atalhos para Procedimentos, Mapas mentais e Arquivos. O menu **Criar** reutiliza os formulários existentes para procedimentos, mapas mentais e envio de arquivos, conforme o perfil. Em uma rota de departamento, o formulário usa esse departamento como seleção inicial após confirmar que ele é elegível.
 
+No mobile, o menu **Criar** abre dentro do diálogo da Sidebar para receber toque e foco enquanto o painel está aberto. Na Base de Conhecimento, a paginação aparece abaixo da listagem quando há mais de uma página. A navegação entre páginas leva o foco e a rolagem de volta ao cabeçalho da listagem.
+
 Em Favoritos, o título e os departamentos usam cores neutras. Os chevrons indicam a expansão e a cor de destaque identifica o atalho da página ativa.
 
 O catálogo usa a listagem de departamentos acessíveis da API. `DepartmentFavoritesProvider` é montado no layout protegido com a chave da conta autenticada e consulta os favoritos da sessão. Após a confirmação da API, atualiza a estrela no catálogo e os atalhos da Sidebar usando o mesmo estado. Logout e troca de conta descartam esse estado. A preferência fica no MySQL e é recuperada ao iniciar outra sessão.
