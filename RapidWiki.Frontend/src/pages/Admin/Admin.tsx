@@ -1342,9 +1342,9 @@ export function Admin() {
                                 styles.form
                             }
                         >
-                            <label>
-                                Nome
-                                <input name="name" autoComplete="off" required
+                            <div className={styles.label}>
+                                <label htmlFor="admin-user-name">Nome</label>
+                                <input id="admin-user-name" name="name" autoComplete="off" required
                                     value={userForm.name}
                                     onChange={event => updateUserField("name", event.target.value)}
                                     placeholder="Nome do usuário"
@@ -1352,11 +1352,11 @@ export function Admin() {
                                     aria-describedby={userFieldErrors.name ? "new-user-name-error" : undefined}
                                 />
                                 <UserFieldError id="new-user-name-error" message={userFieldErrors.name} />
-                            </label>
+                            </div>
 
-                            <label>
-                                E-mail
-                                <input name="email" type="email" autoComplete="off" required
+                            <div className={styles.label}>
+                                <label htmlFor="admin-user-email">E-mail</label>
+                                <input id="admin-user-email" name="email" type="email" autoComplete="off" required
                                     value={userForm.email}
                                     onChange={event => updateUserField("email", event.target.value)}
                                     placeholder="usuario@empresa.com"
@@ -1364,7 +1364,7 @@ export function Admin() {
                                     aria-describedby={userFieldErrors.email ? "new-user-email-error" : undefined}
                                 />
                                 <UserFieldError id="new-user-email-error" message={userFieldErrors.email} />
-                            </label>
+                            </div>
 
                             {!userForm.id && (
                                 <div className={styles.passwordField}>
@@ -1414,9 +1414,9 @@ export function Admin() {
                                 </div>
                             )}
 
-                            <label>
-                                Permissão
-                                <select name="role" value={userForm.role}
+                            <div className={styles.label}>
+                                <label htmlFor="admin-user-role">Permissão</label>
+                                <select id="admin-user-role" name="role" value={userForm.role}
                                     onChange={event => updateUserField("role", event.target.value as UserRole)}
                                     aria-invalid={Boolean(userFieldErrors.role)}
                                     aria-describedby={userFieldErrors.role ? "new-user-role-error" : undefined}>
@@ -1425,7 +1425,7 @@ export function Admin() {
                                     <option value="Admin">Admin</option>
                                 </select>
                                 <UserFieldError id="new-user-role-error" message={userFieldErrors.role} />
-                            </label>
+                            </div>
 
                             {/* Fora de .form > label, que empilha rótulo e campo. */}
                             <div>

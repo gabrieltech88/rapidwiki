@@ -23,6 +23,7 @@ import styles from "./Home.module.css";
 
 export function Home() {
     const listStart = useRef<HTMLDivElement>(null);
+    const returnToList = useRef(false);
     const [search, setSearch] =
         useState("");
 
@@ -105,10 +106,18 @@ export function Home() {
         search,
     ]);
 
+    useEffect(() => {
+        if (loading || !returnToList.current) return;
+
+        returnToList.current = false;
+        listStart.current?.focus({ preventScroll: true });
+        listStart.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    }, [loading]);
 
     function handleSearchChange(
         value: string
     ) {
+        returnToList.current = false;
         setLoading(true);
         setSearch(value);
         setPage(1);
@@ -118,10 +127,9 @@ export function Home() {
     function goToPage(nextPage: number) {
         if (loading || nextPage < 1 || nextPage > totalPages) return;
 
+        returnToList.current = true;
         setLoading(true);
         setPage(nextPage);
-        listStart.current?.focus({ preventScroll: true });
-        listStart.current?.scrollIntoView({ block: "start" });
     }
 
     return (
