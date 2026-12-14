@@ -31,8 +31,8 @@ internal static class GmudSuporte
     }
 
     /// <summary>
-    /// Confere se o responsável técnico e os executores são usuários ativos e se os validadores são
-    /// usuários ativos com perfil Editor ou Admin.
+    /// Confere se o responsável técnico, os executores e os usuários avisados na comunicação são usuários ativos
+    /// e se os validadores são usuários ativos com perfil Editor ou Admin.
     /// </summary>
     public static async Task ValidarReferenciasAsync(
         DadosGmud dados,
@@ -51,6 +51,22 @@ internal static class GmudSuporte
             if (pessoas.Any(id => !ativos.Contains(id)))
             {
                 throw new GmudOperacaoInvalidaException("O responsável técnico e os executores precisam ser usuários ativos da wiki.");
+            }
+        }
+
+        var avisados = dados.Comunicacoes
+            .Select(comunicacao => comunicacao?.UsuarioId)
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+
+        if (avisados.Count > 0)
+        {
+            var ativos = await usuarioRepository.GetIdsAtivosAsync(avisados, cancellationToken);
+
+            if (avisados.Any(id => !ativos.Contains(id)))
+            {
+                throw new GmudOperacaoInvalidaException("Os usuários avisados na comunicação precisam ser usuários ativos da wiki.");
             }
         }
 

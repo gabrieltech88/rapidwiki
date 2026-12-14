@@ -38,6 +38,7 @@ import {
     getCreateUserFieldErrors,
     getPasswordPolicy,
     getUsers,
+    PHONE_MAX_LENGTH,
     updateUser,
     updateUserStatus,
     type CreateUserFieldErrors,
@@ -66,6 +67,7 @@ interface UserForm {
 
     name: string;
     email: string;
+    phone: string;
     password: string;
 
     role: UserRole;
@@ -85,6 +87,7 @@ interface DepartmentForm {
 const EMPTY_USER_FORM: UserForm = {
     name: "",
     email: "",
+    phone: "",
     password: "",
     role: "User",
     manager: false,
@@ -402,6 +405,9 @@ export function Admin() {
             email:
                 user.email,
 
+            phone:
+                user.phone,
+
             password:
                 "",
 
@@ -532,6 +538,9 @@ export function Admin() {
                     email:
                         userForm.email.trim(),
 
+                    phone:
+                        userForm.phone.trim(),
+
                     role:
                         userForm.role,
 
@@ -555,6 +564,9 @@ export function Admin() {
 
                     email:
                         userForm.email.trim(),
+
+                    phone:
+                        userForm.phone.trim(),
 
                     password:
                         userForm.password,
@@ -1364,6 +1376,19 @@ export function Admin() {
                                     aria-describedby={userFieldErrors.email ? "new-user-email-error" : undefined}
                                 />
                                 <UserFieldError id="new-user-email-error" message={userFieldErrors.email} />
+                            </div>
+
+                            <div className={styles.label}>
+                                <label htmlFor="admin-user-phone">Telefone (opcional)</label>
+                                <input id="admin-user-phone" name="phone" type="tel" autoComplete="off"
+                                    maxLength={PHONE_MAX_LENGTH}
+                                    value={userForm.phone}
+                                    onChange={event => updateUserField("phone", event.target.value)}
+                                    placeholder="(00) 00000-0000"
+                                    aria-invalid={Boolean(userFieldErrors.phone)}
+                                    aria-describedby={userFieldErrors.phone ? "new-user-phone-error" : undefined}
+                                />
+                                <UserFieldError id="new-user-phone-error" message={userFieldErrors.phone} />
                             </div>
 
                             {!userForm.id && (

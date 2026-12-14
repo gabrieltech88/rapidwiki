@@ -24,13 +24,13 @@ Prefixo `/app/v1/auth`. Todas estas rotas exigem `Admin`.
 | --- | --- | --- |
 | `GET /get_users` | Query `page` (padrão 1), `search` opcional por nome | `200`, página de usuários |
 | `GET /password_policy` | — | `200`, `{requiredLength, requiredUniqueChars, requireNonAlphanumeric, requireLowercase, requireUppercase, requireDigit}` |
-| `POST /create_user` | `{nome, email, password, departamentoIds, role, gerente}` | `201`, `{id}` |
-| `PUT /update_user` | `{id, nome, email, departamentosIds, role, gerente?}` | `200`, GUID do usuário como string |
+| `POST /create_user` | `{nome, email, telefone?, password, departamentoIds, role, gerente}` | `201`, `{id}` |
+| `PUT /update_user` | `{id, nome, email, telefone?, departamentosIds, role, gerente?}` | `200`, GUID do usuário como string |
 | `PUT /update_user_status` | `{id, ativo}` | `204` |
 
-O item de usuário contém `id`, `nome`, `email`, `role`, `ativo`, `gerente` e `departamentos`, com `{id, nome}` em cada vínculo. `gerente` marca quem aprova GMUD emergencial. Na criação, o padrão é `false`. Na atualização, omitir o campo preserva o valor existente e enviar `true` ou `false` atribui ou remove a marca. A criação usa `departamentoIds` (array de GUIDs, vazio por padrão). A atualização usa `departamentosIds` (array de GUIDs com pelo menos um departamento).
+O item de usuário contém `id`, `nome`, `email`, `telefone`, `role`, `ativo`, `gerente` e `departamentos`, com `{id, nome}` em cada vínculo. `gerente` marca quem aprova GMUD emergencial. Na criação, o padrão é `false`. Na atualização, omitir o campo preserva o valor existente e enviar `true` ou `false` atribui ou remove a marca. `telefone` é texto livre e opcional (fixo, celular ou ramal), com até 30 caracteres; vazio é gravado como `null` em `AspNetUsers.PhoneNumber`. Na atualização, omitir `telefone` apaga o valor. Acima do limite, as duas rotas respondem `400` com o erro em `telefone`. A criação usa `departamentoIds` (array de GUIDs, vazio por padrão). A atualização usa `departamentosIds` (array de GUIDs com pelo menos um departamento).
 
-A política de senha vem das opções efetivas do ASP.NET Core Identity, que valida a senha no cadastro. `POST /create_user` retorna `400` para dados inválidos, inclusive senha e departamento, e `409` para e-mail já cadastrado. Esses erros retornam `ValidationProblemDetails` com `type` igual a `urn:rapidwiki:create-user-validation` e mensagens em português em `errors`, indexadas por `nome`, `email`, `password`, `role` ou `departamentoIds`. Erros de leitura do JSON usam a resposta padrão de validação do ASP.NET Core. Falhas inesperadas retornam `500` com uma mensagem genérica.
+A política de senha vem das opções efetivas do ASP.NET Core Identity, que valida a senha no cadastro. `POST /create_user` retorna `400` para dados inválidos, inclusive senha e departamento, e `409` para e-mail já cadastrado. Esses erros retornam `ValidationProblemDetails` com `type` igual a `urn:rapidwiki:create-user-validation` e mensagens em português em `errors`, indexadas por `nome`, `email`, `telefone`, `password`, `role` ou `departamentoIds`. Erros de leitura do JSON usam a resposta padrão de validação do ASP.NET Core. Falhas inesperadas retornam `500` com uma mensagem genérica.
 
 ## Departamentos
 
@@ -111,7 +111,7 @@ Prefixo `/app/v1/gmud`. O processo, os papéis e as regras estão em [GMUD](gmud
 | `GET /get_gmuds` | Sessão | Query `page`, `search` (código ou título), `status`, `tipo`, `ambiente` (texto de `get_ambientes`), `de` e `ate` | `200`, página de GMUDs |
 | `GET /get_gmud_by_id/{id}` | Sessão | GUID na rota | `200`, detalhe com regras e ações do usuário |
 | `GET /{id}/pdf` | Sessão com acesso ao detalhe | GUID na rota, qualquer status | `200`, PDF para download |
-| `GET /get_usuarios` | Gestor | — | `200`, lista de `{id, nome, gestor}` dos usuários ativos; `gestor` indica `Admin` ou `Editor`, quem pode ser validador |
+| `GET /get_usuarios` | Gestor | — | `200`, lista de `{id, nome, gestor, email, telefone}` dos usuários ativos; `gestor` indica `Admin` ou `Editor`, quem pode ser validador; `email` e `telefone` (`null` se não cadastrado) preenchem o contato da comunicação |
 | `GET /get_ambientes` | Sessão | — | `200`, lista fixa de ambientes afetados (texto) |
 | `POST /create_gmud` | Gestor | Formulário da GMUD e `gmudOrigemId` opcional (GMUD concluída corrigida por esta) | `201`, GUID da GMUD como string |
 | `PUT /update_gmud` | Gestor (solicitante) | Formulário da GMUD mais `id` | `200`, GUID da GMUD como string |
@@ -146,6 +146,7 @@ O endpoint `GET /app/v1/gmud/{id}/pdf` reutiliza a consulta de detalhe e exporta
   "justificativa": "Equipamento sem suporte do fabricante.",
   "protocolosIxc": ["123456"],
   "ambientesAfetados": ["INFRAESTRUTURA - POP", "SISTEMA - IXC"],
+  "documentacoes": ["https://docs.exemplo.test/troca-roteador-centro"],
   "haveraIndisponibilidade": true,
   "duracaoIndisponibilidadeMinutos": 90,
   "impactaClientes": true,
@@ -166,11 +167,14 @@ O endpoint `GET /app/v1/gmud/{id}/pdf` reutiliza a consulta de detalhe e exporta
   "validadorIds": ["22222222-2222-4222-8222-222222222222"],
   "recursosNecessarios": "Roteador novo, cabos e console serial.",
   "passosExecucao": [{"descricao": "Salvar a configuração atual", "responsavel": "Equipe de redes"}],
-  "comunicacoes": [{"parte": "Clientes do site Centro", "contato": "Central de atendimento", "canal": "Email", "momento": "Antes"}]
+  "comunicacoes": [
+    {"parte": "Clientes do site Centro", "contato": "Central de atendimento", "canal": "Email", "momento": "Antes", "usuarioId": null},
+    {"parte": "Fulano de Tal", "contato": "(00) 00000-0000", "canal": "WhatsApp", "momento": "Inicio", "usuarioId": "66666666-6666-4666-8666-666666666666"}
+  ]
 }
 ```
 
-Valores aceitos: `tipo` `Normal` ou `Emergencial`; `prioridade` `Baixa`, `Media`, `Alta` ou `Critica`; `ambientesAfetados` só textos de `GET /get_ambientes` (repetidos são ignorados e a ordem segue a lista); `protocolosIxc` com até 50 caracteres cada (vazios e repetidos são ignorados); `risco` `Baixo`, `Medio` ou `Alto`; `duracaoIndisponibilidadeMinutos` em minutos, múltiplo de 30 para enviar; `canal` `Email`, `Telefone`, `WhatsApp` ou `Chamado`; `momento` `Antes`, `Inicio`, `Fim` ou `Rollback`. Só o título é obrigatório para salvar o rascunho; as demais exigências são as regras de envio. A criação e a edição recusam com `400` ambientes fora da lista, responsável técnico ou executor que não seja usuário ativo e validador que não seja usuário ativo com perfil `Admin` ou `Editor`. Executores e validadores repetidos são guardados uma vez.
+Valores aceitos: `tipo` `Normal` ou `Emergencial`; `prioridade` `Baixa`, `Media`, `Alta` ou `Critica`; `ambientesAfetados` só textos de `GET /get_ambientes` (repetidos são ignorados e a ordem segue a lista); `protocolosIxc` com até 50 caracteres cada (vazios e repetidos são ignorados); `documentacoes` com endereços absolutos `http` ou `https` de até 2048 caracteres cada (vazios e repetidos são ignorados); `usuarioId` da comunicação opcional, ligando a parte a um usuário ativo da wiki (o `contato` continua sendo o texto enviado); `risco` `Baixo`, `Medio` ou `Alto`; `duracaoIndisponibilidadeMinutos` em minutos, múltiplo de 30 para enviar; `canal` `Email`, `Telefone`, `WhatsApp` ou `Chamado`; `momento` `Antes`, `Inicio`, `Fim` ou `Rollback`. Só o título é obrigatório para salvar o rascunho; as demais exigências são as regras de envio. A criação e a edição recusam com `400` ambientes fora da lista, responsável técnico, executor ou usuário avisado na comunicação que não seja usuário ativo, link de documentação inválido e validador que não seja usuário ativo com perfil `Admin` ou `Editor`. Executores e validadores repetidos são guardados uma vez.
 
 ### Detalhe
 
@@ -184,7 +188,7 @@ O detalhe traz todos os campos do formulário, com `solicitante`, `responsavelTe
 | `ocorrencias[]` | `id`, `tipo`, `descricao`, `departamento` (`{id, nome}` ou `null`), `registradaPor`, `registradaEm` |
 | `validadores[]` | `id`, `usuario` (`{id, nome}`), `statusValidacao` (`Pendente`, `DeAcordo` ou `NaoDeAcordo`), `observacaoValidacao`, `validadoEm`, `statusAvaliacao` (`Pendente`, `SemRessalvas` ou `ComRessalvas`), `comentarioAvaliacao`, `avaliadoEm` |
 | `passosExecucao[]` | `id`, `ordem`, `descricao`, `responsavel`, `status`, `executadoEm`, `executadoPor` |
-| `comunicacoes[]` | `id`, `ordem`, `parte`, `contato`, `canal`, `momento`, `enviada`, `enviadaEm`, `enviadaPor` |
+| `comunicacoes[]` | `id`, `ordem`, `parte`, `contato`, `canal`, `momento`, `usuarioId`, `enviada`, `enviadaEm`, `enviadaPor` |
 | `historico[]` | `id`, `acao`, `papel` (`Solicitante`, `Gerente`, `ResponsavelTecnico`, `Executor` ou `Validador`), `statusAnterior`, `statusNovo`, `comentario`, `data`, `usuario` |
 | `regrasEnvio[]`, `regrasValidacao[]`, `regrasEncerramento[]`, `regrasConclusao[]` | `{codigo, etapa, descricao, situacao, mensagem}`; `situacao` é `Ok`, `Erro`, `Alerta` ou `NaoAplicavel`. As de validação (V01) vêm em `EmValidacao`; as de encerramento (F), em `EmExecucao`; as de conclusão (C01, C02), em `EmExecucao` e `ValidacaoExecucao` |
 | `acoes` | `podeEditar`, `podeExcluir`, `podeEnviar`, `podeCancelar`, `podeValidar`, `podeAprovarEmergencial`, `podeIniciarExecucao`, `podeRegistrarPassos`, `podeRegistrarComunicacoes`, `podeEncerrarExecucao`, `podeAvaliar`, `podeRegistrarOcorrencia` e `podeCriarCorrecao`, calculados para o usuário da sessão |
@@ -197,7 +201,7 @@ O item da lista contém `id`, `codigo`, `titulo`, `tipo`, `prioridade`, `status`
 
 | Código | Situação |
 | --- | --- |
-| `400` | Operação incompatível com o status, valor de enum desconhecido ou outro dado inválido (título acima de 120 caracteres, protocolo acima de 50, ambiente fora da lista, motivo vazio, Não de acordo sem motivo, comentário da execução vazio, ocorrência sem descrição ou fora do prazo), aprovação de gerente em GMUD normal ou já aprovada, correção de GMUD não concluída ou referência inexistente |
+| `400` | Operação incompatível com o status, valor de enum desconhecido ou outro dado inválido (título acima de 120 caracteres, protocolo acima de 50, link de documentação que não seja `http` ou `https`, ambiente fora da lista, motivo vazio, Não de acordo sem motivo, comentário da execução vazio, ocorrência sem descrição ou fora do prazo), aprovação de gerente em GMUD normal ou já aprovada, correção de GMUD não concluída ou referência inexistente |
 | `403` | Perfil insuficiente, usuário que não é validador apontado (inclusive solicitante e quem executa), aprovação sem a marca de gerente ou usuário sem vínculo com a operação na GMUD |
 | `404` | GMUD inexistente |
 | `409` | Conflito de concorrência ao gravar uma alteração. Atualize a página e repita a operação se ainda for aplicável. |

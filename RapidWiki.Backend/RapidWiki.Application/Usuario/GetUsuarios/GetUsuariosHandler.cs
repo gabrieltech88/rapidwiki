@@ -46,6 +46,7 @@ public class GetUsuariosHandler : IRequestHandler<GetUsuariosRequest, GetUsuario
                 Id = usuario.Id,
                 Nome = usuario.Nome,
                 Email = identity.Email,
+                Telefone = identity.Telefone,
                 Ativo = identity.Ativo,
                 Gerente = usuario.Gerente,
                 Role = identity.Role,

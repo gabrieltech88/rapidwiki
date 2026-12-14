@@ -21,6 +21,7 @@ internal static class GmudMapper
         Justificativa = gmud.Justificativa,
         ProtocolosIxc = gmud.ProtocolosIxc.ToList(),
         AmbientesAfetados = gmud.AmbientesAfetados.ToList(),
+        Documentacoes = gmud.Documentacoes.ToList(),
         HaveraIndisponibilidade = gmud.HaveraIndisponibilidade,
         DuracaoIndisponibilidadeMinutos = gmud.DuracaoIndisponibilidadeMinutos,
         ImpactaClientes = gmud.ImpactaClientes,
@@ -68,7 +69,7 @@ internal static class GmudMapper
         PassosExecucao = gmud.PassosExecucao.Select(Passo).ToList(),
         Comunicacoes = gmud.Comunicacoes
             .OrderBy(c => c.Ordem)
-            .Select(c => new GmudComunicacaoDto(c.Id, c.Ordem, c.Parte, c.Contato, c.Canal, c.Momento, c.Enviada, c.EnviadaEm, ResumoOpcional(c.EnviadaPor)))
+            .Select(c => new GmudComunicacaoDto(c.Id, c.Ordem, c.Parte, c.Contato, c.Canal, c.Momento, c.UsuarioId, c.Enviada, c.EnviadaEm, ResumoOpcional(c.EnviadaPor)))
             .ToList(),
         Historico = gmud.Historico
             .OrderBy(h => h.Data)

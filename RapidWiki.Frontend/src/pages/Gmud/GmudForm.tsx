@@ -1,6 +1,6 @@
 import { DateTimePicker } from "@/components/DateTimePicker/DateTimePicker";
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Plus, Search, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useBlocker, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -26,6 +26,8 @@ import { Carregando, RegrasLista } from "./GmudParts";
 
 const TITULO_MAXIMO = 120;
 const PROTOCOLO_MAXIMO = 50;
+const DOCUMENTACAO_MAXIMO = 2048;
+const RESULTADOS_BUSCA = 8;
 
 /** Duração da indisponibilidade: blocos de 30 minutos até 24 horas. */
 const DURACOES = Array.from({ length: 48 }, (_, indice) => (indice + 1) * 30);
@@ -41,6 +43,8 @@ interface PassoForm {
 
 interface ComunicacaoForm {
     chave: string;
+    /** Usuário da wiki avisado; vazio quando a parte é digitada (clientes, terceiros). */
+    usuarioId: string;
     parte: string;
     contato: string;
     canal: CanalComunicacao | "";
@@ -56,6 +60,7 @@ interface FormState {
     justificativa: string;
     protocolosIxc: string[];
     ambientesAfetados: string[];
+    documentacoes: string[];
     haveraIndisponibilidade: boolean;
     duracaoIndisponibilidadeMinutos: string;
     impactaClientes: boolean;
@@ -87,6 +92,7 @@ const VAZIO: FormState = {
     justificativa: "",
     protocolosIxc: [],
     ambientesAfetados: [],
+    documentacoes: [],
     haveraIndisponibilidade: false,
     duracaoIndisponibilidadeMinutos: "",
     impactaClientes: false,
@@ -133,6 +139,7 @@ function pessoasDe(gmud: GmudDetalhe) {
 function comunicacoesDe(gmud: GmudDetalhe): ComunicacaoForm[] {
     return gmud.comunicacoes.map((comunicacao) => ({
         chave: novaChave(),
+        usuarioId: comunicacao.usuarioId ?? "",
         parte: comunicacao.parte,
         contato: comunicacao.contato,
         canal: comunicacao.canal ?? "",
@@ -149,6 +156,7 @@ function deDetalhe(gmud: GmudDetalhe): FormState {
         justificativa: gmud.justificativa,
         protocolosIxc: gmud.protocolosIxc,
         ambientesAfetados: gmud.ambientesAfetados,
+        documentacoes: gmud.documentacoes,
         haveraIndisponibilidade: gmud.haveraIndisponibilidade,
         duracaoIndisponibilidadeMinutos: texto(gmud.duracaoIndisponibilidadeMinutos),
         impactaClientes: gmud.impactaClientes,
@@ -198,6 +206,7 @@ function paraFormulario(form: FormState): GmudFormulario {
         justificativa: form.justificativa,
         protocolosIxc: form.protocolosIxc,
         ambientesAfetados: form.ambientesAfetados,
+        documentacoes: form.documentacoes,
         haveraIndisponibilidade: form.haveraIndisponibilidade,
         duracaoIndisponibilidadeMinutos: form.haveraIndisponibilidade ? numero(form.duracaoIndisponibilidadeMinutos) : null,
         impactaClientes: form.impactaClientes,
@@ -218,11 +227,12 @@ function paraFormulario(form: FormState): GmudFormulario {
         validadorIds: form.validadorIds,
         recursosNecessarios: form.recursosNecessarios,
         passosExecucao: form.passosExecucao.map(({ descricao, responsavel }) => ({ descricao, responsavel })),
-        comunicacoes: form.comunicacoes.map(({ parte, contato, canal, momento }) => ({
+        comunicacoes: form.comunicacoes.map(({ usuarioId, parte, contato, canal, momento }) => ({
             parte,
             contato,
             canal: canal || null,
             momento: momento || null,
+            usuarioId: usuarioId || null,
         })),
     };
 }
@@ -305,50 +315,75 @@ function ListaRepetivel<T extends { chave: string }>({ itens, rotulo, vazio, onC
     );
 }
 
-/** Protocolos IXC: digita o número e confirma com Enter ou Adicionar. */
-function Protocolos({ valores, onChange }: { valores: string[]; onChange: (valores: string[]) => void }) {
+/** Lista de textos: digita o valor e confirma com Enter ou Adicionar. Valores repetidos são ignorados. */
+function ListaTextos({ id, rotulo, placeholder, maxLength, dica, rotuloItem, validar, valores, onChange }: {
+    id: string;
+    rotulo: string;
+    placeholder: string;
+    maxLength: number;
+    dica: string;
+    rotuloItem: string;
+    /** Devolve a mensagem de erro do valor, ou vazio quando ele é aceito. */
+    validar?: (valor: string) => string;
+    valores: string[];
+    onChange: (valores: string[]) => void;
+}) {
     const [novo, setNovo] = useState("");
+    const [erro, setErro] = useState("");
 
     function adicionar() {
-        const numeroProtocolo = novo.trim();
+        const valor = novo.trim();
+        const mensagem = valor ? validar?.(valor) ?? "" : "";
 
-        if (numeroProtocolo && !valores.some((valor) => valor.toLowerCase() === numeroProtocolo.toLowerCase())) {
-            onChange([...valores, numeroProtocolo]);
+        if (mensagem) {
+            setErro(mensagem);
+            return;
+        }
+
+        if (valor && !valores.some((atual) => atual.toLowerCase() === valor.toLowerCase())) {
+            onChange([...valores, valor]);
         }
 
         setNovo("");
+        setErro("");
     }
 
     return (
         <div className={styles.field}>
-            <label htmlFor="protocoloIxc">Protocolos IXC</label>
+            <label htmlFor={id}>{rotulo}</label>
             <div className={styles.inlineAdd}>
                 <input
-                    id="protocoloIxc"
+                    id={id}
                     value={novo}
-                    maxLength={PROTOCOLO_MAXIMO}
-                    onChange={(event) => setNovo(event.target.value)}
+                    maxLength={maxLength}
+                    onChange={(event) => {
+                        setNovo(event.target.value);
+                        setErro("");
+                    }}
                     onKeyDown={(event) => {
                         if (event.key === "Enter") {
                             event.preventDefault();
                             adicionar();
                         }
                     }}
-                    placeholder="Número do protocolo"
+                    placeholder={placeholder}
+                    aria-invalid={Boolean(erro)}
+                    aria-describedby={erro ? `${id}-erro` : undefined}
                 />
                 <button type="button" className={styles.button} onClick={adicionar} disabled={!novo.trim()}>
                     <Plus size={14} aria-hidden="true" /> Adicionar
                 </button>
             </div>
+            {erro && <span id={`${id}-erro`} className={styles.fieldError}>{erro}</span>}
             {valores.length > 0 ? (
-                <ul className={styles.chips} aria-label="Protocolos IXC incluídos">
+                <ul className={styles.chips} aria-label={`${rotulo} incluídos`}>
                     {valores.map((valor) => (
                         <li key={valor} className={styles.chip}>
-                            {valor}
+                            <span className={styles.chipText}>{valor}</span>
                             <button
                                 type="button"
                                 onClick={() => onChange(valores.filter((atual) => atual !== valor))}
-                                aria-label={`Remover protocolo ${valor}`}
+                                aria-label={`Remover ${rotuloItem} ${valor}`}
                             >
                                 <X size={12} aria-hidden="true" />
                             </button>
@@ -356,8 +391,106 @@ function Protocolos({ valores, onChange }: { valores: string[]; onChange: (valor
                     ))}
                 </ul>
             ) : (
-                <span className={styles.fieldHint}>Opcional. Inclua quantos protocolos forem necessários.</span>
+                <span className={styles.fieldHint}>{dica}</span>
             )}
+        </div>
+    );
+}
+
+/** Aceita só endereços http ou https, como a API. */
+function validarDocumentacao(valor: string): string {
+    try {
+        const url = new URL(valor);
+        if (url.protocol === "http:" || url.protocol === "https:") {
+            return "";
+        }
+    } catch {
+        // Cai na mensagem abaixo.
+    }
+
+    return "Informe um endereço completo, começando com http:// ou https://.";
+}
+
+/** Contato do usuário para o canal: e-mail no E-mail, telefone no Telefone e no WhatsApp. */
+function contatoDoUsuario(usuario: UsuarioGmud | undefined, canal: CanalComunicacao | ""): string | undefined {
+    if (!usuario) {
+        return undefined;
+    }
+
+    if (canal === "Email") {
+        return usuario.email;
+    }
+
+    if (canal === "Telefone" || canal === "WhatsApp") {
+        return usuario.telefone ?? "";
+    }
+
+    return undefined;
+}
+
+const semAcento = (texto: string) => texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/** Busca de usuários da wiki para incluir na comunicação. */
+function BuscaUsuarioAvisado({ usuarios, jaIncluidos, onEscolher }: {
+    usuarios: UsuarioGmud[];
+    jaIncluidos: string[];
+    onEscolher: (usuario: UsuarioGmud) => void;
+}) {
+    const [termo, setTermo] = useState("");
+    const busca = semAcento(termo.trim());
+    const resultados = busca
+        ? usuarios
+            .filter((usuario) => !jaIncluidos.includes(usuario.id))
+            .filter((usuario) => semAcento(usuario.nome).includes(busca) || usuario.email.toLowerCase().includes(busca))
+            .slice(0, RESULTADOS_BUSCA)
+        : [];
+
+    function escolher(usuario: UsuarioGmud) {
+        onEscolher(usuario);
+        setTermo("");
+    }
+
+    return (
+        <div className={styles.field}>
+            <label htmlFor="buscaAvisado">Avisar usuário da wiki</label>
+            <div className={styles.searchBox}>
+                <Search size={14} aria-hidden="true" />
+                <input
+                    id="buscaAvisado"
+                    type="search"
+                    value={termo}
+                    autoComplete="off"
+                    onChange={(event) => setTermo(event.target.value)}
+                    onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                            event.preventDefault();
+                            if (resultados.length > 0) escolher(resultados[0]);
+                        }
+                    }}
+                    placeholder="Pesquise pelo nome ou e-mail"
+                    aria-describedby="buscaAvisado-dica"
+                />
+            </div>
+            {busca && (
+                resultados.length > 0 ? (
+                    <ul className={styles.searchResults} aria-label="Usuários encontrados">
+                        {resultados.map((usuario) => (
+                            <li key={usuario.id}>
+                                <button type="button" onClick={() => escolher(usuario)}>
+                                    <strong>{usuario.nome}</strong>
+                                    <span>{[usuario.email, usuario.telefone].filter(Boolean).join(" · ")}</span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <span className={styles.fieldHint}>Nenhum usuário encontrado.</span>
+                )
+            )}
+            <span id="buscaAvisado-dica" className={styles.fieldHint}>
+                O usuário entra na lista abaixo com o contato do cadastro, conforme o canal escolhido. Para clientes ou
+                terceiros, use Adicionar comunicação.
+            </span>
         </div>
     );
 }
@@ -512,8 +645,16 @@ export function GmudForm() {
             setUsuarios(listaUsuarios);
             setAmbientes(listaAmbientes);
 
+            // Usuário avisado que deixou de estar ativo vira parte digitada: a API só aceita usuários ativos.
+            const ativos = new Set(listaUsuarios.map((usuario) => usuario.id));
+            const comAvisadosAtivos = (form: FormState): FormState => ({
+                ...form,
+                comunicacoes: form.comunicacoes.map((comunicacao) =>
+                    ativos.has(comunicacao.usuarioId) ? comunicacao : { ...comunicacao, usuarioId: "" }),
+            });
+
             if (detalhe) {
-                return { tipo: "pronto", form: deDetalhe(detalhe), gmud: detalhe };
+                return { tipo: "pronto", form: comAvisadosAtivos(deDetalhe(detalhe)), gmud: detalhe };
             }
 
             if (detalheOrigem) {
@@ -523,7 +664,7 @@ export function GmudForm() {
 
                 return {
                     tipo: "pronto",
-                    form: deOrigem(detalheOrigem),
+                    form: comAvisadosAtivos(deOrigem(detalheOrigem)),
                     origem: { id: detalheOrigem.id, codigo: detalheOrigem.codigo, titulo: detalheOrigem.titulo, status: detalheOrigem.status },
                 };
             }
@@ -632,6 +773,7 @@ export function GmudForm() {
 
     const voltarPara = gmud ? `/gmuds/${gmud.id}` : origem ? `/gmuds/${origem.id}` : "/gmuds";
     const editandoAprovada = gmud?.status === "Aprovada";
+    const usuariosPorId = new Map(usuarios.map((usuario) => [usuario.id, usuario]));
     const opcoesUsuarios = usuarios.map((usuario) => (
         <option key={usuario.id} value={usuario.id}>{usuario.nome}</option>
     ));
@@ -750,7 +892,27 @@ export function GmudForm() {
                             </select>
                         </div>
                     </div>
-                    <Protocolos valores={form.protocolosIxc} onChange={(valores) => alterar("protocolosIxc", valores)} />
+                    <ListaTextos
+                        id="protocoloIxc"
+                        rotulo="Protocolos IXC"
+                        placeholder="Número do protocolo"
+                        maxLength={PROTOCOLO_MAXIMO}
+                        dica="Opcional. Inclua quantos protocolos forem necessários."
+                        rotuloItem="protocolo"
+                        valores={form.protocolosIxc}
+                        onChange={(valores) => alterar("protocolosIxc", valores)}
+                    />
+                    <ListaTextos
+                        id="documentacao"
+                        rotulo="Documentação"
+                        placeholder="https://"
+                        maxLength={DOCUMENTACAO_MAXIMO}
+                        dica="Opcional. Links da documentação da mudança; inclua quantos forem necessários."
+                        rotuloItem="link"
+                        validar={validarDocumentacao}
+                        valores={form.documentacoes}
+                        onChange={(valores) => alterar("documentacoes", valores)}
+                    />
                 </Secao>
 
                 <Secao titulo="Descrição">
@@ -973,59 +1135,81 @@ export function GmudForm() {
                 </Secao>
 
                 <Secao titulo="Comunicação" dica="Quem precisa ser avisado e quando. Se a mudança pode impactar clientes, inclua pelo menos uma comunicação.">
+                    <BuscaUsuarioAvisado
+                        usuarios={usuarios}
+                        jaIncluidos={form.comunicacoes.map((comunicacao) => comunicacao.usuarioId).filter(Boolean)}
+                        onEscolher={(usuario) =>
+                            alterar("comunicacoes", [
+                                ...form.comunicacoes,
+                                { chave: novaChave(), usuarioId: usuario.id, parte: usuario.nome, contato: usuario.email, canal: "Email", momento: "" },
+                            ])
+                        }
+                    />
                     <ListaRepetivel
                         itens={form.comunicacoes}
                         rotulo="comunicação"
                         vazio="Nenhuma comunicação incluída."
                         onChange={(comunicacoes) => alterar("comunicacoes", comunicacoes)}
-                        criar={(): ComunicacaoForm => ({ chave: novaChave(), parte: "", contato: "", canal: "", momento: "" })}
-                        renderizar={(comunicacao, alterarComunicacao) => (
-                            <div className={styles.grid4}>
-                                <div className={styles.field}>
-                                    <label htmlFor={`${comunicacao.chave}-parte`}>Parte</label>
-                                    <input
-                                        id={`${comunicacao.chave}-parte`}
-                                        value={comunicacao.parte}
-                                        onChange={(event) => alterarComunicacao({ parte: event.target.value })}
-                                        placeholder="Ex.: Clientes, Diretoria"
-                                    />
+                        criar={(): ComunicacaoForm => ({ chave: novaChave(), usuarioId: "", parte: "", contato: "", canal: "", momento: "" })}
+                        renderizar={(comunicacao, alterarComunicacao) => {
+                            const avisado = comunicacao.usuarioId ? usuariosPorId.get(comunicacao.usuarioId) : undefined;
+                            const semTelefone = avisado && !avisado.telefone && (comunicacao.canal === "Telefone" || comunicacao.canal === "WhatsApp");
+
+                            return (
+                                <div className={styles.grid4}>
+                                    <div className={styles.field}>
+                                        <label htmlFor={`${comunicacao.chave}-parte`}>Parte</label>
+                                        <input
+                                            id={`${comunicacao.chave}-parte`}
+                                            value={comunicacao.parte}
+                                            readOnly={Boolean(comunicacao.usuarioId)}
+                                            onChange={(event) => alterarComunicacao({ parte: event.target.value })}
+                                            placeholder="Ex.: Clientes, Diretoria"
+                                        />
+                                        {comunicacao.usuarioId && <span className={styles.fieldHint}>Usuário da wiki</span>}
+                                    </div>
+                                    <div className={styles.field}>
+                                        <label htmlFor={`${comunicacao.chave}-contato`}>Contato</label>
+                                        <input
+                                            id={`${comunicacao.chave}-contato`}
+                                            value={comunicacao.contato}
+                                            onChange={(event) => alterarComunicacao({ contato: event.target.value })}
+                                        />
+                                        {semTelefone && <span className={styles.fieldHint}>Sem telefone no cadastro.</span>}
+                                    </div>
+                                    <div className={styles.field}>
+                                        <label htmlFor={`${comunicacao.chave}-canal`}>Canal</label>
+                                        <select
+                                            id={`${comunicacao.chave}-canal`}
+                                            value={comunicacao.canal}
+                                            onChange={(event) => {
+                                                const canal = event.target.value as CanalComunicacao | "";
+                                                const contato = contatoDoUsuario(avisado, canal);
+                                                alterarComunicacao(contato === undefined ? { canal } : { canal, contato });
+                                            }}
+                                        >
+                                            <option value="">Selecione</option>
+                                            {opcoes(CANAL).map((opcao) => (
+                                                <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className={styles.field}>
+                                        <label htmlFor={`${comunicacao.chave}-momento`}>Momento</label>
+                                        <select
+                                            id={`${comunicacao.chave}-momento`}
+                                            value={comunicacao.momento}
+                                            onChange={(event) => alterarComunicacao({ momento: event.target.value as MomentoComunicacao | "" })}
+                                        >
+                                            <option value="">Selecione</option>
+                                            {opcoes(MOMENTO).map((opcao) => (
+                                                <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
+                                            ))}
+                                        </select>
+                                    </div>
                                 </div>
-                                <div className={styles.field}>
-                                    <label htmlFor={`${comunicacao.chave}-contato`}>Contato</label>
-                                    <input
-                                        id={`${comunicacao.chave}-contato`}
-                                        value={comunicacao.contato}
-                                        onChange={(event) => alterarComunicacao({ contato: event.target.value })}
-                                    />
-                                </div>
-                                <div className={styles.field}>
-                                    <label htmlFor={`${comunicacao.chave}-canal`}>Canal</label>
-                                    <select
-                                        id={`${comunicacao.chave}-canal`}
-                                        value={comunicacao.canal}
-                                        onChange={(event) => alterarComunicacao({ canal: event.target.value as CanalComunicacao | "" })}
-                                    >
-                                        <option value="">Selecione</option>
-                                        {opcoes(CANAL).map((opcao) => (
-                                            <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div className={styles.field}>
-                                    <label htmlFor={`${comunicacao.chave}-momento`}>Momento</label>
-                                    <select
-                                        id={`${comunicacao.chave}-momento`}
-                                        value={comunicacao.momento}
-                                        onChange={(event) => alterarComunicacao({ momento: event.target.value as MomentoComunicacao | "" })}
-                                    >
-                                        <option value="">Selecione</option>
-                                        {opcoes(MOMENTO).map((opcao) => (
-                                            <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                            </div>
-                        )}
+                            );
+                        }}
                     />
                 </Secao>
 

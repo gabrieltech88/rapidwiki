@@ -39,6 +39,7 @@ public record GmudDetalheDto
     required public string Justificativa { get; init; }
     required public IReadOnlyList<string> ProtocolosIxc { get; init; }
     required public IReadOnlyList<string> AmbientesAfetados { get; init; }
+    required public IReadOnlyList<string> Documentacoes { get; init; }
 
     required public bool HaveraIndisponibilidade { get; init; }
     public int? DuracaoIndisponibilidadeMinutos { get; init; }
@@ -120,6 +121,7 @@ public record GmudComunicacaoDto(
     string Contato,
     CanalComunicacao? Canal,
     MomentoComunicacao? Momento,
+    Guid? UsuarioId,
     bool Enviada,
     DateTime? EnviadaEm,
     UsuarioResumoDto? EnviadaPor);
@@ -135,7 +137,10 @@ public record GmudHistoricoDto(
     UsuarioResumoDto Usuario);
 
 /// <param name="Gestor">Perfil Editor ou Admin: pode ser apontado como validador.</param>
-public record UsuarioGmudDto(Guid Id, string Nome, bool Gestor);
+/// <summary>
+/// Usuário ativo oferecido no formulário. E-mail e telefone preenchem o contato da comunicação.
+/// </summary>
+public record UsuarioGmudDto(Guid Id, string Nome, bool Gestor, string Email, string? Telefone);
 
 public record GmudReferenciaDto(Guid Id, string? Codigo, string Titulo, StatusGmud Status);
 

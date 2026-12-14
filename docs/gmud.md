@@ -14,6 +14,7 @@ O módulo é uma versão enxuta do briefing original de GMUD. Foram mantidos a j
 | 4 | Execução, validação da execução, ocorrências, correção e histórico na tela de detalhe | Concluída |
 | 5 | Revisão do fluxo: validação sem gestor, validação da execução, gerente para a emergencial, prioridade, risco da não implementação, protocolos IXC e ambientes afetados | Concluída |
 | 6 | Validadores e executores apontados na GMUD no lugar dos setores impactados, risco da execução, possível impacto em clientes com observação, duração em blocos de 30 minutos, data alternativa e remoção do rollback e da mitigação | Concluída |
+| 7 | Ambiente `NOC - ATENDIMENTO`, links de documentação, telefone opcional no cadastro de usuário e usuário da wiki avisado na comunicação, com o contato preenchido pelo cadastro | Concluída |
 | Exportação | PDF individual disponível no detalhe da GMUD | Concluída |
 | Depois | Anexos, alerta de janelas sobrepostas, notificações por e-mail e indicadores | Fora do escopo atual |
 
@@ -111,7 +112,7 @@ Não há status de tratamento: a ocorrência serve para medir a qualidade das mu
 
 ### GMUD de correção
 
-Quando um problema exige uma nova mudança planejada, um `Editor` ou `Admin` cria uma **GMUD de correção** a partir de uma GMUD concluída. A nova GMUD passa pelo fluxo normal e guarda a referência à original; a original lista as correções. Só GMUDs concluídas podem ter correções, e o vínculo é definido na criação. O formulário copia da original prioridade, protocolos IXC, ambientes, impacto, responsável técnico, executores, validadores, recursos necessários e comunicação.
+Quando um problema exige uma nova mudança planejada, um `Editor` ou `Admin` cria uma **GMUD de correção** a partir de uma GMUD concluída. A nova GMUD passa pelo fluxo normal e guarda a referência à original; a original lista as correções. Só GMUDs concluídas podem ter correções, e o vínculo é definido na criação. O formulário copia da original prioridade, protocolos IXC, ambientes, impacto, responsável técnico, executores, validadores, recursos necessários e comunicação. A documentação não é copiada, porque é própria de cada mudança.
 
 ### Histórico e código
 
@@ -124,13 +125,13 @@ O código segue o formato `GMUD-AAAA-NNNN`, sequencial dentro do ano no fuso `Am
 | Bloco | Campos |
 | --- | --- |
 | Identificação | Código, status e solicitante automáticos · título (até 120 caracteres) · tipo (Normal ou Emergencial) · prioridade (Baixa, Média, Alta, Crítica) · protocolos IXC (nenhum ou vários, até 50 caracteres cada) · GMUD de origem, quando for correção |
-| Descrição | O que será feito · justificativa · **ambientes afetados**, um ou mais da lista fixa abaixo |
+| Descrição | O que será feito · justificativa · **ambientes afetados**, um ou mais da lista fixa abaixo · **documentação**: links `http` ou `https`, quantos forem necessários, opcional |
 | Impacto | Haverá indisponibilidade? e duração estimada em horas, em blocos de 30 minutos (gravada em minutos) · **pode impactar clientes?**, quantidade estimada e observação |
 | Equipe responsável | Responsável técnico (usuário da wiki) · **executores**: usuários da wiki envolvidos diretamente na manutenção · **validadores**: `Editor` ou `Admin` que validam o plano e comentam a execução · **recursos necessários para implementação**: o material necessário, em texto livre e opcional |
 | Risco | Nível (Baixo, Médio ou Alto) · **risco da execução da mudança** (o que se corre durante a mudança) · risco da não implementação |
 | Janela | Início previsto · fim previsto · deadline (limite para tudo estar de volta ao normal) · **data alternativa (backup)**: data já agendada e comunicada para o caso de a mudança não ocorrer no início previsto · backup de dados? com responsável e data/hora |
 | Plano de execução | Passos ordenados com descrição (texto longo, com quebras de linha) e responsável (texto livre, aceita terceiros). Na execução: status (Feito, Pulado, Falhou), horário e usuário que registrou |
-| Comunicação | Partes a comunicar: parte, contato, canal (E-mail, Telefone, WhatsApp, Chamado) e momento (Antes, Início, Fim, Rollback). Na execução: enviada, quando e por quem |
+| Comunicação | Partes a comunicar: parte, contato, canal (E-mail, Telefone, WhatsApp, Chamado) e momento (Antes, Início, Fim, Rollback). A parte pode ser um **usuário da wiki**, escolhido por pesquisa: o contato vem do cadastro conforme o canal (e-mail no E-mail, telefone no Telefone e no WhatsApp) e fica gravado como texto, editável. Na execução: enviada, quando e por quem |
 | Validação | Por validador. Antes da execução: posição (De acordo, Não de acordo), observação e data. Depois: comentário (Sem ressalvas, Com ressalvas) e data |
 | Aprovação do gerente | Só na emergencial: gerente, data/hora e parecer |
 | Encerramento | Início real (automático) · fim real · resultado (Sucesso, Sucesso com ressalvas, Revertida) · observações e lições aprendidas · data de conclusão (automática) |
@@ -138,7 +139,7 @@ O código segue o formato `GMUD-AAAA-NNNN`, sequencial dentro do ano no fuso `Am
 
 Os ambientes afetados ficam em [`AmbientesGmud`](../RapidWiki.Backend/RapidWiki.Domain/Gmuds/AmbientesGmud.cs) e são servidos ao formulário por `GET get_ambientes`. Incluir um ambiente exige alterar esse arquivo e publicar:
 
-`COMERCIAL - PAGAMENTOS` · `INFRAESTRUTURA - BACKBONE` · `INFRAESTRUTURA - CLIENTES` · `INFRAESTRUTURA - POP` · `REDE INTERNA - BASE` · `REDE INTERNA - POP` · `RESIDENCIAL - CLIENTES` · `SERVIDORES` · `SISTEMA - IXC` · `SISTEMA - WEBCHAT` · `SISTEMA - TIQUETAQUE` · `SISTEMA - POWERBI` · `SISTEMA - TRELLO` · `SISTEMA - WIKI` · `SISTEMA - ZABBIX`
+`COMERCIAL - PAGAMENTOS` · `INFRAESTRUTURA - BACKBONE` · `INFRAESTRUTURA - CLIENTES` · `INFRAESTRUTURA - POP` · `NOC - ATENDIMENTO` · `REDE INTERNA - BASE` · `REDE INTERNA - POP` · `RESIDENCIAL - CLIENTES` · `SERVIDORES` · `SISTEMA - IXC` · `SISTEMA - WEBCHAT` · `SISTEMA - TIQUETAQUE` · `SISTEMA - POWERBI` · `SISTEMA - TRELLO` · `SISTEMA - WIKI` · `SISTEMA - ZABBIX`
 
 ## Regras de validação
 

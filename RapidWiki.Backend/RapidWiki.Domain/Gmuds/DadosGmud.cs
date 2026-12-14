@@ -3,7 +3,7 @@ using RapidWiki.Domain.Enums;
 namespace RapidWiki.Domain.Gmuds;
 
 /// <summary>
-/// Dados editáveis de uma GMUD. A ordem das listas de passos e comunicações é a ordem de exibição.
+/// Dados editáveis de uma GMUD. A ordem das listas de passos, comunicações e documentações é a ordem de exibição.
 /// </summary>
 public sealed record DadosGmud(
     string Titulo,
@@ -33,14 +33,19 @@ public sealed record DadosGmud(
     IReadOnlyList<Guid> ValidadorIds,
     string? RecursosNecessarios,
     IReadOnlyList<DadosPasso> PassosExecucao,
-    IReadOnlyList<DadosComunicacao> Comunicacoes);
+    IReadOnlyList<DadosComunicacao> Comunicacoes,
+    IReadOnlyList<string>? Documentacoes = null);
 
 public sealed record DadosPasso(
     string? Descricao,
     string? Responsavel);
 
+/// <summary>
+/// Parte a comunicar. <paramref name="UsuarioId"/> liga a comunicação a um usuário da wiki; o contato é guardado como texto.
+/// </summary>
 public sealed record DadosComunicacao(
     string? Parte,
     string? Contato,
     CanalComunicacao? Canal,
-    MomentoComunicacao? Momento);
+    MomentoComunicacao? Momento,
+    Guid? UsuarioId = null);

@@ -55,7 +55,8 @@ public class CreateUsuarioHandler : IRequestHandler<CreateUsuarioRequest, Create
                 usuario.Id,
                 request.Email,
                 request.Password,
-                request.Role
+                request.Role,
+                request.Telefone
             );
 
             await _unitOfWork.SaveChangesAsync();
