@@ -1,6 +1,9 @@
+using System.ComponentModel.DataAnnotations;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.CreateUsuario;
 using RapidWiki.Application.GetUsuarios;
@@ -15,18 +18,63 @@ namespace RapidWiki.Api.Controllers;
 public class UsuarioController : ControllerBase
 {
     private readonly ISender _sender;
-    public UsuarioController(ISender sender)
+    private readonly ILogger<UsuarioController> _logger;
+
+    public UsuarioController(ISender sender, ILogger<UsuarioController> logger)
     {
         _sender = sender;
+        _logger = logger;
     }
 
     [Authorize(Roles = $"{Roles.Admin}")]
     [HttpPost("create_user")]
     public async Task<IActionResult> CreateUser([FromBody] CreateUsuarioRequest request)
     {
-        var result = await _sender.Send(request);
-        return Created(string.Empty, result);
+        if (string.IsNullOrWhiteSpace(request.Nome))
+            ModelState.AddModelError("nome", "Informe o nome do usuário.");
+        if (string.IsNullOrWhiteSpace(request.Email) || !new EmailAddressAttribute().IsValid(request.Email))
+            ModelState.AddModelError("email", "Informe um e-mail válido.");
+        else if (request.Email.Length > 256)
+            ModelState.AddModelError("email", "Informe um e-mail com até 256 caracteres.");
+        if (string.IsNullOrEmpty(request.Password))
+            ModelState.AddModelError("password", "Informe a senha inicial.");
+        if (request.Role is not (Roles.Admin or Roles.Editor or Roles.User))
+            ModelState.AddModelError("role", "Selecione uma permissão válida.");
+        if (request.DepartamentoIds is null)
+            ModelState.AddModelError("departamentoIds", "Revise os departamentos selecionados.");
+
+        if (!ModelState.IsValid)
+            return CreateUserProblem(StatusCodes.Status400BadRequest);
+
+        try
+        {
+            var result = await _sender.Send(request, HttpContext.RequestAborted);
+            return Created(string.Empty, result);
+        }
+        catch (CreateUsuarioValidationException error)
+        {
+            foreach (var message in error.Messages)
+                ModelState.AddModelError(error.Field, message);
+            return CreateUserProblem(error.Conflict ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest);
+        }
+        catch (Exception error) when (!HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            _logger.LogError(error, "Falha inesperada no cadastro de usuário.");
+            return Problem(statusCode: StatusCodes.Status500InternalServerError,
+                title: "Não foi possível criar o usuário. Tente novamente.");
+        }
     }
+
+    private IActionResult CreateUserProblem(int status) => ValidationProblem(
+        statusCode: status,
+        title: "Revise os dados do novo usuário.",
+        type: "urn:rapidwiki:create-user-validation",
+        modelStateDictionary: ModelState);
+
+    [Authorize(Roles = Roles.Admin)]
+    [HttpGet("password_policy")]
+    public IActionResult GetPasswordPolicy([FromServices] IOptions<IdentityOptions> identity)
+        => Ok(identity.Value.Password);
 
 
     [Authorize(Roles=$"{Roles.Admin}")]

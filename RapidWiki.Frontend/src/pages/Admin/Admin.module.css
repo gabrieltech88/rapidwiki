@@ -728,6 +728,101 @@
     border-color: var(--color-text-muted);
 }
 
+.form input[aria-invalid="true"],
+.form select[aria-invalid="true"],
+.departmentSelector[aria-invalid="true"] .checkbox {
+    border-color: var(--color-danger);
+}
+
+.fieldError {
+    color: color-mix(in srgb, var(--color-danger) 72%, var(--color-text-primary));
+    font-size: 0.78rem;
+}
+
+.passwordField {
+    display: grid;
+    gap: 7px;
+}
+
+.passwordInput {
+    position: relative;
+}
+
+.passwordInput input {
+    min-height: 44px;
+    padding-inline-end: 46px;
+}
+
+.passwordInput input::-ms-reveal {
+    display: none;
+}
+
+.passwordToggle {
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+}
+
+.passwordToggle:hover {
+    color: var(--color-text-primary);
+}
+
+.passwordToggle:focus-visible,
+.retryPolicy:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -3px;
+}
+
+.passwordRequirements {
+    color: var(--color-text-secondary);
+    font-size: 0.78rem;
+}
+
+.passwordRequirements ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 4px 12px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.passwordRequirements li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.passwordRequirements svg {
+    flex: 0 0 14px;
+}
+
+.passwordRequirements li[data-met="true"] svg {
+    color: color-mix(in srgb, var(--color-success) 72%, var(--color-text-primary));
+}
+
+.retryPolicy {
+    padding: 2px;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-primary);
+    text-decoration: underline;
+}
+
+.visuallyHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
 
 /* =========================
    DEPARTMENT SELECTOR

@@ -1,4 +1,5 @@
 import { api } from "@/api/api";
+import { isAxiosError } from "axios";
 
 import type {
     AdminUser,
@@ -35,6 +36,57 @@ export interface CreateUserInput {
     role: UserRole;
     manager: boolean;
     departmentIds: string[];
+}
+
+export interface PasswordPolicy {
+    requiredLength: number;
+    requiredUniqueChars: number;
+    requireNonAlphanumeric: boolean;
+    requireLowercase: boolean;
+    requireUppercase: boolean;
+    requireDigit: boolean;
+}
+
+const createUserFields = [
+    ["name", "nome", "Informe o nome do usuário."],
+    ["email", "email", "Informe um e-mail válido."],
+    ["password", "password", "Revise a senha inicial."],
+    ["role", "role", "Selecione uma permissão válida."],
+    ["departmentIds", "departamentoIds", "Revise os departamentos selecionados."],
+] as const;
+
+export type CreateUserFieldErrors = Partial<Record<(typeof createUserFields)[number][0], string>>;
+
+export function getCreateUserFieldErrors(error: unknown): CreateUserFieldErrors {
+    if (!isAxiosError<{ type?: string; errors?: Record<string, unknown> }>(error)) return {};
+    const { status, data } = error.response ?? {};
+    if ((status !== 400 && status !== 409) || !data?.errors) return {};
+
+    const localized = data.type === "urn:rapidwiki:create-user-validation";
+    const fields: CreateUserFieldErrors = {};
+    for (const [field, apiField, fallback] of createUserFields) {
+        const key = Object.keys(data.errors).find(key => {
+            const path = key.toLowerCase().replace(/^\$\./, "");
+            return path === apiField.toLowerCase() || path.startsWith(`${apiField.toLowerCase()}[`);
+        });
+        if (key === undefined) continue;
+
+        const messages = data.errors[key];
+        fields[field] = localized && Array.isArray(messages) && messages.every(message => typeof message === "string")
+            ? messages.join(" ") || fallback
+            : fallback;
+    }
+    return fields;
+}
+
+export async function getPasswordPolicy(signal: AbortSignal): Promise<PasswordPolicy> {
+    const { data } = await api.get<PasswordPolicy>("/auth/password_policy", { signal });
+    if (!data || !Number.isInteger(data.requiredLength) || !Number.isInteger(data.requiredUniqueChars) ||
+        typeof data.requireUppercase !== "boolean" || typeof data.requireLowercase !== "boolean" ||
+        typeof data.requireDigit !== "boolean" || typeof data.requireNonAlphanumeric !== "boolean") {
+        throw new Error("Política de senha inválida.");
+    }
+    return data;
 }
 
 export interface UpdateUserInput {

@@ -691,12 +691,14 @@ export async function deleteDraft(
 
 export async function getHomeProcedures(
     page = 1,
-    search?: string
+    search?: string,
+    signal?: AbortSignal
 ): Promise<PaginatedProcedures> {
     const response =
         await api.get<GetProceduresResponse>(
             "/procedimento/get_procedimentos",
             {
+                signal,
                 params: {
                     page,
 
