@@ -121,7 +121,7 @@ export function MindMapCanvas({ document, editing, presence, onTextPending }: {
     const selectedNode = selection.nodes.size === 1 ? document.nos.find(node => selection.nodes.has(node.id)) : undefined;
     const selectedEdge = selection.nodes.size === 0 && selection.edges.size === 1
         ? document.conexoes.find(edge => selection.edges.has(edge.id)) : undefined;
-    const canDelete = document.nos.some(node => node.tipo !== "central" && selection.nodes.has(node.id)) ||
+    const canDelete = document.nos.some(node => selection.nodes.has(node.id)) ||
         document.conexoes.some(edge => selection.edges.has(edge.id));
     const inspectedId = selectedNode?.id ?? selectedEdge?.id;
     const showInspector = Boolean(inspectedId && inspectedId !== hiddenInspector);
@@ -289,9 +289,9 @@ export function MindMapCanvas({ document, editing, presence, onTextPending }: {
 
     function removeSelection() {
         if (!canDelete || !onChange) return;
-        const branches = document.nos.some(node => node.tipo === "secundario" && selection.nodes.has(node.id)) ||
+        const branches = document.nos.some(node => (node.tipo === "central" || node.tipo === "secundario") && selection.nodes.has(node.id)) ||
             document.conexoes.some(edge => edge.tipo === "ramificacao" && selection.edges.has(edge.id));
-        if (branches && !window.confirm("Excluir as ramificações selecionadas, seus nós descendentes e conexões relacionadas?")) return;
+        if (branches && !window.confirm("Excluir a seleção, seus nós descendentes e as conexões relacionadas?")) return;
         onChange(current => {
             const ids = new Set(selection.nodes);
             for (const edge of current.conexoes) {
