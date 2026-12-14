@@ -1,5 +1,6 @@
 import {
     useEffect,
+    useRef,
     useState,
 } from "react";
 
@@ -21,6 +22,7 @@ import styles from "./Home.module.css";
 
 
 export function Home() {
+    const listStart = useRef<HTMLDivElement>(null);
     const [search, setSearch] =
         useState("");
 
@@ -44,6 +46,7 @@ export function Home() {
 
 
     useEffect(() => {
+        const request = new AbortController();
         const timeout =
             window.setTimeout(
                 async () => {
@@ -54,9 +57,11 @@ export function Home() {
                         const result =
                             await getHomeProcedures(
                                 page,
-                                search
+                                search,
+                                request.signal
                             );
 
+                        if (request.signal.aborted) return;
                         setProcedures(
                             result.items
                         );
@@ -69,6 +74,7 @@ export function Home() {
                             result.totalPages
                         );
                     } catch (error) {
+                        if (request.signal.aborted) return;
                         console.error(
                             "Erro ao carregar procedimentos:",
                             error
@@ -82,13 +88,14 @@ export function Home() {
                             "Não foi possível carregar os procedimentos."
                         );
                     } finally {
-                        setLoading(false);
+                        if (!request.signal.aborted) setLoading(false);
                     }
                 },
                 300
             );
 
         return () => {
+            request.abort();
             window.clearTimeout(
                 timeout
             );
@@ -102,37 +109,20 @@ export function Home() {
     function handleSearchChange(
         value: string
     ) {
+        setLoading(true);
         setSearch(value);
         setPage(1);
     }
 
 
-    function goToPreviousPage() {
-        if (page <= 1) {
-            return;
-        }
+    function goToPage(nextPage: number) {
+        if (loading || nextPage < 1 || nextPage > totalPages) return;
 
-        setPage(
-            currentPage =>
-                currentPage - 1
-        );
+        setLoading(true);
+        setPage(nextPage);
+        listStart.current?.focus({ preventScroll: true });
+        listStart.current?.scrollIntoView({ block: "start" });
     }
-
-
-    function goToNextPage() {
-        if (
-            page >=
-            totalPages
-        ) {
-            return;
-        }
-
-        setPage(
-            currentPage =>
-                currentPage + 1
-        );
-    }
-
 
     return (
         <div className={styles.home}>
@@ -150,6 +140,7 @@ export function Home() {
 
                     <input
                         type="text"
+                        aria-label="Buscar procedimentos"
                         placeholder="Buscar procedimentos..."
                         value={search}
                         onChange={(event) =>
@@ -160,84 +151,10 @@ export function Home() {
                     />
                 </div>
 
-                {!loading &&
-                    !error &&
-                    totalPages > 1 && (
-                        <div
-                            className={
-                                styles.pagination
-                            }
-                        >
-                            <button
-                                type="button"
-                                className={
-                                    styles.paginationButton
-                                }
-                                onClick={
-                                    goToPreviousPage
-                                }
-                                disabled={
-                                    page === 1
-                                }
-                                title="Página anterior"
-                                aria-label="Página anterior"
-                            >
-                                <ChevronLeft
-                                    size={16}
-                                />
-                            </button>
-
-                            <div
-                                className={
-                                    styles.paginationInfo
-                                }
-                            >
-                                <span>
-                                    Página
-                                </span>
-
-                                <strong>
-                                    {page}
-                                </strong>
-
-                                <span>
-                                    de
-                                </span>
-
-                                <strong>
-                                    {totalPages}
-                                </strong>
-                            </div>
-
-                            <button
-                                type="button"
-                                className={
-                                    styles.paginationButton
-                                }
-                                onClick={
-                                    goToNextPage
-                                }
-                                disabled={
-                                    page ===
-                                    totalPages
-                                }
-                                title="Próxima página"
-                                aria-label="Próxima página"
-                            >
-                                <ChevronRight
-                                    size={16}
-                                />
-                            </button>
-                        </div>
-                    )}
             </header>
 
             <section className={styles.recent}>
-                <div
-                    className={
-                        styles.sectionHeader
-                    }
-                >
+                <div className={styles.sectionHeader} ref={listStart} tabIndex={-1}>
                     <h2>
                         {search
                             ? "Resultados"
@@ -311,6 +228,24 @@ export function Home() {
                             </span>
                         )}
                     </div>
+                )}
+
+                {!loading && !error && totalPages > 1 && (
+                    <nav className={styles.pagination} aria-label="Paginação dos procedimentos">
+                        <button type="button" className={styles.paginationButton}
+                            onClick={() => goToPage(page - 1)} disabled={page === 1}
+                            aria-label="Página anterior">
+                            <ChevronLeft size={18} aria-hidden="true" />
+                        </button>
+                        <span className={styles.paginationInfo} aria-current="page">
+                            Página <strong>{page}</strong> de {totalPages}
+                        </span>
+                        <button type="button" className={styles.paginationButton}
+                            onClick={() => goToPage(page + 1)} disabled={page >= totalPages}
+                            aria-label="Próxima página">
+                            <ChevronRight size={18} aria-hidden="true" />
+                        </button>
+                    </nav>
                 )}
             </section>
         </div>
