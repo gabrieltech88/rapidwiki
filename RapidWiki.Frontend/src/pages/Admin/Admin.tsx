@@ -1002,7 +1002,7 @@ export function Admin() {
                                             {
                                                 user.role
                                             }
-                                            {user.manager && " · Gerente"}
+                                            {user.manager && " · Validador de GMUD"}
                                         </span>
 
 
@@ -1442,7 +1442,7 @@ export function Admin() {
                                     />
 
                                     <span>
-                                        Gerente (aprova GMUD emergencial)
+                                        Validador de GMUD
                                     </span>
                                 </label>
                             </div>
