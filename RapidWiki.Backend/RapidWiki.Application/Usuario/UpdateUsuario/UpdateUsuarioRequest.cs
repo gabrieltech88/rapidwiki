@@ -8,5 +8,6 @@ public record UpdateUsuarioRequest(
     string Email,
     string Role,
     List<Guid> DepartamentosIds,
-    bool? Gerente = null
+    bool? Gerente = null,
+    string? Telefone = null
 ) : IRequest<Guid>;

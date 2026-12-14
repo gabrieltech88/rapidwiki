@@ -46,6 +46,8 @@ export interface UsuarioResumo {
 /** Usuário ativo para os seletores do formulário. `gestor`: Editor ou Admin, pode ser validador. */
 export interface UsuarioGmud extends UsuarioResumo {
     gestor: boolean;
+    email: string;
+    telefone: string | null;
 }
 
 export interface DepartamentoResumo {
@@ -127,6 +129,8 @@ export interface GmudComunicacao {
     contato: string;
     canal: CanalComunicacao | null;
     momento: MomentoComunicacao | null;
+    /** Usuário da wiki avisado, quando a parte é um usuário. */
+    usuarioId: string | null;
     enviada: boolean;
     enviadaEm: string | null;
     enviadaPor: UsuarioResumo | null;
@@ -187,6 +191,7 @@ export interface GmudDetalhe {
     justificativa: string;
     protocolosIxc: string[];
     ambientesAfetados: string[];
+    documentacoes: string[];
     haveraIndisponibilidade: boolean;
     duracaoIndisponibilidadeMinutos: number | null;
     impactaClientes: boolean;
@@ -241,6 +246,7 @@ export interface DadosComunicacao {
     contato: string;
     canal: CanalComunicacao | null;
     momento: MomentoComunicacao | null;
+    usuarioId: string | null;
 }
 
 /** Corpo de create_gmud e update_gmud. */
@@ -252,6 +258,7 @@ export interface GmudFormulario {
     justificativa: string;
     protocolosIxc: string[];
     ambientesAfetados: string[];
+    documentacoes: string[];
     haveraIndisponibilidade: boolean;
     duracaoIndisponibilidadeMinutos: number | null;
     impactaClientes: boolean;

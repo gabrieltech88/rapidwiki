@@ -156,6 +156,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
             comunicacao.Property(c => c.Parte).HasMaxLength(Gmud.TextoCurtoTamanhoMaximo);
             comunicacao.Property(c => c.Contato).HasMaxLength(Gmud.TextoCurtoTamanhoMaximo);
             comunicacao.HasOne(c => c.EnviadaPor).WithMany().HasForeignKey(c => c.EnviadaPorId).OnDelete(DeleteBehavior.Restrict);
+            comunicacao.HasOne(c => c.Usuario).WithMany().HasForeignKey(c => c.UsuarioId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<GmudHistorico>(historico =>

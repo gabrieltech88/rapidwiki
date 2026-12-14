@@ -669,6 +669,17 @@ export function GmudDetail() {
                         <Item rotulo="Prioridade">{PRIORIDADE[gmud.prioridade]}</Item>
                         <Item rotulo="Protocolos IXC">{gmud.protocolosIxc.length > 0 ? gmud.protocolosIxc.join(", ") : "—"}</Item>
                         <Item rotulo="Ambientes afetados">{gmud.ambientesAfetados.length > 0 ? gmud.ambientesAfetados.join(", ") : "—"}</Item>
+                        <Item rotulo="Documentação">
+                            {gmud.documentacoes.length > 0 ? (
+                                <ul className={styles.linkList}>
+                                    {gmud.documentacoes.map((url) => (
+                                        <li key={url}>
+                                            <a href={url} target="_blank" rel="noopener noreferrer">{url}</a>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : "—"}
+                        </Item>
                     </dl>
                     <Texto titulo="O que será feito" valor={gmud.oQueSeraFeito} />
                     <Texto titulo="Justificativa" valor={gmud.justificativa} />

@@ -400,6 +400,10 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<DateTime?>("Deadline")
                         .HasColumnType("datetime(6)");
 
+                    b.PrimitiveCollection<string>("Documentacoes")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
                     b.Property<int?>("DuracaoIndisponibilidadeMinutos")
                         .HasColumnType("int");
 
@@ -551,11 +555,16 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("char(36)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EnviadaPorId");
 
                     b.HasIndex("GmudId");
+
+                    b.HasIndex("UsuarioId");
 
                     b.ToTable("GmudComunicacoes", (string)null);
                 });
@@ -1158,7 +1167,14 @@ namespace RapidWiki.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("RapidWiki.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("EnviadaPor");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudExecutor", b =>

@@ -36,7 +36,8 @@ internal sealed class GmudPdfLayout(DateTime emitidoEm, CancellationToken cancel
             ("O que será feito", gmud.OQueSeraFeito),
             ("Justificativa", gmud.Justificativa),
             ("Ambientes afetados", string.Join(" · ", gmud.AmbientesAfetados)),
-            ("Protocolos IXC", string.Join(" · ", gmud.ProtocolosIxc)));
+            ("Protocolos IXC", string.Join(" · ", gmud.ProtocolosIxc)),
+            ("Documentação", string.Join("\n", gmud.Documentacoes)));
 
         Dados(column, "Impacto e riscos",
             ("Indisponibilidade prevista", SimNao(gmud.HaveraIndisponibilidade)),

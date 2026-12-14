@@ -54,7 +54,7 @@ As associações de usuários, procedimentos publicados ou em rascunho inicial, 
 
 ## GMUD
 
-As tabelas da GMUD foram criadas pela migration `AddGmud`, que também acrescenta a coluna `Gerente` (booleano, padrão `false`) em `Usuarios`. A migration `GmudConcorrenciaENumeracao` adiciona a versão de concorrência em `Gmuds` e a tabela `GmudSequencias`, com a última sequência reservada por ano. A carga inicial usa o maior sufixo numérico já registrado em cada ano. O processo e as regras estão em [GMUD](gmud.md).
+As tabelas da GMUD foram criadas pela migration `AddGmud`, que também acrescenta a coluna `Gerente` (booleano, padrão `false`) em `Usuarios`. A migration `GmudConcorrenciaENumeracao` adiciona a versão de concorrência em `Gmuds` e a tabela `GmudSequencias`, com a última sequência reservada por ano. A carga inicial usa o maior sufixo numérico já registrado em cada ano. A migration `GmudDocumentacoesEComunicacaoUsuario` adiciona a coluna `Gmuds.Documentacoes` (lista JSON de links, inicializada com `[]` nas GMUDs existentes) e a coluna opcional `GmudComunicacoes.UsuarioId`, com FK para `Usuarios`. O telefone do usuário usa a coluna `PhoneNumber` que o Identity já tem em `AspNetUsers`, sem migration. O processo e as regras estão em [GMUD](gmud.md).
 
 | Tabela | Dados e restrições |
 | --- | --- |

@@ -16,6 +16,7 @@ interface ApiUser {
     id: string;
     nome: string;
     email: string;
+    telefone: string | null;
     role: UserRole;
     ativo: boolean;
     gerente: boolean;
@@ -29,9 +30,12 @@ interface GetUsersResponse {
     totalItems: number;
 }
 
+export const PHONE_MAX_LENGTH = 30;
+
 export interface CreateUserInput {
     name: string;
     email: string;
+    phone: string;
     password: string;
     role: UserRole;
     manager: boolean;
@@ -50,6 +54,7 @@ export interface PasswordPolicy {
 const createUserFields = [
     ["name", "nome", "Informe o nome do usuário."],
     ["email", "email", "Informe um e-mail válido."],
+    ["phone", "telefone", "Revise o telefone."],
     ["password", "password", "Revise a senha inicial."],
     ["role", "role", "Selecione uma permissão válida."],
     ["departmentIds", "departamentoIds", "Revise os departamentos selecionados."],
@@ -93,6 +98,7 @@ export interface UpdateUserInput {
     id: string;
     name: string;
     email: string;
+    phone: string;
     role: UserRole;
     manager: boolean;
     departmentIds: string[];
@@ -103,6 +109,7 @@ function mapUser(user: ApiUser): AdminUser {
         id: user.id,
         name: user.nome,
         email: user.email,
+        phone: user.telefone ?? "",
         role: user.role,
         active: user.ativo,
         manager: user.gerente,
@@ -143,6 +150,7 @@ export async function createUser(input: CreateUserInput): Promise<void> {
             nome: input.name,
             password: input.password,
             email: input.email,
+            telefone: input.phone || null,
             departamentoIds: input.departmentIds,
             role: input.role,
             gerente: input.manager,
@@ -157,6 +165,7 @@ export async function updateUser(input: UpdateUserInput): Promise<void> {
             id: input.id,
             nome: input.name,
             email: input.email,
+            telefone: input.phone || null,
             role: input.role,
             departamentosIds: input.departmentIds,
             gerente: input.manager,

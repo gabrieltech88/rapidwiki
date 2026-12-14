@@ -13,6 +13,12 @@ public class GmudComunicacao
     public CanalComunicacao? Canal { get; private set; }
     public MomentoComunicacao? Momento { get; private set; }
 
+    /// <summary>
+    /// Usuário da wiki avisado, quando a parte é um usuário. O contato continua sendo o texto informado.
+    /// </summary>
+    public Guid? UsuarioId { get; private set; }
+    public Usuario? Usuario { get; private set; }
+
     public bool Enviada { get; private set; }
     public DateTime? EnviadaEm { get; private set; }
     public Guid? EnviadaPorId { get; private set; }
@@ -22,7 +28,7 @@ public class GmudComunicacao
     {
     }
 
-    internal GmudComunicacao(int ordem, string parte, string contato, CanalComunicacao? canal, MomentoComunicacao? momento)
+    internal GmudComunicacao(int ordem, string parte, string contato, CanalComunicacao? canal, MomentoComunicacao? momento, Guid? usuarioId)
     {
         Id = Guid.NewGuid();
         Ordem = ordem;
@@ -30,6 +36,7 @@ public class GmudComunicacao
         Contato = contato;
         Canal = canal;
         Momento = momento;
+        UsuarioId = usuarioId;
     }
 
     internal void RegistrarEnvio(bool enviada, Guid usuarioId)

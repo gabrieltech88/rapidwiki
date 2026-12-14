@@ -18,6 +18,7 @@ public record GmudFormulario : IValidatableObject
     public string? Justificativa { get; init; }
     public List<string> ProtocolosIxc { get; init; } = [];
     public List<string> AmbientesAfetados { get; init; } = [];
+    public List<string> Documentacoes { get; init; } = [];
     public bool HaveraIndisponibilidade { get; init; }
     public int? DuracaoIndisponibilidadeMinutos { get; init; }
     public bool ImpactaClientes { get; init; }
@@ -83,5 +84,6 @@ public record GmudFormulario : IValidatableObject
         ValidadorIds ?? [],
         RecursosNecessarios,
         PassosExecucao ?? [],
-        Comunicacoes ?? []);
+        Comunicacoes ?? [],
+        Documentacoes ?? []);
 }
