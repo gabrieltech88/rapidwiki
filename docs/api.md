@@ -23,11 +23,14 @@ Prefixo `/app/v1/auth`. Todas estas rotas exigem `Admin`.
 | Método e sufixo | Entrada | Sucesso |
 | --- | --- | --- |
 | `GET /get_users` | Query `page` (padrão 1), `search` opcional por nome | `200`, página de usuários |
+| `GET /password_policy` | — | `200`, `{requiredLength, requiredUniqueChars, requireNonAlphanumeric, requireLowercase, requireUppercase, requireDigit}` |
 | `POST /create_user` | `{nome, email, password, departamentoIds, role, gerente}` | `201`, `{id}` |
 | `PUT /update_user` | `{id, nome, email, departamentosIds, role, gerente?}` | `200`, GUID do usuário como string |
 | `PUT /update_user_status` | `{id, ativo}` | `204` |
 
 O item de usuário contém `id`, `nome`, `email`, `role`, `ativo`, `gerente` e `departamentos`, com `{id, nome}` em cada vínculo. `gerente` marca quem aprova GMUD emergencial. Na criação, o padrão é `false`. Na atualização, omitir o campo preserva o valor existente e enviar `true` ou `false` atribui ou remove a marca. A criação usa `departamentoIds` (array de GUIDs, vazio por padrão). A atualização usa `departamentosIds` (array de GUIDs com pelo menos um departamento).
+
+A política de senha vem das opções efetivas do ASP.NET Core Identity, que valida a senha no cadastro. `POST /create_user` retorna `400` para dados inválidos, inclusive senha e departamento, e `409` para e-mail já cadastrado. Erros de cadastro retornam `ValidationProblemDetails` com `type` igual a `urn:rapidwiki:create-user-validation` e mensagens em português em `errors`, indexadas por `nome`, `email`, `password`, `role` ou `departamentoIds`. Erros de leitura do JSON usam a resposta padrão de validação do ASP.NET Core.
 
 ## Departamentos
 
