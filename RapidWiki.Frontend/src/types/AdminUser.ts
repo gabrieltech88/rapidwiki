@@ -9,6 +9,8 @@ export interface AdminUser {
     id: string;
     name: string;
     email: string;
+    /** Contato opcional, usado para preencher a comunicação da GMUD. */
+    phone: string;
     role: UserRole;
     active: boolean;
     /** Gerente da empresa: aprova GMUD emergencial. */

@@ -88,8 +88,14 @@ public class UsuarioRepository : IUsuarioRepository
         var gestores = IdsGestores();
 
         return await UsuariosAtivos()
-            .OrderBy(usuario => usuario.Nome)
-            .Select(usuario => new UsuarioGmudDto(usuario.Id, usuario.Nome, gestores.Contains(usuario.Id)))
+            .Join(_context.Users, usuario => usuario.Id, conta => conta.Id, (usuario, conta) => new { usuario, conta })
+            .OrderBy(item => item.usuario.Nome)
+            .Select(item => new UsuarioGmudDto(
+                item.usuario.Id,
+                item.usuario.Nome,
+                gestores.Contains(item.usuario.Id),
+                item.conta.Email ?? string.Empty,
+                item.conta.PhoneNumber))
             .ToListAsync(cancellationToken);
     }
 

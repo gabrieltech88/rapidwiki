@@ -8,7 +8,7 @@ A RapidWiki é a wiki interna da Rapid Fibra para reunir conhecimento de trabalh
 - Crie mapas mentais e diagramas por departamento, edite em tempo real e exporte em PNG ou PDF.
 - Envie, liste e baixe arquivos associados a departamentos.
 - Gerencie usuários, perfis de acesso e departamentos no painel administrativo.
-- Registre e acompanhe mudanças (GMUD) com ambientes afetados, protocolos IXC, riscos, plano, executores, validadores que dão o OK antes e comentam depois da execução, aprovação de gerente na emergencial e ocorrências após a conclusão. Veja [GMUD](docs/gmud.md).
+- Registre e acompanhe mudanças (GMUD) com ambientes afetados, protocolos IXC, links de documentação, riscos, plano, executores, validadores que dão o OK antes e comentam depois da execução, aprovação de gerente na emergencial e ocorrências após a conclusão. Veja [GMUD](docs/gmud.md).
 
 ## Stack e arquitetura
 

@@ -11,6 +11,7 @@ public static class AmbientesGmud
         "INFRAESTRUTURA - BACKBONE",
         "INFRAESTRUTURA - CLIENTES",
         "INFRAESTRUTURA - POP",
+        "NOC - ATENDIMENTO",
         "REDE INTERNA - BASE",
         "REDE INTERNA - POP",
         "RESIDENCIAL - CLIENTES",

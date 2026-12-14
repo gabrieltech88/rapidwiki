@@ -16,14 +16,15 @@ public class IdentityService : IIdentityService
         _userManager = userManager;
     }
 
-    public async Task<Guid> CreateUsuarioAsync(Guid id, string email, string password, string role)
+    public async Task<Guid> CreateUsuarioAsync(Guid id, string email, string password, string role, string? telefone)
     {
         var identityUser = new IdentityUser<Guid>
         {
             Id = id,
             UserName = email,
             Email = email,
-            EmailConfirmed = true
+            EmailConfirmed = true,
+            PhoneNumber = NormalizarTelefone(telefone)
         };
 
         IdentityResult result;
@@ -78,7 +79,11 @@ public class IdentityService : IIdentityService
     private static CreateUsuarioValidationException DuplicateEmail() =>
         new("email", ["Já existe um usuário com este e-mail."], conflict: true);
 
-    public async Task UpdateUsuarioAsync(Guid id, string email, string role)
+    // Telefone é texto livre e opcional: vazio vira nulo.
+    private static string? NormalizarTelefone(string? telefone) =>
+        string.IsNullOrWhiteSpace(telefone) ? null : telefone.Trim();
+
+    public async Task UpdateUsuarioAsync(Guid id, string email, string role, string? telefone)
     {
         var identityUser = await _userManager.FindByIdAsync(id.ToString());
 
@@ -89,6 +94,7 @@ public class IdentityService : IIdentityService
 
         identityUser.Email = email;
         identityUser.UserName = email;
+        identityUser.PhoneNumber = NormalizarTelefone(telefone);
 
         var updateResult = await _userManager.UpdateAsync(identityUser);
 
@@ -203,6 +209,7 @@ public class IdentityService : IIdentityService
         {
             Id = identityUser.Id,
             Email = identityUser.Email ?? string.Empty,
+            Telefone = identityUser.PhoneNumber,
             Role = roles.FirstOrDefault() ?? string.Empty,
             Ativo = identityUser.EmailConfirmed
         };

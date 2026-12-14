@@ -579,6 +579,12 @@ a.card:focus-visible {
     line-height: 1.4;
 }
 
+.fieldError {
+    color: var(--color-danger);
+    font-size: 0.72rem;
+    line-height: 1.4;
+}
+
 .check {
     display: inline-flex;
     align-items: center;
@@ -648,6 +654,11 @@ a.card:focus-visible {
     font-weight: 500;
 }
 
+.chipText {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .chip button {
     display: inline-flex;
     align-items: center;
@@ -665,6 +676,58 @@ a.card:focus-visible {
 .chip button:hover,
 .chip button:focus-visible {
     background-color: var(--color-primary-border);
+}
+
+.searchBox {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    max-width: 420px;
+    color: var(--color-text-muted);
+}
+
+.searchBox input {
+    flex: 1;
+}
+
+.searchResults {
+    display: flex;
+    flex-direction: column;
+    max-width: 420px;
+    margin: 0;
+    padding: 4px;
+    border: 1px solid var(--color-border-secondary);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background-secondary);
+    list-style: none;
+}
+
+.searchResults button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 0.82rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.searchResults button span {
+    color: var(--color-text-muted);
+    font-size: 0.72rem;
+    overflow-wrap: anywhere;
+}
+
+.searchResults button:hover,
+.searchResults button:focus-visible {
+    background-color: var(--color-primary-soft);
 }
 
 .repeatList {
@@ -1093,4 +1156,18 @@ a.card:focus-visible {
 
 @keyframes exportSpin {
     to { transform: rotate(360deg); }
+}
+
+.linkList {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.linkList a {
+    color: var(--color-primary);
+    overflow-wrap: anywhere;
 }

@@ -36,6 +36,8 @@ public class UsuarioController : ControllerBase
             ModelState.AddModelError("email", "Informe um e-mail válido.");
         else if (request.Email.Length > 256)
             ModelState.AddModelError("email", "Informe um e-mail com até 256 caracteres.");
+        if (request.Telefone?.Trim().Length > CreateUsuarioRequest.TelefoneTamanhoMaximo)
+            ModelState.AddModelError("telefone", $"Informe um telefone com até {CreateUsuarioRequest.TelefoneTamanhoMaximo} caracteres.");
         if (string.IsNullOrEmpty(request.Password))
             ModelState.AddModelError("password", "Informe a senha inicial.");
         if (request.Role is not (Roles.Admin or Roles.Editor or Roles.User))
@@ -81,6 +83,12 @@ public class UsuarioController : ControllerBase
     [HttpPut("update_user")]
     public async Task<IActionResult> UpdateUsuario([FromBody] UpdateUsuarioRequest request)
     {
+        if (request.Telefone?.Trim().Length > CreateUsuarioRequest.TelefoneTamanhoMaximo)
+        {
+            ModelState.AddModelError("telefone", $"Informe um telefone com até {CreateUsuarioRequest.TelefoneTamanhoMaximo} caracteres.");
+            return ValidationProblem(ModelState);
+        }
+
         var result = await _sender.Send(request);
         return Ok(result);
     }

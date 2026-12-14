@@ -12,6 +12,7 @@ public class Gmud
     public const int TituloTamanhoMaximo = 120;
     public const int TextoCurtoTamanhoMaximo = 200;
     public const int ProtocoloTamanhoMaximo = 50;
+    public const int DocumentacaoTamanhoMaximo = 2048;
 
     /// <summary>
     /// A duração da indisponibilidade é estimada em blocos de 30 minutos.
@@ -47,6 +48,11 @@ public class Gmud
     /// Ambientes da lista fixa <see cref="AmbientesGmud.Todos"/>.
     /// </summary>
     public List<string> AmbientesAfetados { get; private set; } = [];
+
+    /// <summary>
+    /// Endereços (http ou https) da documentação da mudança.
+    /// </summary>
+    public List<string> Documentacoes { get; private set; } = [];
 
     public bool HaveraIndisponibilidade { get; private set; }
     public int? DuracaoIndisponibilidadeMinutos { get; private set; }
@@ -503,6 +509,7 @@ public class Gmud
         Justificativa = Normalizar(dados.Justificativa);
         ProtocolosIxc = NormalizarProtocolos(dados.ProtocolosIxc);
         AmbientesAfetados = NormalizarAmbientes(dados.AmbientesAfetados);
+        Documentacoes = NormalizarDocumentacoes(dados.Documentacoes);
 
         HaveraIndisponibilidade = dados.HaveraIndisponibilidade;
         DuracaoIndisponibilidadeMinutos = dados.HaveraIndisponibilidade ? dados.DuracaoIndisponibilidadeMinutos : null;
@@ -557,7 +564,8 @@ public class Gmud
                 TextoCurto(comunicacao.Parte, "parte a comunicar"),
                 TextoCurto(comunicacao.Contato, "contato"),
                 comunicacao.Canal,
-                comunicacao.Momento));
+                comunicacao.Momento,
+                comunicacao.UsuarioId));
         }
 
         MarcarAlteracao();
@@ -676,6 +684,33 @@ public class Gmud
         if (lista.Any(p => p.Length > ProtocoloTamanhoMaximo))
         {
             throw new GmudOperacaoInvalidaException($"Cada protocolo IXC deve ter até {ProtocoloTamanhoMaximo} caracteres.");
+        }
+
+        return lista;
+    }
+
+    /// <summary>
+    /// Aceita só endereços absolutos http ou https, para que o link aberto no detalhe não execute código.
+    /// </summary>
+    private static List<string> NormalizarDocumentacoes(IEnumerable<string>? documentacoes)
+    {
+        var lista = (documentacoes ?? [])
+            .Select(Normalizar)
+            .Where(d => d.Length > 0)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        foreach (var documentacao in lista)
+        {
+            if (documentacao.Length > DocumentacaoTamanhoMaximo)
+            {
+                throw new GmudOperacaoInvalidaException($"Cada link de documentação deve ter até {DocumentacaoTamanhoMaximo} caracteres.");
+            }
+
+            if (!Uri.TryCreate(documentacao, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            {
+                throw new GmudOperacaoInvalidaException($"Link de documentação inválido: {documentacao}. Use um endereço que comece com http:// ou https://.");
+            }
         }
 
         return lista;

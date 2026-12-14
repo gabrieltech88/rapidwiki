@@ -41,6 +41,45 @@ public class GmudFluxoTests
     }
 
     [Fact]
+    public void Noc_atendimento_e_um_ambiente_aceito()
+    {
+        var gmud = Nova(DadosValidos() with { AmbientesAfetados = ["NOC - ATENDIMENTO"] });
+
+        Assert.Equal(["NOC - ATENDIMENTO"], gmud.AmbientesAfetados);
+    }
+
+    [Fact]
+    public void Documentacoes_sao_normalizadas()
+    {
+        var gmud = Nova(DadosValidos() with
+        {
+            Documentacoes = [" https://docs.exemplo.test/mudanca ", "", "http://wiki.exemplo.test/a", "https://docs.exemplo.test/mudanca"]
+        });
+
+        Assert.Equal(["https://docs.exemplo.test/mudanca", "http://wiki.exemplo.test/a"], gmud.Documentacoes);
+    }
+
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("ftp://arquivos.exemplo.test/plano.pdf")]
+    [InlineData("docs.exemplo.test/sem-esquema")]
+    public void Documentacao_que_nao_e_http_ou_https_e_recusada(string documentacao) =>
+        Assert.Throws<GmudOperacaoInvalidaException>(() =>
+            Nova(DadosValidos() with { Documentacoes = [documentacao] }));
+
+    [Fact]
+    public void Comunicacao_guarda_o_usuario_avisado()
+    {
+        var usuarioId = Guid.NewGuid();
+        var gmud = Nova(DadosValidos() with
+        {
+            Comunicacoes = [new DadosComunicacao("Fulano", "fulano@exemplo.test", CanalComunicacao.Email, MomentoComunicacao.Antes, usuarioId)]
+        });
+
+        Assert.Equal(usuarioId, Assert.Single(gmud.Comunicacoes).UsuarioId);
+    }
+
+    [Fact]
     public void Ambiente_fora_da_lista_e_recusado() =>
         Assert.Throws<GmudOperacaoInvalidaException>(() =>
             Nova(DadosValidos() with { AmbientesAfetados = ["SISTEMA - INEXISTENTE"] }));
