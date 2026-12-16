@@ -47,7 +47,7 @@ A chave identifica um módulo e uma operação no formato `modulo.acao`. Para op
 
 ## Arquivos e imagens
 
-`GetArquivos` e `DownloadArquivo` usam o escopo por departamento, com acesso global para `Admin`. O download verifica acesso antes de abrir o arquivo. O upload de arquivo usa `AddArquivo` e exige sessão na API. A tela de upload ainda é restrita a `Admin`. Upload e leitura de imagem incorporada usam `IImageStorageService` diretamente e a leitura é por nome, com sessão. Exclusão usa `DeleteArquivo`.
+`GetArquivos` e `DownloadArquivo` usam o escopo por departamento, com acesso global para `Admin`. O download verifica acesso antes de abrir o arquivo. O upload de arquivo usa `AddArquivo` e exige sessão na API. O handler verifica a existência dos departamentos informados sem exigir vínculo do usuário com eles. A tela de upload ainda é restrita a `Admin`. Upload e leitura de imagem incorporada usam `IImageStorageService` diretamente e a leitura é por nome, com sessão. Exclusão usa `DeleteArquivo`.
 
 | Chave | Rota | Acesso à operação |
 | --- | --- | --- |
