@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RapidWiki.Api.Authentication;
 using RapidWiki.Application.AddArquivo;
 using RapidWiki.Application.DeleteArquivo;
 using RapidWiki.Application.DownloadArquivo;
@@ -10,7 +11,6 @@ using RapidWiki.Application.Interfaces;
 namespace RapidWiki.Api.Controllers;
 
 [ApiController]
-[Authorize]
 [Route("app/v1/arquivo")]
 public class ArquivoController : ControllerBase
 {
@@ -55,6 +55,7 @@ public class ArquivoController : ControllerBase
         _sender = sender;
     }
 
+    [Authorize(Permissions.Arquivos.EnviarImagem)]
     [HttpPost("upload_image")]
     public async Task<IActionResult> UploadImage(
         [FromForm] IFormFile file,
@@ -83,6 +84,7 @@ public class ArquivoController : ControllerBase
         return Ok(new { url });
     }
 
+    [Authorize(Permissions.Arquivos.ConsultarImagem)]
     [HttpGet("image/{fileName}")]
     public async Task<IActionResult> GetImage(
         [FromRoute] string fileName,
@@ -103,6 +105,7 @@ public class ArquivoController : ControllerBase
         );
     }
 
+    [Authorize(Permissions.Arquivos.Enviar)]
     [HttpPost("upload_arquivo")]
     [RequestSizeLimit(60L * 1024 * 1024)]
     public async Task<IActionResult> UploadArquivo(
@@ -153,6 +156,7 @@ public class ArquivoController : ControllerBase
         return Ok(result);
     }
 
+    [Authorize(Permissions.Arquivos.Listar)]
     [HttpGet("get_arquivos")]
     public async Task<IActionResult> GetArquivos([FromQuery] int page = 1, [FromQuery] string? search = null, [FromQuery] Guid? departamentoId = null, CancellationToken cancellationToken = default)
     {
@@ -167,6 +171,7 @@ public class ArquivoController : ControllerBase
         return Ok(result);
     }
 
+    [Authorize(Permissions.Arquivos.Baixar)]
     [HttpGet("download_arquivo/{arquivoId:guid}")]
     public async Task<IActionResult> DownloadArquivo([FromRoute] Guid arquivoId, CancellationToken cancellationToken)
     {
@@ -184,7 +189,7 @@ public class ArquivoController : ControllerBase
     }
 
     [HttpDelete("delete_arquivo/{arquivoId:guid}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Permissions.Arquivos.Excluir)]
     public async Task<IActionResult> DeleteArquivo(
     [FromRoute] Guid arquivoId,
     CancellationToken cancellationToken)

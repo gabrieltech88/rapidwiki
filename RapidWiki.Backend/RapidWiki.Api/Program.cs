@@ -12,7 +12,8 @@ using RapidWiki.Infrastructure;
 var builder = WebApplication.CreateBuilder(args);
 
 var trustRecoveryProxy = builder.AddPasswordRecoveryConfiguration();
-builder.Services.AddInfrastructure(builder.Configuration); 
+builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddPermissionPolicies();
 builder.Services.AddAutoMapper( cfg => { }, AppDomain.CurrentDomain.GetAssemblies());
 
 builder.Services.AddControllers().AddJsonOptions(options =>

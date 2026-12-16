@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using RapidWiki.Api.Authentication;
 using RapidWiki.Api.Controllers;
 using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.Interfaces;
@@ -119,7 +120,7 @@ public sealed class GmudContratoTests(GmudMySqlFixture banco) : IClassFixture<Gm
         builder.Logging.ClearProviders();
         builder.Services.AddControllers().AddApplicationPart(typeof(GmudController).Assembly)
             .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-        builder.Services.AddAuthorization();
+        builder.Services.AddPermissionPolicies();
         builder.Services.AddDbContext<RapidWikiDbContext>(banco.Configurar);
         builder.Services.AddIdentityCore<IdentityUser<Guid>>()
             .AddRoles<IdentityRole<Guid>>().AddEntityFrameworkStores<RapidWikiDbContext>();

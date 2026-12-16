@@ -5,7 +5,6 @@ using RapidWiki.Application.PasswordRecovery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RapidWiki.Application.ChangePassword;
-using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.CreateRole;
 using RapidWiki.Application.GetCurrentUser;
 using RapidWiki.Application.SignIn;
@@ -24,7 +23,7 @@ public class AuthController : ControllerBase
         _sender = sender;
     }
 
-    [Authorize(Roles = $"{Roles.Admin}")]
+    [Authorize(Permissions.Administracao.CriarRole)]
     [HttpPost("create_role")]
     public async Task<IActionResult> CreateRole([FromBody] CreateRoleRequest request)
     {
@@ -39,7 +38,7 @@ public class AuthController : ControllerBase
         return Ok(result);
     }
 
-    [Authorize]
+    [Authorize(Permissions.Sessao.Consultar)]
     [HttpGet("me")]
     public async Task<IActionResult> Me()
     {
@@ -47,7 +46,7 @@ public class AuthController : ControllerBase
         return Ok(result);
     }
 
-    [Authorize]
+    [Authorize(Permissions.Sessao.AlterarSenha)]
     [HttpPut("change_password")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
     {
@@ -88,7 +87,7 @@ public class AuthController : ControllerBase
             extensions: new Dictionary<string, object?> { ["code"] = policy ? "password_policy" : "invalid_reset_link" });
     }
 
-    [Authorize]
+    [Authorize(Permissions.Sessao.Sair)]
     [HttpPost("sign_out")]
     public async Task<IActionResult> SignOutUser()
     {

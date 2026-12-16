@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using RapidWiki.Api.Authentication;
 using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.CreateUsuario;
 using RapidWiki.Application.GetUsuarios;
@@ -26,7 +27,7 @@ public class UsuarioController : ControllerBase
         _logger = logger;
     }
 
-    [Authorize(Roles = $"{Roles.Admin}")]
+    [Authorize(Permissions.Administracao.CriarUsuario)]
     [HttpPost("create_user")]
     public async Task<IActionResult> CreateUser([FromBody] CreateUsuarioRequest request)
     {
@@ -73,13 +74,13 @@ public class UsuarioController : ControllerBase
         type: "urn:rapidwiki:create-user-validation",
         modelStateDictionary: ModelState);
 
-    [Authorize(Roles = Roles.Admin)]
+    [Authorize(Permissions.Administracao.ConsultarPoliticaSenha)]
     [HttpGet("password_policy")]
     public IActionResult GetPasswordPolicy([FromServices] IOptions<IdentityOptions> identity)
         => Ok(identity.Value.Password);
 
 
-    [Authorize(Roles=$"{Roles.Admin}")]
+    [Authorize(Permissions.Administracao.AtualizarUsuario)]
     [HttpPut("update_user")]
     public async Task<IActionResult> UpdateUsuario([FromBody] UpdateUsuarioRequest request)
     {
@@ -93,7 +94,7 @@ public class UsuarioController : ControllerBase
         return Ok(result);
     }
 
-    [Authorize(Roles=$"{Roles.Admin}")]
+    [Authorize(Permissions.Administracao.AlterarStatusUsuario)]
     [HttpPut("update_user_status")]
     public async Task<IActionResult> UpdateUsuarioStatus([FromBody] UpdateUsuarioStatusRequest request)
     {
@@ -101,7 +102,7 @@ public class UsuarioController : ControllerBase
         return NoContent();
     }
 
-    [Authorize(Roles=$"{Roles.Admin}")]
+    [Authorize(Permissions.Administracao.ListarUsuarios)]
     [HttpGet("get_users")]
     public async Task<IActionResult> GetUsers([FromQuery] int page = 1, [FromQuery] string? search = null)
     {
