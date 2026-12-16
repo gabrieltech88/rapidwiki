@@ -17,9 +17,9 @@ import { mindMapBack, mindMapOrigin } from "./mindMapNavigation";
 import styles from "./MindMaps.module.css";
 
 export function MindMapCreate() {
-    const { hasRole } = useAuth();
+    const { can, hasRole } = useAuth();
     const [search] = useSearchParams();
-    const canEdit = hasRole("Admin") || hasRole("Editor");
+    const canEdit = can("mapas-mentais.criar") && (hasRole("Admin") || hasRole("Editor"));
     return canEdit ? <CreatePage key={search.toString()} search={search} /> : <Navigate to="/departments" replace />;
 }
 

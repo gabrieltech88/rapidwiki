@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Api.Authentication;
 using RapidWiki.Application.Exceptions;

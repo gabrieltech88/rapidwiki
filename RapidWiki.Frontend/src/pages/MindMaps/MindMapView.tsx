@@ -14,8 +14,8 @@ import styles from "./MindMaps.module.css";
 export function MindMapView() {
     const { mindMapId = "" } = useParams();
     const [search] = useSearchParams();
-    const { hasRole } = useAuth();
-    const canTryEdit = hasRole("Admin") || hasRole("Editor");
+    const { can, hasRole } = useAuth();
+    const canTryEdit = can("mapas-mentais.consultar-edicao") && (hasRole("Admin") || hasRole("Editor"));
     const load = useCallback((signal: AbortSignal) => getPublishedMindMap(mindMapId, signal), [mindMapId]);
     const state = useMindMapQuery(load, "Não foi possível abrir o mapa mental.");
     const loadEdit = useCallback((signal: AbortSignal) => canTryEdit && state.data

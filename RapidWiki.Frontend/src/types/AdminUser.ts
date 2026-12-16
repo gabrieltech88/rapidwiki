@@ -1,9 +1,6 @@
 import type { Department } from "@/types/Department";
 
-export type UserRole =
-    | "Admin"
-    | "Editor"
-    | "User";
+export type UserRole = string;
 
 export interface AdminUser {
     id: string;

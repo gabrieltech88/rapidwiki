@@ -1,3 +1,7 @@
+import { Navigate } from "react-router";
+import { useAuth } from "@/hooks/useAuth";
+import { listRoles } from "@/services/roleService";
+import { RoleManagement } from "./RoleManagement";
 import { useToast } from "@/contexts/ToastContext";
 import { getOperationError } from "@/api/operationError";
 import {
@@ -119,7 +123,24 @@ function UserFieldError({ id, message }: { id: string; message?: string }) {
 }
 
 export function Admin() {
+    const { can } = useAuth();
+    return can("administracao.listar-usuarios") ? <AdminContent /> : <Navigate to="/" replace />;
+}
+
+function AdminContent() {
     const notify = useToast();
+    const [identityOpen, setIdentityOpen] = useState(false);
+    const [access, setAccess] = useState<Awaited<ReturnType<typeof listRoles>>>();
+    const [accessError, setAccessError] = useState(false);
+    const [accessAttempt, setAccessAttempt] = useState(0);
+
+    useEffect(() => {
+        const request = new AbortController();
+        void listRoles(request.signal).then(setAccess).catch(() => {
+            if (!request.signal.aborted) setAccessError(true);
+        });
+        return () => request.abort();
+    }, [accessAttempt]);
     const [userFieldErrors, setUserFieldErrors] = useState<CreateUserFieldErrors>({});
     const [passwordVisible, setPasswordVisible] = useState(false);
     const [passwordPolicy, setPasswordPolicy] = useState<PasswordPolicy | null>();
@@ -787,6 +808,23 @@ export function Admin() {
     }
 
 
+    if (identityOpen) {
+        return (
+            <div className={styles.page}>
+                <header className={styles.header}><h1>Identidade e acesso</h1></header>
+                <button className={styles.secondaryButton} type="button" onClick={() => setIdentityOpen(false)}>
+                    Voltar à administração
+                </button>
+                {accessError && <p role="alert">Não foi possível carregar as roles.
+                    <button type="button" onClick={() => {
+                        setAccessError(false);
+                        setAccessAttempt(value => value + 1);
+                    }}>Tentar novamente</button></p>}
+                {access ? <RoleManagement {...access} onChange={setAccess} /> : !accessError && <p role="status">Carregando roles…</p>}
+            </div>
+        );
+    }
+
     return (
         <div className={styles.page}>
             <header
@@ -855,6 +893,7 @@ export function Admin() {
 
                     Departamentos
                 </button>
+                <button type="button" onClick={() => setIdentityOpen(true)}>Identidade e acesso</button>
             </div>
 
 
@@ -1442,12 +1481,15 @@ export function Admin() {
                             <div className={styles.label}>
                                 <label htmlFor="admin-user-role">Permissão</label>
                                 <select id="admin-user-role" name="role" value={userForm.role}
-                                    onChange={event => updateUserField("role", event.target.value as UserRole)}
+                                    onChange={event => updateUserField("role", event.target.value)}
                                     aria-invalid={Boolean(userFieldErrors.role)}
                                     aria-describedby={userFieldErrors.role ? "new-user-role-error" : undefined}>
-                                    <option value="User">User</option>
-                                    <option value="Editor">Editor</option>
-                                    <option value="Admin">Admin</option>
+                                    {!access && <option value={userForm.role}>
+                                        {userForm.role === "User" ? "Leitor" : userForm.role}
+                                    </option>}
+                                    {access?.roles.map(role => <option key={role.id} value={role.nome}>
+                                        {role.nome === "User" ? "Leitor" : role.nome}
+                                    </option>)}
                                 </select>
                                 <UserFieldError id="new-user-role-error" message={userFieldErrors.role} />
                             </div>

@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -27,6 +28,8 @@ public sealed class PermissionPolicyTests
         ("POST", "app/v1/auth/forgot-password", "Publico", null),
         ("POST", "app/v1/auth/reset-password", "Publico", null),
         ("POST", "app/v1/auth/sign_out", "Sessao", "sessao.sair"),
+        ("GET", "app/v1/auth/roles", "Admin", "administracao.listar-roles"),
+        ("PUT", "app/v1/auth/roles/{id:guid}/permissions", "Admin", "administracao.editar-role"),
         ("POST", "app/v1/auth/create_role", "Admin", "administracao.criar-role"),
         ("POST", "app/v1/auth/create_user", "Admin", "administracao.criar-usuario"),
         ("GET", "app/v1/auth/password_policy", "Admin", "administracao.consultar-politica-senha"),
@@ -122,14 +125,10 @@ public sealed class PermissionPolicyTests
             Assert.Null(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
             var policy = Assert.IsType<AuthorizationPolicy>(await AuthorizationPolicy.CombineAsync(provider, metadata));
 
-            foreach (var (perfil, autenticado) in Perfis())
-            {
-                var esperado = autenticado && (acesso == "Sessao" || perfil == "Admin" ||
-                    (acesso == "Editor" && perfil == "Editor"));
-                var resultado = await authorization.AuthorizeAsync(Principal(perfil, autenticado), null, policy);
-                Assert.True(esperado == resultado.Succeeded,
-                    $"{verbo} {rota} ({perfil ?? "sem perfil"}, autenticado={autenticado}): esperado {esperado}.");
-            }
+            Assert.False((await authorization.AuthorizeAsync(Principal("Admin", true), null, policy)).Succeeded);
+            Assert.Contains(chave!, Permissions.Padrao("admin"));
+            Assert.Equal(acesso == "Sessao", Permissions.Padrao("leitor").Contains(chave!));
+            Assert.Equal(acesso != "Admin", Permissions.Padrao("editor").Contains(chave!));
         }
     }
 
@@ -166,9 +165,6 @@ public sealed class PermissionPolicyTests
             Assert.False(resultado.Succeeded, chave);
         }
     }
-
-    private static (string? Perfil, bool Autenticado)[] Perfis() =>
-        [(null, false), (null, true), ("User", true), ("Editor", true), ("Admin", true)];
 
     private static ClaimsPrincipal Principal(string? perfil, bool autenticado) =>
         new(new ClaimsIdentity(perfil is null ? [] : [new Claim(ClaimTypes.Role, perfil)],

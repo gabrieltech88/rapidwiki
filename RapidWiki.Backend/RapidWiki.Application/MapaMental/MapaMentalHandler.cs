@@ -33,7 +33,7 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
 
     public Task<PaginaMapasMentais> Handle(ListarMapasMentais request, CancellationToken ct)
     {
-        if (request.Rascunhos) ExigirEditor();
+        if (request.Rascunhos) ExigirConsultaDeRascunho();
         if (request.Page < 1 || request.Page > int.MaxValue / 8 || request.Search?.Length > 200)
             throw MapaMentalException.Invalido("Página ou pesquisa inválida.");
 
@@ -51,6 +51,7 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
     {
         if (request.RevisaoId is { } revisaoId)
         {
+            ExigirConsultaDeRascunho();
             var (editavel, _) = await ObterEditavelAsync(request.Id, ct);
             var revisao = ExigirRevisao(editavel, new VersaoRevisao(revisaoId, request.Versao.GetValueOrDefault()));
             return new(revisao.Titulo, revisao.Descricao, editavel.Autor.Nome,
@@ -123,6 +124,13 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
         ExigirVersao(mapa, request.Versao);
         repositorio.Excluir(mapa);
         await repositorio.SalvarAsync(ct);
+    }
+
+    private void ExigirConsultaDeRascunho()
+    {
+        ExigirEditor();
+        if (!usuario.HasPermission(Permissions.MapasMentais.ConsultarEdicao))
+            throw MapaMentalException.Proibido();
     }
 
     private void ExigirEditor()

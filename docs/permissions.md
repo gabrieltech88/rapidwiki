@@ -1,8 +1,8 @@
 # Matriz de permissões da API
 
-A chave identifica um módulo e uma operação no formato `modulo.acao`. Para operações protegidas, use a constante de [Permissions](../RapidWiki.Backend/RapidWiki.Api/Authentication/Permissions.cs) em `[Authorize]` ou resolva a mesma política com `IAuthorizationService.AuthorizeAsync(usuario, null, chave)`. O principal é o da sessão ASP.NET Core Identity. A política autoriza a operação. O handler, repositório ou domínio verifica se a operação é permitida sobre o recurso específico.
+A chave identifica um módulo e uma operação no formato `modulo.acao`. Para operações protegidas, use a constante de [Permissions](../RapidWiki.Backend/RapidWiki.Application/Common/Authorization/Permissions.cs) em `[Authorize]` ou resolva a mesma política com `IAuthorizationService.AuthorizeAsync(usuario, httpContext, chave)`. O principal é o da sessão ASP.NET Core Identity. A política autoriza a operação. O handler, repositório ou domínio verifica se a operação é permitida sobre o recurso específico.
 
-**Sessão** aceita qualquer usuário autenticado. **Admin** e **Admin ou Editor** exigem a sessão e a role indicada. **Público** identifica rotas existentes de login e recuperação no inventário, sem política de permissão. Rotas HTTP na matriz são relativas a `/app/v1`.
+A matriz indica as concessões iniciais. **Sessão** corresponde às permissões padrão de Leitor e **Admin ou Editor** às permissões adicionadas em Editor e Gestor. **Admin** exige a role nativa Admin e sua permissão persistida. As políticas consultam as permissões atuais da role e negam chaves reservadas. **Público** identifica rotas existentes de login e recuperação no inventário, sem política de permissão. Rotas HTTP na matriz são relativas a `/app/v1`.
 
 ## Sessão
 
@@ -24,6 +24,8 @@ A chave identifica um módulo e uma operação no formato `modulo.acao`. Para op
 | Chave | Rota | Acesso à operação |
 | --- | --- | --- |
 | `administracao.criar-role` | `POST /auth/create_role` | Admin |
+| `administracao.listar-roles` | `GET /auth/roles` | Admin |
+| `administracao.editar-role` | `PUT /auth/roles/{id}/permissions` | Admin |
 | `administracao.criar-usuario` | `POST /auth/create_user` | Admin |
 | `administracao.consultar-politica-senha` | `GET /auth/password_policy` | Admin |
 | `administracao.atualizar-usuario` | `PUT /auth/update_user` | Admin |

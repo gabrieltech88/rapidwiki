@@ -28,6 +28,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfiguration(new RoleConfiguration());
         modelBuilder.ApplyConfiguration(new MapaMentalConfiguration());
         modelBuilder.ApplyConfiguration(new MapaMentalRascunhoConfiguration());
         modelBuilder.Entity<MapaMentalOperacao>(operacao =>

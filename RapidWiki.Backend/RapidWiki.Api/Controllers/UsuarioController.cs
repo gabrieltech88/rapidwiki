@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using System.ComponentModel.DataAnnotations;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -5,7 +6,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using RapidWiki.Api.Authentication;
-using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.CreateUsuario;
 using RapidWiki.Application.GetUsuarios;
 using RapidWiki.Application.UpdateUsuario;
@@ -41,7 +41,7 @@ public class UsuarioController : ControllerBase
             ModelState.AddModelError("telefone", $"Informe um telefone com até {CreateUsuarioRequest.TelefoneTamanhoMaximo} caracteres.");
         if (string.IsNullOrEmpty(request.Password))
             ModelState.AddModelError("password", "Informe a senha inicial.");
-        if (request.Role is not (Roles.Admin or Roles.Editor or Roles.User))
+        if (string.IsNullOrWhiteSpace(request.Role))
             ModelState.AddModelError("role", "Selecione uma permissão válida.");
         if (request.DepartamentoIds is null)
             ModelState.AddModelError("departamentoIds", "Revise os departamentos selecionados.");

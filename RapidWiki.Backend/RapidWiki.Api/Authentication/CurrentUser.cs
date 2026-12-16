@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using System.Security.Claims;
 using RapidWiki.Application.Interfaces;
 
@@ -51,8 +52,11 @@ public class CurrentUser : ICurrentUser
         }
     }
 
+    public bool HasPermission(string permission) => User.HasClaim(Permissions.Claim, permission);
+
     public bool IsInRole(string role)
     {
-        return User.IsInRole(role);
+        return User.IsInRole(role) ||
+            role == Roles.Editor && User.FindFirstValue(Permissions.LevelClaim) is "editor" or "gestor";
     }
 }

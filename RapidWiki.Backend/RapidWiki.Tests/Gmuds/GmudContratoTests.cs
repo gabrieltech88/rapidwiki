@@ -115,6 +115,26 @@ public sealed class GmudContratoTests(GmudMySqlFixture banco) : IClassFixture<Gm
 
     private async Task<WebApplication> IniciarApiAsync()
     {
+        const string stamp = "gmud-test-security-stamp";
+        await using (var db = banco.AbrirContexto())
+        {
+            if (!await db.Users.AnyAsync(user => user.Id == Solicitante))
+            {
+                var admin = new IdentityRole<Guid>(Roles.Admin)
+                    { Id = Guid.NewGuid(), NormalizedName = "ADMIN" };
+                db.Roles.Add(admin);
+                db.Users.Add(new IdentityUser<Guid>
+                {
+                    Id = Solicitante, EmailConfirmed = true, SecurityStamp = stamp
+                });
+                db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = Solicitante, RoleId = admin.Id });
+                db.RoleClaims.AddRange(Permissions.Padrao("admin").Select(permission =>
+                    new IdentityRoleClaim<Guid>
+                        { RoleId = admin.Id, ClaimType = Permissions.Claim, ClaimValue = permission }));
+                await db.SaveChangesAsync();
+            }
+        }
+
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.ClearProviders();
@@ -129,13 +149,19 @@ public sealed class GmudContratoTests(GmudMySqlFixture banco) : IClassFixture<Gm
         builder.Services.AddScoped<IGmudRepository, GmudRepository>();
         builder.Services.AddScoped<IDepartamentoRepository, DepartamentoRepository>();
         builder.Services.AddScoped<IIdentityService, IdentityService>();
+        builder.Services.AddScoped<RoleAccess>();
         builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
         builder.Services.AddScoped<ICurrentUser, SessaoAdmin>();
 
         var app = builder.Build();
         app.Use(async (context, next) =>
         {
-            context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, Roles.Admin)], "Teste"));
+            context.User = new ClaimsPrincipal(new ClaimsIdentity(
+            [
+                new(ClaimTypes.Role, Roles.Admin),
+                new(ClaimTypes.NameIdentifier, Solicitante.ToString()),
+                new("AspNet.Identity.SecurityStamp", stamp)
+            ], "Teste"));
             await next(context);
         });
         app.UseAuthorization();
