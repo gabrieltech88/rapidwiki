@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.Common;
 using RapidWiki.Application.Common.Dto;
@@ -48,8 +49,8 @@ public class GetProcedimentoByIdHandler
             );
 
         var canViewDrafts =
-            isAdmin ||
-            isEditor;
+            (isAdmin || isEditor) &&
+            _currentUser.HasPermission(Permissions.Procedimentos.ListarRascunhos);
 
 
         var procedimento =

@@ -84,7 +84,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
     const navigate = useNavigate();
     const notify = useToast();
 
-    const { hasRole } = useAuth();
+    const { hasRole, can } = useAuth();
 
     const [savedForm, setSavedForm] = useState<ProcedureInput | null>(null);
     const [initialEditorContent, setInitialEditorContent] = useState<string | null>(null);
@@ -98,8 +98,10 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
         Boolean(procedureId);
 
     const canManageProcedure =
-        hasRole("Admin") ||
-        hasRole("Editor");
+        (hasRole("Admin") || hasRole("Editor")) &&
+        (procedureId
+            ? can("procedimentos.consultar-edicao") && can("procedimentos.atualizar")
+            : can("procedimentos.criar"));
 
 
     const [

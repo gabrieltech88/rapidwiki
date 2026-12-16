@@ -1,4 +1,6 @@
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
+using RapidWiki.Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using RapidWiki.Api.Authentication;
@@ -7,8 +9,9 @@ using RapidWiki.Application.MapasMentais;
 namespace RapidWiki.Api.Collaboration;
 
 [Authorize(Permissions.MapasMentais.Colaborar)]
-public sealed class MindMapHub(ISender sender, MindMapRooms rooms) : Hub
+public sealed class MindMapHub(ISender sender, MindMapRooms rooms, RoleAccess access) : Hub
 {
+    [Authorize(Permissions.MapasMentais.Colaborar)]
     public async Task<SessaoColaborativa> Join(Guid mapaId, Guid revisaoId)
     {
         if (!Guid.TryParse(Context.UserIdentifier, out var usuario) || mapaId == Guid.Empty || revisaoId == Guid.Empty)
@@ -16,13 +19,15 @@ public sealed class MindMapHub(ISender sender, MindMapRooms rooms) : Hub
         using var gate = await rooms.EntrarAsync(mapaId, Context.ConnectionAborted);
         rooms.Sair(Context.ConnectionId);
         var state = await Seguro(() => sender.Send(new ConsultarSessaoColaborativa(usuario, mapaId, revisaoId), Context.ConnectionAborted));
-        if (!rooms.Registrar(new MembroMapa(Context.ConnectionId, usuario, mapaId, revisaoId, state.Nome, DateTime.UtcNow)))
+        if (!rooms.Registrar(new MembroMapa(Context.ConnectionId, usuario, mapaId, revisaoId, state.Nome, DateTime.UtcNow, Context.User!)))
             throw new HubException("limite");
         return state;
     }
 
+    [Authorize(Permissions.MapasMentais.Colaborar)]
     public Task<SessaoColaborativa> Snapshot() => Consultar(Membro());
 
+    [Authorize(Permissions.MapasMentais.Colaborar)]
     public async Task<EventoColaborativo?> Apply(OperacaoColaborativa operacao)
     {
         var inicial = Membro();
@@ -44,6 +49,13 @@ public sealed class MindMapHub(ISender sender, MindMapRooms rooms) : Hub
         {
             try
             {
+                if (!await access.Allows(destino.Principal, Permissions.MapasMentais.Colaborar, CancellationToken.None))
+                {
+                    rooms.Sair(destino.Conexao);
+                    await Clients.Client(destino.Conexao).SendAsync("Closed", "acesso");
+                    continue;
+                }
+
                 var evento = await sender.Send(new ProjetarAlteracaoColaborativa(destino.Usuario, destino.Mapa,
                     destino.Revisao, op.Id, op.VersaoAnterior, operacao.Alteracoes), CancellationToken.None);
                 if (destino.Conexao == Context.ConnectionId) resposta = evento;
@@ -58,6 +70,7 @@ public sealed class MindMapHub(ISender sender, MindMapRooms rooms) : Hub
         return resposta;
     }
 
+    [Authorize(Permissions.MapasMentais.Colaborar)]
     public async Task<object> Pulse(PresencaMapa presenca)
     {
         var membro = Membro();
@@ -87,6 +100,7 @@ public sealed class MindMapHub(ISender sender, MindMapRooms rooms) : Hub
             vinculosVisiveis = state.Dados.Conteudo.Nos.Where(n => n.ProcedimentoId.HasValue).Select(n => n.Id) };
     }
 
+    [Authorize(Permissions.MapasMentais.Colaborar)]
     public async Task<bool> Lease(Guid id)
     {
         var inicial = Membro();
@@ -98,6 +112,7 @@ public sealed class MindMapHub(ISender sender, MindMapRooms rooms) : Hub
         return rooms.Bloquear(membro, id);
     }
 
+    [Authorize(Permissions.MapasMentais.Colaborar)]
     public Task Release(Guid id)
     {
         rooms.Liberar(Membro(), id);

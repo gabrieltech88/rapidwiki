@@ -18,8 +18,8 @@ import styles from "./MindMaps.module.css";
 
 export function MindMapEditor() {
     const { mindMapId } = useParams();
-    const { hasRole } = useAuth();
-    return mindMapId && (hasRole("Admin") || hasRole("Editor"))
+    const { can, hasRole } = useAuth();
+    return mindMapId && (can("mapas-mentais.consultar-edicao") && (hasRole("Admin") || hasRole("Editor")))
         ? <EditorLoader key={mindMapId} id={mindMapId} />
         : <Navigate to="/departments" replace />;
 }

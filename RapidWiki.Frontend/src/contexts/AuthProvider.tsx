@@ -70,7 +70,8 @@ export function AuthProvider({
     function hasRole(
         role: string
     ) {
-        return user?.role === role;
+        return user?.role === role ||
+            (role === "Editor" && (user?.nivel === "editor" || user?.nivel === "gestor"));
     }
 
 
@@ -85,6 +86,7 @@ export function AuthProvider({
                 refreshUser,
                 logout,
                 hasRole,
+                can: permission => user?.permissoes.includes(permission) ?? false,
             }}
         >
             {children}

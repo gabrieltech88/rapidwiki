@@ -117,11 +117,15 @@ public class UsuarioRepository : IUsuarioRepository
             .ToListAsync(cancellationToken);
     }
 
-    // Contas com perfil Editor ou Admin.
+    // Elegibilidade para validar GMUD. A marca Gerente é consultada separadamente.
     private IQueryable<Guid> IdsGestores() =>
         from vinculo in _context.UserRoles
         join perfil in _context.Roles on vinculo.RoleId equals perfil.Id
-        where perfil.Name == Roles.Admin || perfil.Name == Roles.Editor
+        join nivel in _context.RoleClaims on perfil.Id equals nivel.RoleId
+        where nivel.ClaimType == Permissions.LevelClaim &&
+              (perfil.NormalizedName == "ADMIN" || nivel.ClaimValue == "editor" || nivel.ClaimValue == "gestor") &&
+              _context.RoleClaims.Any(permissao => permissao.RoleId == perfil.Id &&
+                  permissao.ClaimType == Permissions.Claim && permissao.ClaimValue == Permissions.Gmuds.RegistrarValidacao)
         select vinculo.UserId;
 
     // O login ativo é representado por EmailConfirmed na conta Identity, como em AuthenticationService.

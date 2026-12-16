@@ -16,8 +16,8 @@ const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZ
 export function MindMapCatalog({ draftsOnly = false }: { draftsOnly?: boolean }) {
     const { departmentId } = useParams();
     const [params, setParams] = useSearchParams();
-    const { hasRole } = useAuth();
-    const canEdit = hasRole("Admin") || hasRole("Editor");
+    const { can, hasRole } = useAuth();
+    const canEdit = can("mapas-mentais.consultar-edicao") && (hasRole("Admin") || hasRole("Editor"));
     const drafts = draftsOnly || (canEdit && params.get("status") === "rascunhos");
     const search = params.get("search") ?? "";
     const page = Math.max(1, Math.min(268435455, Math.trunc(Number(params.get("page"))) || 1));

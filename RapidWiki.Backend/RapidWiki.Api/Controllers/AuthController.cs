@@ -1,3 +1,5 @@
+using RapidWiki.Infrastructure.Services;
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using Microsoft.AspNetCore.RateLimiting;
 using RapidWiki.Api.Authentication;
@@ -31,6 +33,20 @@ public class AuthController : ControllerBase
         return Created(string.Empty, result);
     }
 
+    [Authorize(Permissions.Administracao.ListarRoles)]
+    [HttpGet("roles")]
+    public async Task<IActionResult> ListRoles([FromServices] RoleService roles, CancellationToken ct) =>
+        Ok(new { roles = await roles.ListAsync(ct), catalogo = Permissions.Padrao("gestor") });
+
+    [Authorize(Permissions.Administracao.EditarRole)]
+    [HttpPut("roles/{id:guid}/permissions")]
+    public async Task<IActionResult> UpdateRole(Guid id, [FromBody] string[] permissions,
+        [FromServices] RoleService roles, CancellationToken ct)
+    {
+        await roles.UpdateAsync(id, permissions, ct);
+        return NoContent();
+    }
+
     [HttpPost("sign_in")]
     public async Task<IActionResult> SignIn([FromBody] SignInRequest request)
     {
@@ -43,7 +59,12 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> Me()
     {
         var result = await _sender.Send(new GetCurrentUserRequest());
-        return Ok(result);
+        return Ok(new
+        {
+            result.Id, result.Nome, result.Role, result.DeveAlterarSenha,
+            nivel = User.FindFirst(Permissions.LevelClaim)?.Value,
+            permissoes = User.FindAll(Permissions.Claim).Select(claim => claim.Value).Distinct()
+        });
     }
 
     [Authorize(Permissions.Sessao.AlterarSenha)]

@@ -141,7 +141,7 @@ function AccountMenu({ collapsed, onClose }: { collapsed: boolean; onClose?: () 
 }
 
 export function Sidebar({ collapsed = false, onToggleCollapsed, onClose, menuContainer }: SidebarProps) {
-    const { hasRole } = useAuth();
+    const { can, hasRole } = useAuth();
     const { favorites, reloadFavorites } = useDepartmentFavorites();
     const [favoritesOpen, setFavoritesOpen] = useState(true);
     const [selection, setSelection] = useState<{ routeId?: string; departmentId?: string }>();
@@ -154,13 +154,19 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onClose, menuCon
         : activeDepartmentId;
     const departments = favorites.status === "ready" ? favorites.departments : [];
     const showFavorites = !collapsed && favoritesOpen;
-    const canUpload = hasRole("Admin");
-    const canWrite = canUpload || hasRole("Editor");
+    const canUpload = hasRole("Admin") && can("arquivos.enviar");
+    const canEdit = hasRole("Admin") || hasRole("Editor");
+    const canDraft = canEdit && (can("procedimentos.listar-rascunhos") || can("mapas-mentais.consultar-edicao"));
     const mapRoute = useMatch("/mind-maps/:mapId/*");
     const [search] = useSearchParams();
     const department = activeDepartmentId ?? (mapRoute ? search.get("department") : null);
     const createSearch = department ? `?${new URLSearchParams({ department })}` : "";
     const uploadSearch = department ? `?${new URLSearchParams({ departmentId: department })}` : "";
+    const createItems = [
+        { allowed: canEdit && can("procedimentos.criar"), path: `/procedures/new${createSearch}`, label: "Novo procedimento", Icon: FileText },
+        { allowed: canEdit && can("mapas-mentais.criar"), path: `/mind-maps/new${createSearch}`, label: "Novo mapa mental", Icon: Network },
+        { allowed: canUpload, path: `/arquivos/novo${uploadSearch}`, label: "Enviar arquivo", Icon: Files },
+    ].filter(item => item.allowed);
     const collapseLabel = collapsed ? "Expandir barra lateral" : "Recolher barra lateral";
 
     function toggleFavorites() {
@@ -221,8 +227,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onClose, menuCon
                         collapsed={collapsed}
                         onClick={onClose}
                     />
-                    {canWrite && (
-                        <>
+                    {createItems.length > 0 && (
                             <DropdownMenu.Root modal={false}>
                                 <DropdownMenu.Trigger className={styles.createTrigger} aria-label="Criar">
                                     <Plus size={17} aria-hidden="true" />
@@ -232,11 +237,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onClose, menuCon
                                 <DropdownMenu.Portal container={menuContainer}>
                                     <DropdownMenu.Content className={clsx(styles.accountMenu, styles.createMenu)}
                                         side={collapsed ? "right" : "bottom"} align="start" sideOffset={6}>
-                                        {([
-                                            [`/procedures/new${createSearch}`, "Novo procedimento", FileText],
-                                            [`/mind-maps/new${createSearch}`, "Novo mapa mental", Network],
-                                            ...(canUpload ? [[`/arquivos/novo${uploadSearch}`, "Enviar arquivo", Files] as const] : []),
-                                        ] as const).map(([path, label, Icon]) =>
+                                        {createItems.map(({ path, label, Icon }) =>
                                             <DropdownMenu.Item key={label} className={styles.menuItem} asChild onSelect={onClose}>
                                                 <Link to={path}><Icon size={16} aria-hidden="true" />{label}</Link>
                                             </DropdownMenu.Item>
@@ -244,6 +245,8 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onClose, menuCon
                                     </DropdownMenu.Content>
                                 </DropdownMenu.Portal>
                             </DropdownMenu.Root>
+                    )}
+                    {canDraft && (
                             <SidebarLink
                                 to="/drafts"
                                 label="Rascunhos"
@@ -251,13 +254,12 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onClose, menuCon
                                 collapsed={collapsed}
                                 onClick={onClose}
                             />
-                        </>
                     )}
                 </div>
 
                 <div className={styles.section} role="group" aria-label="GMUD">
                     <h2 className={styles.sectionTitle}>GMUD</h2>
-                    {canWrite && (
+                    {canEdit && can("gmuds.criar") && (
                         <SidebarLink
                             to="/gmuds/nova"
                             label="Nova GMUD"
@@ -363,7 +365,7 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onClose, menuCon
                     </div>
                 </div>
 
-                {hasRole("Admin") && (
+                {can("administracao.listar-usuarios") && (
                     <div className={styles.section} role="group" aria-label="Gerenciamento">
                         <h2 className={styles.sectionTitle}>Gerenciamento</h2>
                         <SidebarLink

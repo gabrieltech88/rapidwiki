@@ -31,11 +31,10 @@ import styles from "./Drafts.module.css";
 
 export function Drafts() {
     const notify = useToast();
-    const { hasRole } = useAuth();
+    const { hasRole, can } = useAuth();
 
     const canViewDrafts =
-        hasRole("Admin") ||
-        hasRole("Editor");
+        (hasRole("Admin") || hasRole("Editor")) && can("procedimentos.listar-rascunhos");
 
     const [drafts, setDrafts] = useState<DraftProcedure[]>([]);
     const [page, setPage] = useState(1);

@@ -30,6 +30,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.MapCommunication();
+        modelBuilder.ApplyConfiguration(new RoleConfiguration());
         modelBuilder.ApplyConfiguration(new MapaMentalConfiguration());
         modelBuilder.ApplyConfiguration(new MapaMentalRascunhoConfiguration());
         modelBuilder.Entity<MapaMentalOperacao>(operacao =>
