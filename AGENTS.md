@@ -29,18 +29,17 @@ Leia o `AGENTS.md` do [backend](RapidWiki.Backend/AGENTS.md) ou do [frontend](Ra
 
 ## Fluxo de trabalho
 
-1. Identifique o objetivo e os critérios da solicitação.
+1. Identifique o objetivo, os critérios de aceitação e as dependências da issue. Respeite a ordem definida por essas dependências.
 2. Verifique a branch, o estado do Git e as instruções aplicáveis.
 3. Investigue o fluxo no código e identifique as camadas e os contratos afetados. Para API e consumo HTTP, leia os dois projetos.
-4. Implemente o escopo solicitado usando os padrões existentes.
+4. Implemente exclusivamente o escopo da issue atribuída, seguindo a arquitetura e os padrões existentes.
 5. Revise as mudanças, corrija regressões introduzidas e execute verificações proporcionais.
 6. Atualize os guias pertinentes quando mudar comportamento, arquitetura, contratos ou procedimentos.
-7. Entregue em português um resumo dos arquivos, decisões, causa raiz de bugs corrigidos, verificações e pendências.
 
 ## Diretrizes de engenharia
 
 - Preserve os limites entre camadas. Reutilize abstrações, serviços e componentes quando servirem ao caso.
-- Prefira código legível e simples. Evite duplicação, abstrações prematuras e padrões novos sem justificativa.
+- Priorize soluções simples, completas e legíveis. Evite duplicação, abstrações prematuras e padrões novos sem justificativa.
 - Justifique dependências novas e obtenha autorização para substituir tecnologias ou bibliotecas adotadas.
 - Confira consumidores de endpoints e DTOs. Trate mudanças de contrato como parte explícita da tarefa.
 - Investigue a causa raiz antes de corrigir. Explique as limitações de soluções paliativas e preserve as regras de negócio comprovadas pelo projeto.
@@ -53,18 +52,28 @@ Leia o `AGENTS.md` do [backend](RapidWiki.Backend/AGENTS.md) ou do [frontend](Ra
 
 ## Git e colaboração
 
-- Siga o [fluxo oficial de desenvolvimento](docs/contributing.md). Use uma worktree por tarefa a partir da `dev` atualizada e submeta as mudanças à revisão do mantenedor.
+- Siga o [fluxo oficial de desenvolvimento](docs/contributing.md). Use uma branch e uma worktree independentes por tarefa paralela a partir da `dev` atualizada. Submeta as mudanças à revisão do mantenedor. Não realize merge automaticamente.
 - Trocar ou criar branches, criar commits, fazer push, abrir PRs e efetuar merges exigem solicitação ou autorização.
 - Preserve alterações locais, inclusive arquivos ainda não rastreados. Preserve o histórico e evite operações destrutivas. Force push é proibido.
 
 ## Segurança e produção
 
 - Proteja credenciais, arquivos de configuração sensíveis e dados internos. Use exemplos fictícios e mantenha segredos fora do Git.
-- Preserve os controles de autenticação e autorização, inclusive filtros de acesso na API.
-- Acesso ou modificação de produção, migrations em produção e deploy exigem autorização explícita. Mantenha configurações operacionais sensíveis fora de alterações que não as envolvam.
+- Preserve a segurança, a integridade dos dados e os controles de autenticação e autorização, inclusive filtros de acesso na API.
+- Não faça deploy em produção durante a execução das issues. Acesso, modificações e migrations em produção exigem autorização explícita. Mantenha configurações operacionais sensíveis fora de alterações que não as envolvam.
+- Revise migrations concorrentes do EF Core, conferindo a ordem de aplicação e o snapshot do modelo antes da integração.
 
 ## Testes e validações
 
-- Selecione build, lint e testes existentes conforme o risco e o escopo. Priorize regressões ao corrigir bugs e preserve o propósito dos testes.
+- Execute os builds, lint e testes pertinentes ao escopo. Priorize regressões ao corrigir bugs e preserve o propósito dos testes.
 - Evite repetir verificações sem necessidade ou criar suítes amplas por iniciativa própria.
-- Informe quais verificações rodaram, os resultados e o que ficou pendente. Para tarefas documentais, valide referências, exemplos e sintaxe.
+- Para tarefas documentais, valide referências, exemplos e sintaxe.
+
+## Relatório de conclusão
+
+Ao concluir qualquer tarefa, inclua os itens abaixo em um relatório em português.
+
+- Resumo da implementação e arquivos criados ou modificados.
+- Decisões técnicas e justificativas, com a causa raiz dos bugs corrigidos.
+- Testes executados, resultados e critérios de aceitação atendidos.
+- Riscos, limitações, pendências e possíveis conflitos com outras sessões.
