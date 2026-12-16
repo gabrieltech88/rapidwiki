@@ -1,0 +1,32 @@
+namespace RapidWiki.Application.Communication;
+
+public enum CommunicationChannel
+{
+    Internal,
+    Email
+}
+
+public sealed record CommunicationAudience(Guid? UserId = null, Guid? DepartmentId = null,
+    Guid? RoleId = null, string? RoleLevel = null);
+
+public sealed record CommunicationResource(string Kind, Guid Id);
+
+public sealed record CommunicationContent(string Subject, string Text);
+
+public interface ICommunicationOutbox
+{
+    // Persists with the caller's unit of work.
+    Guid Enqueue(CommunicationResource resource, CommunicationAudience audience,
+        CommunicationContent content, params CommunicationChannel[] channels);
+}
+
+public interface ICommunicationResourceAccess
+{
+    string ResourceKind { get; }
+    Task<bool> CanReadAsync(Guid userId, Guid resourceId, CancellationToken cancellationToken);
+}
+
+public interface ICommunicationReader
+{
+    Task<CommunicationContent?> ReadAsync(Guid eventId, CancellationToken cancellationToken);
+}

@@ -961,6 +961,88 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("Usuarios");
                 });
 
+            modelBuilder.Entity("RapidWiki.Infrastructure.Communication.CommunicationDelivery", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Channel")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("EventId", "UserId", "Channel");
+
+                    b.HasIndex("Status", "NextAttemptAt");
+
+                    b.ToTable("CommunicationDeliveries", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Communication.OutboxEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("Email")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("Expanded")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("Internal")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ResourceKind")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<Guid?>("RoleId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("RoleLevel")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("varchar(250)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Expanded", "CreatedAt");
+
+                    b.ToTable("CommunicationOutbox", (string)null);
+                });
+
             modelBuilder.Entity("RapidWiki.Infrastructure.Persistence.GmudSequencia", b =>
                 {
                     b.Property<int>("Ano")
@@ -1337,6 +1419,15 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Navigation("Editor");
 
                     b.Navigation("Procedimento");
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Communication.CommunicationDelivery", b =>
+                {
+                    b.HasOne("RapidWiki.Infrastructure.Communication.OutboxEvent", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.Gmud", b =>
