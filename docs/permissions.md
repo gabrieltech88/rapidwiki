@@ -60,7 +60,7 @@ A chave identifica um módulo e uma operação no formato `modulo.acao`. Para op
 
 ## Procedimentos
 
-`GetProcedimentos`, `GetProcedimentoById`, `GetProcedimentoForEdit`, `GetRascunho` e os handlers de alteração e exclusão aplicam status, autoria de rascunho e departamentos conforme o caso, com acesso global para `Admin`. `ExportarProcedimentoPdf` passa pela mesma consulta do detalhe antes de renderizar. Imagens incorporadas no PDF são resolvidas no armazenamento local. Links para anexos continuam sujeitos ao controle da rota de download.
+`GetProcedimentos`, `GetProcedimentoById`, `GetProcedimentoForEdit`, `GetRascunho` e os handlers de alteração e exclusão aplicam status, autoria de rascunho e departamentos conforme o caso, com acesso global para `Admin`. `ExportarProcedimentoPdf` passa pela mesma consulta do detalhe antes de renderizar. Imagens incorporadas no PDF são resolvidas no armazenamento local. Links para anexos continuam sujeitos ao controle da rota de download. Na atualização, o repositório verifica o acesso ao procedimento existente pelos departamentos atuais, com acesso global para `Admin`. Na criação e na atualização, os handlers verificam a existência dos departamentos informados sem exigir vínculo do usuário com os departamentos de destino.
 
 | Chave | Rota | Acesso à operação |
 | --- | --- | --- |
