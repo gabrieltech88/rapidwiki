@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using RapidWiki.Domain.Entities;
+using RapidWiki.Infrastructure.Communication;
 
 namespace RapidWiki.Infrastructure.Persistence;
 
@@ -28,6 +29,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.MapCommunication();
         modelBuilder.ApplyConfiguration(new RoleConfiguration());
         modelBuilder.ApplyConfiguration(new MapaMentalConfiguration());
         modelBuilder.ApplyConfiguration(new MapaMentalRascunhoConfiguration());

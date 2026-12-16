@@ -106,7 +106,10 @@ dotnet ef migrations add NomeDaMigration --project ./RapidWiki.Backend/RapidWiki
 
 Ao mudar o modelo com autorização, revise juntos entidade, mapeamento, migration gerada, snapshot e impacto em registros existentes. Confira o banco selecionado e valide em um MySQL local dedicado. A aplicação não oferece um procedimento operacional versionado para rollback de schema em produção. Consulte [Ambiente local](development.md) e [Publicação](deployment.md).
 
+## Outbox de comunicação
 
-### Roles hierárquicas
+`CommunicationOutbox` guarda eventos confirmados com a referência ao recurso e os seletores de público. `CommunicationDeliveries` guarda o estado e a próxima tentativa por chave primária composta de evento, usuário e canal. A expansão e seus registros são confirmados juntos. Os workers usam MySQL 8 com `FOR UPDATE SKIP LOCKED` para distribuir o trabalho entre instâncias. Cada entrega mantém o lock da própria linha até registrar seu resultado. Se a transação for revertida, outro worker poderá reprocessar a entrega.
+
+## Roles hierárquicas
 
 A migration `HierarchicalRoles` preenche as claims de nível e permissões das roles existentes e cria o índice único de `AspNetUserRoles.UserId`. Para vínculos legados múltiplos, preserva Admin antes de Editor e usa o ID da role para desempatar vínculos de igual prioridade. Contas sem vínculo recebem `User` quando a role legada está presente. Uma role personalizada preexistente com o nome `Gestor` mantém seu ID e vínculos sob um nome legado, para liberar o nome da nova role nativa. A reversão do índice não restaura os vínculos múltiplos anteriores.

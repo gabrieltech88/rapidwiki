@@ -1,4 +1,5 @@
 using MailKit.Security;
+using RapidWiki.Infrastructure.Communication;
 using Microsoft.AspNetCore.Http;
 using RapidWiki.Application.PasswordRecovery;
 using RapidWiki.Infrastructure.Services.Email;
@@ -45,6 +46,7 @@ public static class DependencyInjection
                 "Verifique as opções SMTP e mantenha SslOnConnect.")
             .ValidateOnStart();
         services.AddScoped<IEmailService, SmtpEmailService>();
+        services.AddCommunication();
         services.AddScoped<IPasswordRecoveryIdentity, PasswordRecoveryIdentity>();
         services.AddSingleton<PasswordRecoveryQueue>();
         services.AddSingleton<IPasswordRecoveryQueue>(provider => provider.GetRequiredService<PasswordRecoveryQueue>());
