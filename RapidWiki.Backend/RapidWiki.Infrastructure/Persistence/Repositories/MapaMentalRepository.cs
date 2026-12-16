@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 using RapidWiki.Application.Interfaces;
@@ -128,14 +129,16 @@ public sealed class MapaMentalRepository(RapidWikiDbContext context) : IMapaMent
 
     public async Task<EditorColaborativo?> ObterEditorAsync(Guid usuarioId, CancellationToken ct)
     {
-        var papeis = await (from vinculo in context.UserRoles.AsNoTracking()
+        var editor = await (from vinculo in context.UserRoles.AsNoTracking()
                             join papel in context.Roles on vinculo.RoleId equals papel.Id
+                            join nivel in context.RoleClaims on papel.Id equals nivel.RoleId
                             join conta in context.Users on vinculo.UserId equals conta.Id
                             join perfil in context.Usuarios on conta.Id equals perfil.Id
                             where conta.Id == usuarioId && conta.EmailConfirmed &&
-                                (papel.Name == "Admin" || papel.Name == "Editor")
-                            select new { perfil.Nome, papel.Name }).ToListAsync(ct);
-        return papeis.Count == 0 ? null : new EditorColaborativo(papeis[0].Nome, papeis.Any(p => p.Name == "Admin"));
+                                nivel.ClaimType == Permissions.LevelClaim &&
+                                (papel.NormalizedName == "ADMIN" || nivel.ClaimValue == "editor" || nivel.ClaimValue == "gestor")
+                            select new EditorColaborativo(perfil.Nome, papel.NormalizedName == "ADMIN")).SingleOrDefaultAsync(ct);
+        return editor;
     }
 
     public Task<MapaMentalOperacao?> ObterOperacaoAsync(Guid mapa, Guid revisao, Guid operacao, CancellationToken ct) =>

@@ -296,3 +296,10 @@ A API referencia `Microsoft.AspNetCore.OpenApi` e chama `AddOpenApi()`. O [pipel
 | `POST /app/v1/auth/reset-password` | `email`, `token` Base64 URL e `password` | 204 com encerramento da sessão do navegador após sucesso. 400 com `code` igual a `invalid_reset_link` ou `password_policy` para as rejeições do fluxo. |
 
 Ambas as rotas aplicam limite por IP (429) e aceitam até 8 KiB de corpo. O limite por conta na solicitação mantém a resposta 202 para preservar a privacidade da conta. A API pode enviar `Retry-After` com o prazo do limitador. Os dados do fragmento são enviados no corpo JSON exclusivamente na redefinição. [Fluxo e limites](authentication.md#recuperação-de-senha)
+
+
+### Roles e permissões
+
+`GET /app/v1/auth/roles` retorna `roles` (com `id`, `nome`, `nivel` e `permissoes`) e `catalogo` (chaves disponíveis para edição). `POST /app/v1/auth/create_role` recebe `roleName` e `nivel` e retorna o ID da role criada. O nível tem valor padrão `leitor`. `PUT /app/v1/auth/roles/{id}/permissions` recebe um array de chaves e substitui as permissões editáveis. As três permissões essenciais de sessão são preservadas. A atribuição da role usa o campo `role` pelo nome nas operações existentes de criação e edição de usuário. Essas operações de administração exigem a role nativa Admin e a permissão correspondente.
+
+`GET /app/v1/auth/me` inclui `nivel` e `permissoes` para a interface. O servidor consulta a permissão persistida para decidir o acesso a cada operação.

@@ -34,15 +34,18 @@ A edição exige acesso a todos os departamentos oficiais e da revisão, com ace
 
 ## Perfis e escopo de acesso
 
-| Perfil | Acesso observado |
-| --- | --- |
-| `Admin` | Gerencia contas, roles e departamentos. Tem acesso global nas consultas de procedimentos e arquivos e pode gerenciar procedimentos, rascunhos e exclusão de arquivos. |
-| `Editor` | Cria e gerencia procedimentos e rascunhos. Consultas e seleção do procedimento a editar aplicam os vínculos de departamento para quem não é Admin. |
-| `User` | Consulta procedimentos publicados e arquivos acessíveis pelos departamentos associados. |
+| Nível | Role nativa | Concessões iniciais |
+| --- | --- | --- |
+| Leitor | `User` | Permissões legadas de sessão. O identificador `User` preserva a compatibilidade com os vínculos existentes. |
+| Editor | `Editor` | Leitor mais as permissões legadas de edição. |
+| Gestor | `Gestor` | Editor. O catálogo atual só acrescenta operações privativas no nível Admin. |
+| Admin | `Admin` | Gestor mais as operações privativas de administração. |
 
-A API usa políticas nomeadas de operação nos controllers e no hub de mapas mentais, com a sessão e as roles do Identity. Confira as chaves, rotas e verificações de recurso na [matriz de permissões](permissions.md). Handlers e repositórios complementam o controle usando o usuário atual, o status e os vínculos de departamento. O endpoint de seleção de departamentos para procedimentos retorna todos os departamentos para `Admin` e `Editor`. A lista de departamentos da navegação retorna os vínculos do usuário sem acesso global.
+Cada conta tem uma única role. Em **Administração → Identidade e acesso**, o Admin cria roles personalizadas de nível Leitor, Editor ou Gestor, consulta e edita permissões, e atribui roles pelo cadastro de usuários. A criação copia as permissões padrão do código para a nova role. As edições seguintes afetam somente a role selecionada. As permissões de consulta de sessão, troca de senha e logout permanecem disponíveis para todas as roles. A role Admin e suas permissões são protegidas. O último Admin ativo não pode ter a role alterada nem ser desativado.
 
-Na GMUD, `Admin` e `Editor` criam, editam as próprias GMUDs e criam GMUDs de correção. Não há aprovação de gestor na GMUD normal: quem valida o plano e comenta a execução são os validadores apontados na GMUD, `Admin` ou `Editor`, exceto o solicitante, o responsável técnico e os executores. O responsável técnico e os executores, que podem ter qualquer perfil, operam a execução (iniciar, registrar passos e comunicações e encerrar). Qualquer usuário autenticado consulta todas as GMUDs e registra ocorrências até 10 dias após a conclusão. As rotas de validação e execução exigem só a sessão; o domínio confere perfil e vínculo com a GMUD, e o histórico registra o papel de quem agiu. Veja [GMUD](gmud.md#papéis).
+A claim `rapidwiki:role-level` em `AspNetRoleClaims` guarda um valor por role entre `leitor`, `editor`, `gestor` e `admin`. As permissões efetivas são claims `rapidwiki:permission`. O servidor consulta a concessão atual e o estado da conta ao autorizar operações. A troca de role e a alteração do status invalidam o selo de segurança da sessão. O hub de mapas mentais verifica a permissão no uso da conexão e antes de entregar alterações.
+
+Os filtros por departamento, status, autoria e vínculo com o recurso continuam sendo aplicados após a autorização da operação. As verificações de perfil editorial incluem Editor e Gestor. O acesso global continua privativo do Admin. Na GMUD, a permissão da operação e o papel exercido na mudança determinam as ações disponíveis. [Matriz de permissões](permissions.md) · [Papéis da GMUD](gmud.md#papéis)
 
 A marca **Gerente** do cadastro de usuário (`Usuarios.Gerente`, editada por `Admin` na Administração) é independente do perfil e serve só à GMUD: apenas usuários marcados aprovam a GMUD emergencial depois da execução. Ela é lida do banco a cada requisição da GMUD, então vale sem novo login.
 

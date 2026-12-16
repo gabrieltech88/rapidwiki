@@ -19,8 +19,8 @@ type Estado =
     | { tipo: "pronto"; pagina: GmudPagina };
 
 export function GmudList() {
-    const { hasRole } = useAuth();
-    const canWrite = hasRole("Admin") || hasRole("Editor");
+    const { can, hasRole } = useAuth();
+    const canWrite = can("gmuds.criar") && (hasRole("Admin") || hasRole("Editor"));
     const campoBusca = useRef<HTMLInputElement>(null);
     const [params, setParams] = useSearchParams();
     const [busca, setBusca] = useState(params.get("search") ?? "");

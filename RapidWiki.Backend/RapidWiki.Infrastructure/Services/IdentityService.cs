@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
+using RapidWiki.Application.Exceptions;
+using RapidWiki.Infrastructure.Persistence;
 using RapidWiki.Application.Common.Dto;
 using RapidWiki.Application.CreateUsuario;
 using RapidWiki.Application.Interfaces;
@@ -11,13 +13,17 @@ public class IdentityService : IIdentityService
 {
     private readonly UserManager<IdentityUser<Guid>> _userManager;
 
-    public IdentityService(UserManager<IdentityUser<Guid>> userManager)
+    private readonly RapidWikiDbContext _db;
+
+    public IdentityService(UserManager<IdentityUser<Guid>> userManager, RapidWikiDbContext db)
     {
         _userManager = userManager;
+        _db = db;
     }
 
     public async Task<Guid> CreateUsuarioAsync(Guid id, string email, string password, string role, string? telefone)
     {
+        role = await ResolveRole(role, creating: true);
         var identityUser = new IdentityUser<Guid>
         {
             Id = id,
@@ -85,12 +91,18 @@ public class IdentityService : IIdentityService
 
     public async Task UpdateUsuarioAsync(Guid id, string email, string role, string? telefone)
     {
+        await LockAdminAsync();
         var identityUser = await _userManager.FindByIdAsync(id.ToString());
 
         if (identityUser is null)
         {
             throw new KeyNotFoundException("Usuário não encontrado no Identity.");
         }
+
+        role = await ResolveRole(role, creating: false);
+        var currentRoles = await _userManager.GetRolesAsync(identityUser);
+        if (role != "Admin")
+            await ProtectLastAdminAsync(identityUser.Id, currentRoles);
 
         identityUser.Email = email;
         identityUser.UserName = email;
@@ -105,23 +117,9 @@ public class IdentityService : IIdentityService
             );
         }
 
-        var currentRoles = await _userManager.GetRolesAsync(identityUser);
-
         if (currentRoles.Count == 1 && currentRoles.Contains(role))
         {
             return;
-        }
-
-        if (!currentRoles.Contains(role))
-        {
-            var addRoleResult = await _userManager.AddToRoleAsync(identityUser, role);
-
-            if (!addRoleResult.Succeeded)
-            {
-                throw new InvalidOperationException(
-                    string.Join(", ", addRoleResult.Errors.Select(x => x.Description))
-                );
-            }
         }
 
         var rolesToRemove = currentRoles
@@ -139,10 +137,53 @@ public class IdentityService : IIdentityService
                 );
             }
         }
+
+        if (!currentRoles.Contains(role))
+            Ensure(await _userManager.AddToRoleAsync(identityUser, role));
+        Ensure(await _userManager.UpdateSecurityStampAsync(identityUser));
+    }
+
+    private async Task<string> ResolveRole(string name, bool creating)
+    {
+        var normalized = _userManager.NormalizeName(name?.Trim());
+        var role = await _db.Roles.SingleOrDefaultAsync(candidate => candidate.NormalizedName == normalized);
+        if (role?.Name is not { } canonical)
+        {
+            if (creating)
+                throw new CreateUsuarioValidationException("role", ["Selecione uma role cadastrada."]);
+            throw new ConflictException("Selecione uma role cadastrada.");
+        }
+        return canonical;
+    }
+
+    private async Task LockAdminAsync() =>
+        await _db.Roles.FromSqlRaw("SELECT * FROM AspNetRoles WHERE NormalizedName = 'ADMIN' FOR UPDATE")
+            .AsNoTracking().ToListAsync();
+
+    private async Task ProtectLastAdminAsync(Guid userId, IList<string> roles)
+    {
+        if (!roles.Contains("Admin"))
+            return;
+
+        var otherActive = await (from user in _db.Users
+                                 join membership in _db.UserRoles on user.Id equals membership.UserId
+                                 join role in _db.Roles on membership.RoleId equals role.Id
+                                 where user.Id != userId && user.EmailConfirmed && role.NormalizedName == "ADMIN"
+                                 select user.Id).AnyAsync();
+        if (!otherActive)
+            throw new ConflictException("Mantenha pelo menos um administrador ativo.");
+    }
+
+    private static void Ensure(IdentityResult result)
+    {
+        if (!result.Succeeded)
+            throw new ConflictException("A conta foi alterada. Atualize a página e tente novamente.");
     }
 
     public async Task UpdateUsuarioStatusAsync(Guid id, bool ativo)
     {
+        await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted);
+        await LockAdminAsync();
         var identityUser = await _userManager.FindByIdAsync(id.ToString());
 
         if (identityUser is null)
@@ -150,16 +191,15 @@ public class IdentityService : IIdentityService
             throw new KeyNotFoundException("Usuário não encontrado no Identity.");
         }
 
-        identityUser.EmailConfirmed = ativo;
+        if (!ativo)
+            await ProtectLastAdminAsync(id, await _userManager.GetRolesAsync(identityUser));
 
-        var result = await _userManager.UpdateAsync(identityUser);
-
-        if (!result.Succeeded)
+        if (identityUser.EmailConfirmed != ativo)
         {
-            throw new InvalidOperationException(
-                string.Join(", ", result.Errors.Select(x => x.Description))
-            );
+            identityUser.EmailConfirmed = ativo;
+            Ensure(await _userManager.UpdateSecurityStampAsync(identityUser));
         }
+        await transaction.CommitAsync();
     }
 
     public async Task ChangePasswordAsync(Guid id, string senhaAtual, string novaSenha)

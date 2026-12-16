@@ -203,8 +203,8 @@ export function GmudDetail() {
     const { gmudId = "" } = useParams();
     const navigate = useNavigate();
     const notify = useToast();
-    const { hasRole } = useAuth();
-    const canWrite = hasRole("Admin") || hasRole("Editor");
+    const { can, hasRole } = useAuth();
+    const canWrite = can("departamentos.listar-para-procedimento") && (hasRole("Admin") || hasRole("Editor"));
 
     const [estado, setEstado] = useState<{ id: string; gmud?: GmudDetalhe; erro?: string }>();
     const [falha, setFalha] = useState<Falha | null>(null);

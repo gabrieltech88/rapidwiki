@@ -588,8 +588,9 @@ export function GmudForm() {
     const origemId = gmudId ? null : searchParams.get("origem");
     const navigate = useNavigate();
     const notify = useToast();
-    const { hasRole, user } = useAuth();
-    const canWrite = hasRole("Admin") || hasRole("Editor");
+    const { can, hasRole, user } = useAuth();
+    const canWrite = can(gmudId ? "gmuds.atualizar" : "gmuds.criar") &&
+        (hasRole("Admin") || hasRole("Editor"));
 
     const chaveCarga = `${gmudId ?? "nova"}|${origemId ?? ""}`;
     const [carga, setCarga] = useState<{ chave: string; resultado: Carga }>();

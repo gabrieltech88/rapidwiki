@@ -120,7 +120,7 @@ export function Procedure() {
 
 
 
-    const { hasRole } = useAuth();
+    const { hasRole, can } = useAuth();
 
 
 
@@ -206,11 +206,8 @@ export function Procedure() {
 
 
 
-    const canEdit =
-
-        hasRole("Admin") ||
-
-        hasRole("Editor");
+    const canEdit = can("procedimentos.consultar-edicao") &&
+        can("procedimentos.atualizar") && (hasRole("Admin") || hasRole("Editor"));
 
 
 

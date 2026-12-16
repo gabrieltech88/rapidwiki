@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using System.ComponentModel.DataAnnotations;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;

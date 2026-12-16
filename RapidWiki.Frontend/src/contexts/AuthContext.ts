@@ -18,6 +18,8 @@ export interface AuthContextType {
     refreshUser: () => Promise<void>;
     logout: () => Promise<void>;
 
+    can: (permission: string) => boolean;
+
     hasRole: (
         role: string
     ) => boolean;

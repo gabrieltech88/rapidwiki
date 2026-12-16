@@ -42,7 +42,7 @@ erDiagram
     Departamentos ||--o{ ArquivosDepartamentos : "vinculo"
     Arquivos ||--o{ ArquivosDepartamentos : "vinculo"
     ProcedimentosRascunhos |o--o{ Departamentos : "departamentos da revisao"
-    AspNetUsers ||--o{ AspNetUserRoles : "possui"
+    AspNetUsers ||--o| AspNetUserRoles : "possui"
     AspNetRoles ||--o{ AspNetUserRoles : "atribui"
     AspNetUsers ||--o{ AspNetUserClaims : "possui"
     AspNetUsers ||--o{ AspNetUserLogins : "possui"
@@ -105,3 +105,8 @@ dotnet ef migrations add NomeDaMigration --project ./RapidWiki.Backend/RapidWiki
 ```
 
 Ao mudar o modelo com autorização, revise juntos entidade, mapeamento, migration gerada, snapshot e impacto em registros existentes. Confira o banco selecionado e valide em um MySQL local dedicado. A aplicação não oferece um procedimento operacional versionado para rollback de schema em produção. Consulte [Ambiente local](development.md) e [Publicação](deployment.md).
+
+
+### Roles hierárquicas
+
+A migration `HierarchicalRoles` preenche as claims de nível e permissões das roles existentes e cria o índice único de `AspNetUserRoles.UserId`. Para vínculos legados múltiplos, preserva Admin antes de Editor e usa o ID da role para desempatar vínculos de igual prioridade. Contas sem vínculo recebem `User` quando a role legada está presente. Uma role personalizada preexistente com o nome `Gestor` mantém seu ID e vínculos sob um nome legado, para liberar o nome da nova role nativa. A reversão do índice não restaura os vínculos múltiplos anteriores.

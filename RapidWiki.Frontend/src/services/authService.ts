@@ -45,6 +45,10 @@ export async function getCurrentUser(): Promise<User> {
         id: data.id,
         name: data.nome,
         role: data.role,
+        nivel: "nivel" in data && typeof data.nivel === "string" ? data.nivel : "",
+        permissoes: "permissoes" in data && Array.isArray(data.permissoes)
+            ? data.permissoes.filter((value): value is string => typeof value === "string")
+            : [],
         mustChangePassword: data.deveAlterarSenha,
     };
 }

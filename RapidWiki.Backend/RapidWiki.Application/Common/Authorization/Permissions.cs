@@ -1,7 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
-using RapidWiki.Application.Common.Authorization;
-
-namespace RapidWiki.Api.Authentication;
+namespace RapidWiki.Application.Common.Authorization;
 
 public static class Permissions
 {
@@ -24,6 +21,8 @@ public static class Permissions
 
     public static class Administracao
     {
+        public const string ListarRoles = "administracao.listar-roles";
+        public const string EditarRole = "administracao.editar-role";
         public const string CriarRole = "administracao.criar-role";
         public const string CriarUsuario = "administracao.criar-usuario";
         public const string ConsultarPoliticaSenha = "administracao.consultar-politica-senha";
@@ -116,12 +115,9 @@ public static class Permissions
         public const string ReceberNotificacoes = "comunicacao.receber-notificacoes";
     }
 
-    public static IServiceCollection AddPermissionPolicies(this IServiceCollection services)
-    {
-        return services.AddAuthorization(options =>
-        {
-            Register(options, policy => policy.RequireAuthenticatedUser(),
-                Arquivos.EnviarImagem, Arquivos.ConsultarImagem, Arquivos.Enviar, Arquivos.Listar, Arquivos.Baixar,
+    public static IReadOnlyList<string> Leitor { get; } =
+    [
+        Arquivos.EnviarImagem, Arquivos.ConsultarImagem, Arquivos.Enviar, Arquivos.Listar, Arquivos.Baixar,
                 Sessao.Consultar, Sessao.AlterarSenha, Sessao.Sair,
                 Departamentos.Listar, Departamentos.ListarFavoritos, Departamentos.AdicionarFavorito,
                 Departamentos.RemoverFavorito,
@@ -129,37 +125,46 @@ public static class Permissions
                 Gmuds.IniciarExecucao, Gmuds.RegistrarPasso, Gmuds.RegistrarComunicacao, Gmuds.RegistrarValidacao,
                 Gmuds.EncerrarExecucao, Gmuds.RegistrarAvaliacao, Gmuds.RegistrarOcorrencia,
                 MapasMentais.Listar, MapasMentais.Consultar, MapasMentais.ExportarPdf, MapasMentais.ExportarSvg,
-                Procedimentos.Listar, Procedimentos.Consultar, Procedimentos.ExportarPdf);
+                Procedimentos.Listar, Procedimentos.Consultar, Procedimentos.ExportarPdf
+    ];
 
-            Register(options, policy => policy.RequireAuthenticatedUser().RequireRole(Roles.Admin),
-                Arquivos.Excluir,
+    public static IReadOnlyList<string> Admin { get; } =
+    [
+        Administracao.ListarRoles, Administracao.EditarRole, Arquivos.Excluir,
                 Administracao.CriarRole, Administracao.CriarUsuario, Administracao.ConsultarPoliticaSenha,
                 Administracao.AtualizarUsuario, Administracao.AlterarStatusUsuario, Administracao.ListarUsuarios,
-                Departamentos.Criar, Departamentos.Atualizar, Departamentos.Excluir);
+                Departamentos.Criar, Departamentos.Atualizar, Departamentos.Excluir
+    ];
 
-            Register(options, policy => policy.RequireAuthenticatedUser().RequireRole(Roles.Admin, Roles.Editor),
-                Departamentos.ListarParaProcedimento,
+    public static IReadOnlyList<string> Editor { get; } =
+    [
+        Departamentos.ListarParaProcedimento,
                 Gmuds.ListarParticipantes, Gmuds.Criar, Gmuds.Atualizar, Gmuds.Excluir, Gmuds.Enviar, Gmuds.Cancelar,
                 MapasMentais.ConsultarEdicao, MapasMentais.Criar, MapasMentais.IniciarRevisao,
                 MapasMentais.AtualizarRevisao, MapasMentais.Publicar, MapasMentais.DescartarRevisao, MapasMentais.Excluir,
                 MapasMentais.Colaborar,
                 Procedimentos.Criar, Procedimentos.ConsultarEdicao, Procedimentos.ListarRascunhos, Procedimentos.Atualizar,
-                Procedimentos.Excluir, Procedimentos.ExcluirRascunho);
+                Procedimentos.Excluir, Procedimentos.ExcluirRascunho
+    ];
 
-            Register(options, policy => policy.RequireAssertion(_ => false),
-                Administracao.GerenciarCategoriasAvisos, Administracao.GerenciarTiposGmud,
+    public static IReadOnlyList<string> Reservadas { get; } =
+    [
+        Administracao.GerenciarCategoriasAvisos, Administracao.GerenciarTiposGmud,
                 Administracao.GerenciarAmbientesGmud, Administracao.GerenciarImpactosGmud, Administracao.ConsultarAuditoria,
                 Comunicacao.ConsultarAvisos, Comunicacao.CriarAviso, Comunicacao.AtualizarAviso, Comunicacao.PublicarAviso,
                 Comunicacao.AgendarAviso, Comunicacao.FixarAviso, Comunicacao.ConfirmarCiencia,
                 Comunicacao.ConsultarIndicadoresCiencia, Comunicacao.ConsultarVersoesAviso,
-                Comunicacao.ConsultarNotificacoes, Comunicacao.MarcarNotificacoesLidas, Comunicacao.ReceberNotificacoes);
-        });
-    }
+                Comunicacao.ConsultarNotificacoes, Comunicacao.MarcarNotificacoesLidas, Comunicacao.ReceberNotificacoes
+    ];
 
-    private static void Register(AuthorizationOptions options, Action<AuthorizationPolicyBuilder> configure,
-        params string[] permissions)
+    public const string Claim = "rapidwiki:permission";
+    public const string LevelClaim = "rapidwiki:role-level";
+
+    public static IEnumerable<string> Padrao(string nivel) => nivel switch
     {
-        foreach (var permission in permissions)
-            options.AddPolicy(permission, configure);
-    }
+        "leitor" => Leitor,
+        "editor" or "gestor" => Leitor.Concat(Editor),
+        "admin" => Leitor.Concat(Editor).Concat(Admin),
+        _ => []
+    };
 }
