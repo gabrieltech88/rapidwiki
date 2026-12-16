@@ -2,7 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Mvc;
-using RapidWiki.Application.Common.Authorization;
+using RapidWiki.Api.Authentication;
 using RapidWiki.Application.CreateProcedimento;
 using RapidWiki.Application.DeleteProcedimento;
 using RapidWiki.Application.DeleteRascunho;
@@ -27,7 +27,7 @@ public class ProcedimentoController : ControllerBase
         _sender = sender;
     }
 
-    [Authorize(Roles = $"{Roles.Admin}, {Roles.Editor}")]
+    [Authorize(Permissions.Procedimentos.Criar)]
     [HttpPost("create_procedimento")]
     public async Task<IActionResult> CreateProcedimento([FromBody] CreateProcedimentoRequest request)
     {
@@ -35,7 +35,7 @@ public class ProcedimentoController : ControllerBase
         return Created(string.Empty, result);
     }
 
-    [Authorize]
+    [Authorize(Permissions.Procedimentos.Listar)]
     [HttpGet("get_procedimentos")]
     public async Task<IActionResult> GetProcedimentos([FromQuery] GetProcedimentosRequest request)
     {
@@ -43,7 +43,7 @@ public class ProcedimentoController : ControllerBase
         return Ok(result);
     }
 
-    [Authorize]
+    [Authorize(Permissions.Procedimentos.Consultar)]
     [HttpGet("get_procedimento_by_id/{id:guid}")]
     public async Task<IActionResult> GetProcedimentoById(Guid id)
     {
@@ -51,7 +51,7 @@ public class ProcedimentoController : ControllerBase
         return Ok(result);
     }
 
-    [Authorize]
+    [Authorize(Permissions.Procedimentos.ExportarPdf)]
     [HttpGet("{id:guid}/pdf")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/pdf")]
@@ -75,7 +75,7 @@ public class ProcedimentoController : ControllerBase
         }
     }
 
-    [Authorize(Roles = $"{Roles.Admin}, {Roles.Editor}")]
+    [Authorize(Permissions.Procedimentos.ConsultarEdicao)]
     [HttpGet("get_procedimento_for_edit/{id:guid}")]
     public async Task<IActionResult> GetProcedimentoForEdit(Guid id)
     {
@@ -83,7 +83,7 @@ public class ProcedimentoController : ControllerBase
         return Ok(result);
     }
 
-    [Authorize(Roles = $"{Roles.Admin}, {Roles.Editor}")]
+    [Authorize(Permissions.Procedimentos.ListarRascunhos)]
     [HttpGet("get_rascunhos")]
     public async Task<IActionResult> GetRascunhos([FromQuery] GetRascunhosRequest request)
     {
@@ -91,7 +91,7 @@ public class ProcedimentoController : ControllerBase
         return Ok(result);
     }
 
-    [Authorize(Roles = $"{Roles.Admin}, {Roles.Editor}")]
+    [Authorize(Permissions.Procedimentos.Atualizar)]
     [HttpPut("update_procedimento")]
     public async Task<IActionResult> UpdateProcedimento([FromBody] UpdateProcedimentoRequest request)
     {
@@ -99,7 +99,7 @@ public class ProcedimentoController : ControllerBase
         return Ok(result);
     }
 
-    [Authorize(Roles = $"{Roles.Admin}, {Roles.Editor}")]
+    [Authorize(Permissions.Procedimentos.Excluir)]
     [HttpDelete("delete_procedimento/{id:guid}")]
     public async Task<IActionResult> DeleteProcedimento(Guid id)
     {
@@ -107,7 +107,7 @@ public class ProcedimentoController : ControllerBase
         return NoContent();
     }
 
-    [Authorize(Roles = $"{Roles.Admin}, {Roles.Editor}")]
+    [Authorize(Permissions.Procedimentos.ExcluirRascunho)]
     [HttpDelete("delete_rascunho/{id:guid}")]
     public async Task<IActionResult> DeleteRascunho(Guid id)
     {

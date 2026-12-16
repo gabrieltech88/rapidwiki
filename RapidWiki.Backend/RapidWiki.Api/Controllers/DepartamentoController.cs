@@ -1,9 +1,9 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RapidWiki.Api.Authentication;
 using RapidWiki.Api.ExceptionHandlers;
 using RapidWiki.Application.AdicionarDepartamentoFavorito;
-using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.CreateDepartamento;
 using RapidWiki.Application.DeleteDepartamento;
 using RapidWiki.Application.GetAllDepartamentos;
@@ -25,7 +25,7 @@ public class DepartamentoController : ControllerBase
         _sender = sender;
     }
 
-    [Authorize(Roles = $"{Roles.Admin}")]
+    [Authorize(Permissions.Departamentos.Criar)]
     [HttpPost("create_departamento")]
     public async Task<IActionResult> CreateDepartamento([FromBody] CreateDepartamentoRequest request)
     {
@@ -33,7 +33,7 @@ public class DepartamentoController : ControllerBase
         return Created(string.Empty, result);
     }
 
-    [Authorize]
+    [Authorize(Permissions.Departamentos.Listar)]
     [HttpGet("get_all_departamentos")]
     public async Task<IActionResult> GetAllDepartamentos()
     {
@@ -42,7 +42,7 @@ public class DepartamentoController : ControllerBase
         return Ok(result);
     }
 
-    [Authorize]
+    [Authorize(Permissions.Departamentos.ListarFavoritos)]
     [HttpGet("favoritos")]
     public async Task<IActionResult> GetDepartamentosFavoritos(CancellationToken cancellationToken)
     {
@@ -50,7 +50,7 @@ public class DepartamentoController : ControllerBase
         return Ok(result);
     }
 
-    [Authorize]
+    [Authorize(Permissions.Departamentos.AdicionarFavorito)]
     [HttpPut("{id:guid}/favorito")]
     public async Task<IActionResult> AdicionarDepartamentoFavorito([FromRoute] Guid id, CancellationToken cancellationToken)
     {
@@ -58,7 +58,7 @@ public class DepartamentoController : ControllerBase
         return adicionado ? NoContent() : NotFound();
     }
 
-    [Authorize]
+    [Authorize(Permissions.Departamentos.RemoverFavorito)]
     [HttpDelete("{id:guid}/favorito")]
     public async Task<IActionResult> RemoverDepartamentoFavorito([FromRoute] Guid id, CancellationToken cancellationToken)
     {
@@ -66,7 +66,7 @@ public class DepartamentoController : ControllerBase
         return NoContent();
     }
 
-    [Authorize(Roles = $"{Roles.Admin}")]
+    [Authorize(Permissions.Departamentos.Atualizar)]
     [HttpPut("update_departamento")]
     public async Task<IActionResult> UpdateDepartamento(
         [FromBody] UpdateDepartamentoRequest request)
@@ -75,7 +75,7 @@ public class DepartamentoController : ControllerBase
         return Ok(result);
     }
 
-    [Authorize(Roles = $"{Roles.Admin}")]
+    [Authorize(Permissions.Departamentos.Excluir)]
     [MapaMentalExceptionFilter]
     [HttpDelete("delete_departamento/{id:guid}")]
     public async Task<IActionResult> DeleteDepartamento([FromRoute] Guid id)
@@ -84,7 +84,7 @@ public class DepartamentoController : ControllerBase
         return NoContent();
     }
 
-    [Authorize(Roles = $"{Roles.Admin}, {Roles.Editor}")]
+    [Authorize(Permissions.Departamentos.ListarParaProcedimento)]
     [HttpGet("get_departamentos_para_procedimento")]
     public async Task<IActionResult> GetDepartamentosParaProcedimento()
     {

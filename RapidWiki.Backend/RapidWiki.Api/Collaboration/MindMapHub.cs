@@ -1,11 +1,12 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using RapidWiki.Api.Authentication;
 using RapidWiki.Application.MapasMentais;
 
 namespace RapidWiki.Api.Collaboration;
 
-[Authorize(Roles = "Admin,Editor")]
+[Authorize(Permissions.MapasMentais.Colaborar)]
 public sealed class MindMapHub(ISender sender, MindMapRooms rooms) : Hub
 {
     public async Task<SessaoColaborativa> Join(Guid mapaId, Guid revisaoId)
