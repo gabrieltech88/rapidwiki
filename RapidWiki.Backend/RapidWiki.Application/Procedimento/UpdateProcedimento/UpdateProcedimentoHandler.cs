@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Entities;
@@ -8,14 +9,16 @@ namespace RapidWiki.Application.UpdateProcedimento;
 public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoRequest, Guid>
 {
     private readonly ICurrentUser _currentUser;
+    private readonly IImagemProcedimento _imagens;
     private readonly IProcedimentoRepository _procedimentoRepository;
     private readonly IProcedimentoRascunhoRepository _procedimentoRascunhoRepository;
     private readonly IDepartamentoRepository _departamentoRepository;
     private readonly IUnitOfWork _unitOfWork;
 
-    public UpdateProcedimentoHandler(ICurrentUser currentUser, IProcedimentoRepository procedimentoRepository, IProcedimentoRascunhoRepository procedimentoRascunhoRepository, IDepartamentoRepository departamentoRepository, IUnitOfWork unitOfWork)
+    public UpdateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, IProcedimentoRepository procedimentoRepository, IProcedimentoRascunhoRepository procedimentoRascunhoRepository, IDepartamentoRepository departamentoRepository, IUnitOfWork unitOfWork)
     {
         _currentUser = currentUser;
+        _imagens = imagens;
         _procedimentoRepository = procedimentoRepository;
         _procedimentoRascunhoRepository = procedimentoRascunhoRepository;
         _departamentoRepository = departamentoRepository;
@@ -24,10 +27,9 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
 
     public async Task<Guid> Handle(UpdateProcedimentoRequest request, CancellationToken cancellationToken)
     {
-        var usuarioId = _currentUser.Id;
-        var isAdmin = _currentUser.IsInRole("Admin");
+        var acesso = ContentAccess.From(_currentUser);
 
-        var procedimento = await _procedimentoRepository.GetByIdForUpdateAsync(request.Id, usuarioId, isAdmin, cancellationToken);
+        var procedimento = await _procedimentoRepository.GetByIdForUpdateAsync(request.Id, acesso, cancellationToken);
 
         if (procedimento is null)
         {
@@ -40,6 +42,21 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
         {
             throw new ArgumentException("Selecione pelo menos um departamento.");
         }
+
+        var revisao = procedimento.Rascunho;
+        if (revisao is not null &&
+            await _procedimentoRascunhoRepository.GetByProcedimentoIdByUserAsync(request.Id, acesso, cancellationToken) is null)
+            throw new KeyNotFoundException("Rascunho não encontrado.");
+
+        var escopo = acesso.Global ? null : (await _departamentoRepository.GetByUserAsync(
+            acesso.Id, false, cancellationToken)).Select(d => d.Id).ToHashSet();
+        if (!acesso.PodeAlterarDepartamentos(escopo, revisao?.Departamentos ?? procedimento.Departamentos, departamentosIds) ||
+            request.Status == StatusProcedimento.Publicado &&
+            !acesso.PodeAlterarDepartamentos(escopo, procedimento.Departamentos, departamentosIds))
+            throw new UnauthorizedAccessException("Você não possui acesso aos departamentos alterados.");
+
+        await _imagens.VincularAsync(procedimento.Id, request.Conteudo, procedimento.Conteudo,
+            revisao?.Conteudo, cancellationToken);
 
         var departamentos = new List<Departamento>();
 
@@ -57,7 +74,7 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
 
         if (procedimento.Status == StatusProcedimento.Publicado && request.Status == StatusProcedimento.Rascunho)
         {
-            var rascunho = await _procedimentoRascunhoRepository.GetByProcedimentoIdAsync(procedimento.Id, cancellationToken);
+            var rascunho = revisao;
 
             if (rascunho is null)
             {
@@ -67,7 +84,7 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
                     request.Descricao,
                     request.Conteudo,
                     departamentos,
-                    usuarioId
+                    acesso.Id
                 );
 
                 await _procedimentoRascunhoRepository.CreateAsync(rascunho, cancellationToken);
@@ -79,10 +96,11 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
                     request.Descricao,
                     request.Conteudo,
                     departamentos,
-                    usuarioId
+                    acesso.Id
                 );
             }
 
+            procedimento.RegistrarAlteracaoDeRevisao();
             await _unitOfWork.SaveChangesAsync();
 
             return procedimento.Id;
@@ -96,7 +114,7 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
                 request.Conteudo,
                 StatusProcedimento.Rascunho,
                 departamentos,
-                usuarioId
+                acesso.Id
             );
 
             await _unitOfWork.SaveChangesAsync();
@@ -112,10 +130,10 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
                 request.Conteudo,
                 StatusProcedimento.Publicado,
                 departamentos,
-                usuarioId
+                acesso.Id
             );
 
-            var rascunho = await _procedimentoRascunhoRepository.GetByProcedimentoIdAsync(procedimento.Id, cancellationToken);
+            var rascunho = revisao;
 
             if (rascunho is not null)
             {

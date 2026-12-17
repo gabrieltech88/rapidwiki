@@ -30,9 +30,20 @@ No login e na restauração da sessão, o serviço valida os campos de `GET /aut
 
 A central de notificações associa um identificador à sessão do cookie. O logout revoga esse identificador no banco. Antes de enviar um sinal, o hub verifica a validade do ticket e a revogação, além da conta, do selo de segurança, das permissões vigentes e do acesso ao recurso. Sessões emitidas antes dessa versão recebem o identificador na próxima validação do cookie. As consultas e reconexões automáticas da central preservam a expiração do ticket. [Central de notificações](permissions.md#central-de-notificações)
 
-## Acesso a mapas mentais
+## Acesso a conteúdos
 
-A edição exige acesso a todos os departamentos oficiais e da revisão, com acesso global para Admin. A leitura publicada exige ao menos um departamento em comum. Veja [autorização do módulo](mind-maps.md#autorização-e-revisão).
+Procedimentos, arquivos e mapas mentais combinam a permissão efetiva da operação, o vínculo com pelo menos um departamento associado e a visibilidade do conteúdo. Admin tem acesso global. O controle vale para consultas, buscas, URLs diretas, downloads, revisões, exportações e colaboração.
+
+| Nível | Níveis que pode restringir | Níveis de autoria que pode editar no seu escopo |
+| --- | --- | --- |
+| Leitor | Nenhum | Nenhum |
+| Editor | Leitor | Editor |
+| Gestor | Leitor e Editor | Editor e Gestor |
+| Admin | Leitor, Editor e Gestor | Todos |
+
+O nível de autoria é registrado ao criar o conteúdo. Mudar a role do autor preserva os direitos dos demais usuários sobre aquele conteúdo. O autor pode manter acesso individual com as permissões e o vínculo atuais, inclusive após reduzir de nível, quando a restrição foi definida pelo próprio autor. A edição ainda exige nível editorial e permissão efetiva. O nível que definiu a visibilidade controla quem pode modificá-la. A alteração vale imediatamente para a publicação e os rascunhos.
+
+Nos conteúdos publicados que têm revisão, a edição exige ao menos um vínculo com a publicação e ao menos um com os departamentos da revisão. Adicionar ou remover vínculos exige acesso aos departamentos alterados. [Permissões por operação](permissions.md) · [Revisões de mapas mentais](mind-maps.md#autorização-e-revisão)
 
 ## Perfis e escopo de acesso
 
@@ -51,7 +62,7 @@ Os filtros por departamento, status, autoria e vínculo com o recurso continuam 
 
 A marca **Gerente** do cadastro de usuário (`Usuarios.Gerente`, editada por `Admin` na Administração) é independente do perfil e serve só à GMUD: apenas usuários marcados aprovam a GMUD emergencial depois da execução. Ela é lida do banco a cada requisição da GMUD, então vale sem novo login.
 
-A tela de envio de arquivos é restrita a `Admin`, mas o endpoint de upload exige somente autenticação. Upload e leitura de imagens também exigem autenticação no controller e usam armazenamento por nome. Os filtros por departamento de listagem e download de arquivos são aplicados separadamente dos endpoints de imagem. Veja [API](api.md) para a permissão de cada rota.
+Os envios de arquivos exigem a permissão de upload e acesso aos departamentos selecionados. Imagens recém-enviadas ficam disponíveis para quem enviou. Ao salvar o procedimento, a leitura passa a exigir acesso a uma versão que use a imagem. [Contrato das rotas](api.md#arquivos-e-imagens)
 
 A gestão de categorias de avisos usa a permissão `administracao.gerenciar-categorias-avisos`. O mecanismo de autorização verifica no banco a conta ativa, o vínculo atual com a role nativa Admin, o selo de segurança da sessão e a permissão da role. A promoção da permissão inclui uma migration para o Admin existente. Novas instalações recebem a permissão pelo catálogo padrão da role Admin no seed.
 

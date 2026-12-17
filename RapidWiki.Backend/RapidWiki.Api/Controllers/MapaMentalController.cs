@@ -12,6 +12,7 @@ using RapidWiki.Application.MapasMentais;
 namespace RapidWiki.Api.Controllers;
 
 [ApiController]
+[ConteudoExceptionFilter]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("app/v1/mapamental")]
 [MapaMentalExceptionFilter]

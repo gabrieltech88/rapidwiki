@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.Interfaces;
 
@@ -16,13 +17,9 @@ public class GetArquivosHandler : IRequestHandler<GetArquivosRequest, GetArquivo
 
     public async Task<GetArquivosResult> Handle(GetArquivosRequest request, CancellationToken cancellationToken)
     {
-        var usuarioId = _currentUser.Id;
-
-        var isAdmin = _currentUser.IsInRole("Admin");
-
+        var acesso = ContentAccess.From(_currentUser);
         return await _arquivoRepository.GetPagedByUserAsync(
-                usuarioId,
-                isAdmin,
+                acesso,
                 request.Page,
                 request.Search,
                 request.DepartamentoId,

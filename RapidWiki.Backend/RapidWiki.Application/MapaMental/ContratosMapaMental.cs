@@ -4,7 +4,7 @@ using MediatR;
 namespace RapidWiki.Application.MapasMentais;
 
 public sealed record DadosMapaMental(string? Titulo, string? Descricao, IReadOnlyList<Guid>? DepartamentosIds,
-    JsonElement Conteudo);
+    JsonElement Conteudo, int NivelMinimo = 0);
 
 public sealed record VersaoRevisao(Guid RevisaoId, long Versao);
 public sealed record AlteracaoMapaMental(Guid RevisaoId, long Versao, DadosMapaMental Dados);

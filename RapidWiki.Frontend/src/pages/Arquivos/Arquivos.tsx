@@ -1,3 +1,4 @@
+import { ContentVisibilityEditor } from "@/components/ContentVisibility/ContentVisibility";
 import { DepartmentSections } from "@/components/DepartmentSections/DepartmentSections";
 import { useToast } from "@/contexts/ToastContext";
 import { getOperationError } from "@/api/operationError";
@@ -101,7 +102,7 @@ export function Arquivos() {
     } = useParams();
 
     const {
-        hasRole,
+        hasRole, can,
     } = useAuth();
 
     const [
@@ -491,7 +492,7 @@ export function Arquivos() {
                     </p>
                 </div>
 
-                {hasRole("Admin") && (
+                {can("arquivos.enviar") && (hasRole("Admin") || hasRole("Editor")) && (
                     <Link
                         to="/arquivos/novo"
                         className={
@@ -818,7 +819,9 @@ export function Arquivos() {
                                         </span>
                                     </button>
 
-                                    {hasRole("Admin") && (
+                                    {can("arquivos.enviar") && (hasRole("Admin") || hasRole("Editor")) &&
+                                        <ContentVisibilityEditor kind="arquivos" id={arquivo.id} />}
+                                    {can("arquivos.excluir") && hasRole("Admin") && (
                                         <button
                                             type="button"
                                             className={

@@ -60,7 +60,7 @@ A abertura exige as duas permissões HTTP. A conexão e a entrega do sinal exige
 
 ## Arquivos e imagens
 
-`GetArquivos` e `DownloadArquivo` usam o escopo por departamento, com acesso global para `Admin`. O download verifica acesso antes de abrir o arquivo. O upload de arquivo usa `AddArquivo` e exige sessão na API. O handler verifica a existência dos departamentos informados sem exigir vínculo do usuário com eles. A tela de upload ainda é restrita a `Admin`. Upload e leitura de imagem incorporada usam `IImageStorageService` diretamente e a leitura é por nome, com sessão. Exclusão usa `DeleteArquivo`.
+Listas e downloads verificam visibilidade e departamento antes de consultar o armazenamento. O upload aceita os departamentos acessíveis a quem envia. O envio de uma imagem registra quem pode usar a prévia. Ao salvar o procedimento, novas imagens ficam vinculadas ao documento. A leitura de imagens legadas exige uma versão acessível que referencie a imagem. [Acesso a conteúdos](authentication.md#acesso-a-conteúdos)
 
 | Chave | Rota | Acesso à operação |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ A abertura exige as duas permissões HTTP. A conexão e a entrega do sinal exige
 
 ## Procedimentos
 
-`GetProcedimentos`, `GetProcedimentoById`, `GetProcedimentoForEdit`, `GetRascunho` e os handlers de alteração e exclusão aplicam status, autoria de rascunho e departamentos conforme o caso, com acesso global para `Admin`. `ExportarProcedimentoPdf` passa pela mesma consulta do detalhe antes de renderizar. Imagens incorporadas no PDF são resolvidas no armazenamento local. Links para anexos continuam sujeitos ao controle da rota de download. Na atualização, o repositório verifica o acesso ao procedimento existente pelos departamentos atuais, com acesso global para `Admin`. Na criação e na atualização, os handlers verificam a existência dos departamentos informados sem exigir vínculo do usuário com os departamentos de destino.
+Listas, detalhes e rascunhos filtram o acesso no repositório. Edição e exclusão exigem acesso de edição ao conteúdo. Na criação e na mudança de vínculos, os departamentos selecionáveis seguem o escopo do usuário. O PDF usa a consulta de detalhe e revalida o acesso às imagens incorporadas. Links para anexos passam pelo controle da rota de download. [Acesso a conteúdos](authentication.md#acesso-a-conteúdos)
 
 | Chave | Rota | Acesso à operação |
 | --- | --- | --- |

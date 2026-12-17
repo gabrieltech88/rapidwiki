@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.Interfaces;
 
@@ -20,16 +21,14 @@ public class DeleteProcedimentoHandler : IRequestHandler<DeleteProcedimentoReque
 
     public async Task<Guid> Handle(DeleteProcedimentoRequest request, CancellationToken cancellationToken)
     {
-        var usuarioId = _currentUser.Id;
-        var isAdmin = _currentUser.IsInRole("Admin");
-        var isEditor = _currentUser.IsInRole("Editor");
+        var acesso = ContentAccess.From(_currentUser);
 
-        if (!isAdmin && !isEditor)
+        if (!acesso.PodeEditar)
         {
             throw new UnauthorizedAccessException("Você não possui permissão para excluir procedimentos.");
         }
 
-        var procedimento = await _procedimentoRepository.GetByIdForUpdateAsync(request.Id, usuarioId, isAdmin, cancellationToken);
+        var procedimento = await _procedimentoRepository.GetByIdForUpdateAsync(request.Id, acesso, cancellationToken);
 
         if (procedimento is null)
         {
@@ -40,6 +39,8 @@ public class DeleteProcedimentoHandler : IRequestHandler<DeleteProcedimentoReque
 
         if (rascunho is not null)
         {
+            if (await _procedimentoRascunhoRepository.GetByProcedimentoIdByUserAsync(request.Id, acesso, cancellationToken) is null)
+                throw new KeyNotFoundException("Procedimento não encontrado.");
             _procedimentoRascunhoRepository.Delete(rascunho);
         }
 

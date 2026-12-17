@@ -1,3 +1,4 @@
+import { ContentVisibilityEditor, InitialVisibility } from "@/components/ContentVisibility/ContentVisibility";
 import { useToast } from "@/contexts/ToastContext";
 import { getOperationError } from "@/api/operationError";
 import {
@@ -36,7 +37,7 @@ import {
     updateProcedure,
 } from "@/services/procedureService";
 
-import { getDepartmentsForProcedure } from "@/services/departmentService";
+import { getDepartments } from "@/services/departmentService";
 
 import { useAuth } from "@/hooks/useAuth";
 
@@ -86,6 +87,8 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
 
     const { hasRole, can } = useAuth();
 
+    const [nivelMinimo, setNivelMinimo] = useState(0);
+    const [initialDepartments, setInitialDepartments] = useState<Department[]>([]);
     const [savedForm, setSavedForm] = useState<ProcedureInput | null>(null);
     const [initialEditorContent, setInitialEditorContent] = useState<string | null>(null);
     const navigatingAfterSave = useRef(false);
@@ -157,7 +160,8 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
         form.status !== savedForm.status ||
         form.departmentIds.length !== savedForm.departmentIds.length ||
         form.departmentIds.some((id) => !savedForm.departmentIds.includes(id)) ||
-        (form.content !== savedForm.content && form.content !== initialEditorContent)
+        (form.content !== savedForm.content && form.content !== initialEditorContent) ||
+        (!procedureId && nivelMinimo !== 0)
     );
 
     const shouldBlock = useCallback(
@@ -186,7 +190,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
         async function loadData() {
             try {
                 const departmentsData =
-                    await getDepartmentsForProcedure();
+                    await getDepartments();
 
                 if (ignore) {
                     return;
@@ -209,6 +213,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                         return;
                     }
 
+                    setInitialDepartments(procedure.departments);
                     const content = parseTiptapJson(procedure.content);
                     initialForm = {
                         title:
@@ -426,7 +431,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
             } else {
                 procedure =
                     await createProcedure(
-                        form
+                        form, nivelMinimo
                     );
             }
 
@@ -483,13 +488,9 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
     }
 
 
-    const selectedDepartments =
-        departments.filter(
-            (department) =>
-                form.departmentIds.includes(
-                    department.id
-                )
-        );
+    const editableDepartmentIds = new Set(departments.map(item => item.id));
+    const selectedDepartments = [...departments, ...initialDepartments.filter(item => !editableDepartmentIds.has(item.id))]
+        .filter(item => form.departmentIds.includes(item.id));
 
 
     return (
@@ -734,6 +735,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                                                             department.id
                                                         )
                                                     }
+                                                    disabled={!editableDepartmentIds.has(department.id)}
                                                     aria-label={`Remover ${department.name}`}
                                                 >
                                                     <X
@@ -881,6 +883,9 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                         styles.field
                     }
                 >
+                    {procedureId
+                        ? <ContentVisibilityEditor kind="procedimentos" id={procedureId} />
+                        : <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} disabled={saving} />}
                     <label
                         htmlFor="status"
                     >

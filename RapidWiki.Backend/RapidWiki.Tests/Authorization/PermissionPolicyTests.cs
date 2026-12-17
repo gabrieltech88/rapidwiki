@@ -117,6 +117,12 @@ public sealed class PermissionPolicyTests
             [Permissions.Comunicacao.ConsultarNotificacoes, Permissions.Comunicacao.ReceberNotificacoes]),
     ];
 
+    private static readonly (string Verbo, string Rota)[] VisibilityEndpoints =
+    [
+        ("GET", "app/v1/conteudo/{tipo}/{id:guid}/visibilidade"),
+        ("PUT", "app/v1/conteudo/{tipo}/{id:guid}/visibilidade")
+    ];
+
     [Fact]
     public async Task PoliticasDeEndpointsPreservamMatrizDeAcesso()
     {
@@ -137,7 +143,8 @@ public sealed class PermissionPolicyTests
                 return (verbo, endpoint.RoutePattern.RawText!.TrimStart('/'));
             });
 
-        Assert.Equal(ExpectedEndpoints.Length + NotificationEndpoints.Length + AdminRoleEndpoints.Length, endpoints.Count);
+        Assert.Equal(ExpectedEndpoints.Length + NotificationEndpoints.Length + AdminRoleEndpoints.Length +
+            VisibilityEndpoints.Length, endpoints.Count);
         var provider = app.Services.GetRequiredService<IAuthorizationPolicyProvider>();
         using var scope = app.Services.CreateScope();
         var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
@@ -172,6 +179,16 @@ public sealed class PermissionPolicyTests
             var policy = Assert.IsType<AuthorizationPolicy>(await AuthorizationPolicy.CombineAsync(provider, metadata));
             Assert.True((await authorization.AuthorizeAsync(Principal("Admin", true), null, policy)).Succeeded);
             Assert.False((await authorization.AuthorizeAsync(Principal("Editor", true), null, policy)).Succeeded);
+        }
+
+        foreach (var rota in VisibilityEndpoints)
+        {
+            var endpoint = endpoints[rota];
+            var metadata = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>();
+            Assert.Single(metadata);
+            Assert.Null(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
+            var policy = Assert.IsType<AuthorizationPolicy>(await AuthorizationPolicy.CombineAsync(provider, metadata));
+            Assert.False((await authorization.AuthorizeAsync(Principal(null, false), null, policy)).Succeeded);
         }
 
         foreach (var (verbo, rota, chaves) in NotificationEndpoints)

@@ -92,6 +92,7 @@ interface GetDraftsResponse {
 
 
 interface CreateProcedureRequest {
+    nivelMinimo: number;
     titulo: string;
     descricao: string;
 
@@ -576,7 +577,8 @@ export async function getProcedureForEdit(
 
 
 export async function createProcedure(
-    input: ProcedureInput
+    input: ProcedureInput,
+    nivelMinimo = 0
 ): Promise<SaveProcedureResult> {
     if (
         input.departmentIds.length ===
@@ -590,6 +592,7 @@ export async function createProcedure(
 
     const request: CreateProcedureRequest =
         {
+            nivelMinimo,
             titulo:
                 input.title,
 

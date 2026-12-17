@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.Common;
 using RapidWiki.Application.Common.Dto;
@@ -42,34 +43,18 @@ public class GetProcedimentoForEditHandler
         GetProcedimentoForEditRequest request,
         CancellationToken cancellationToken)
     {
-        var usuarioId =
-            _currentUser.Id;
+        var acesso = ContentAccess.From(_currentUser);
 
-        var isAdmin =
-            _currentUser.IsInRole(
-                "Admin"
-            );
-
-
-        /*
-         * Busca o procedimento original.
-         *
-         * Para Editor, continua respeitando
-         * os departamentos permitidos.
-         *
-         * Para Admin, possui acesso global.
-         */
         var procedimento =
             await _procedimentoRepository
                 .GetByIdByUserAsync(
                     request.Id,
-                    usuarioId,
-                    isAdmin,
+                    acesso,
                     cancellationToken
                 );
 
 
-        if (procedimento is null)
+        if (procedimento is null || !acesso.PodeEditarConteudo(procedimento))
         {
             throw new KeyNotFoundException(
                 "Procedimento não encontrado."
@@ -97,6 +82,11 @@ public class GetProcedimentoForEditHandler
 
             if (rascunho is not null)
             {
+                var permitido = await _procedimentoRascunhoRepository.GetByProcedimentoIdByUserAsync(
+                    procedimento.Id, acesso, cancellationToken);
+                if (permitido is null)
+                    throw new KeyNotFoundException("Rascunho não encontrado.");
+
                 return new GetProcedimentoByIdResult
                 {
                     /*

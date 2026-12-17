@@ -50,9 +50,11 @@ function mapArquivo(
 
 export async function uploadArquivo(
     file: File,
-    departamentoIds: string[]
+    departamentoIds: string[],
+    nivelMinimo = 0
 ): Promise<string> {
     const formData = new FormData();
+    formData.append("nivelMinimo", String(nivelMinimo));
 
     formData.append(
         "file",

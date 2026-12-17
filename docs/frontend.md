@@ -87,6 +87,7 @@ Ao abrir o link de validação sem sessão, o login retoma o detalhe da GMUD. O 
 - A área de leitura aplica `::selection` ao conteúdo Tiptap e Markdown em [Procedure.module.css](../RapidWiki.Frontend/src/pages/Procedure/Procedure.module.css), usando cores de fundo e texto de alto contraste em cada tema. A classe `readonly` exclui o conteúdo estático da regra de seleção do editor.
 - O upload valida o arquivo, envia ao endpoint de imagem, recompõe a URL com a base da API e verifica o carregamento da imagem antes de inseri-la. Nós `imageUpload` representam uploads temporários. O formulário bloqueia o salvamento com upload pendente e a leitura remove placeholders legados.
 - `ProcedureForm` usa `useBlocker` e `beforeunload` para proteger edições não salvas. Visualização e formulário usam endpoints diferentes para que uma revisão de publicado apareça na edição mantendo a versão publicada na tela de leitura dos usuários autorizados.
+- A criação de procedimentos, mapas mentais e arquivos permite escolher o nível mínimo de visualização. A seção **Visibilidade** nos conteúdos existentes aplica a mudança imediatamente e usa o limite atualizado retornado pela API. [Regras de conteúdo](authentication.md#acesso-a-conteúdos)
 
 ## Exportação para PDF
 

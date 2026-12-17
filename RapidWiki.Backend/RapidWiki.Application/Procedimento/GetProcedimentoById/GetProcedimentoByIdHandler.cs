@@ -35,30 +35,13 @@ public class GetProcedimentoByIdHandler
         GetProcedimentoByIdRequest request,
         CancellationToken cancellationToken)
     {
-        var usuarioId =
-            _currentUser.Id;
-
-        var isAdmin =
-            _currentUser.IsInRole(
-                "Admin"
-            );
-
-        var isEditor =
-            _currentUser.IsInRole(
-                "Editor"
-            );
-
-        var canViewDrafts =
-            (isAdmin || isEditor) &&
-            _currentUser.HasPermission(Permissions.Procedimentos.ListarRascunhos);
-
+        var acesso = ContentAccess.From(_currentUser);
 
         var procedimento =
             await _procedimentoRepository
                 .GetByIdByUserAsync(
                     request.Id,
-                    usuarioId,
-                    isAdmin,
+                    acesso,
                     cancellationToken
                 );
 
@@ -80,7 +63,8 @@ public class GetProcedimentoByIdHandler
             procedimento.Status ==
                 StatusProcedimento.Rascunho
             &&
-            !canViewDrafts
+            (!acesso.PodeEditarConteudo(procedimento) ||
+             !_currentUser.HasPermission(Permissions.Procedimentos.ListarRascunhos))
         )
         {
             throw new UnauthorizedAccessException(

@@ -144,3 +144,10 @@ A tabela `NotificationSessionRevocations` guarda identificadores dos tickets enc
 ## Catálogos da GMUD
 
 A migration `AddGmudCatalog` semeia os ambientes existentes e quatro opções de impacto correspondentes às combinações de indisponibilidade e impacto aos clientes. As referências são preenchidas a partir dos nomes e flags gravados. Nomes de ambientes fora da lista original ficam catalogados como inativos. O JSON de ambientes e os campos estruturados das GMUDs existentes são preservados. As FKs restringem a exclusão de opções referenciadas, inclusive por GMUDs antigas. Cada referência conserva o nome selecionado para exibição histórica.
+
+
+## Visibilidade de conteúdos
+
+A migration `AddContentAccess` persiste o nível do autor, o nível mínimo de visibilidade, o nível que o definiu e o identificador do responsável pela restrição em procedimentos, mapas mentais e arquivos. Ela mantém a visibilidade departamental de registros legados com nível mínimo Leitor. Nos procedimentos e mapas existentes, o nível de autoria inicial vem da role disponível na migração, com Editor como fallback. Arquivos legados não registravam remetente e recebem nível de autoria Editor. Arquivos novos registram o remetente e seu nível.
+
+A tabela `ImagemProcedimento` guarda a relação entre o nome gerado, o remetente e, após o primeiro salvamento, o procedimento associado. A leitura de imagens legadas usa referências nas versões já salvas, condicionadas ao acesso atual ao procedimento. Imagens legadas sem referência ficam indisponíveis na API. [Regras de conteúdo](authentication.md#acesso-a-conteúdos)
