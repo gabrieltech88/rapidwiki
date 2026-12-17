@@ -51,6 +51,8 @@ A marca **Gerente** do cadastro de usuário (`Usuarios.Gerente`, editada por `Ad
 
 A tela de envio de arquivos é restrita a `Admin`, mas o endpoint de upload exige somente autenticação. Upload e leitura de imagens também exigem autenticação no controller e usam armazenamento por nome. Os filtros por departamento de listagem e download de arquivos são aplicados separadamente dos endpoints de imagem. Veja [API](api.md) para a permissão de cada rota.
 
+A gestão de categorias de avisos usa a permissão `administracao.gerenciar-categorias-avisos`. O mecanismo de autorização verifica no banco a conta ativa, o vínculo atual com a role nativa Admin, o selo de segurança da sessão e a permissão da role. A promoção da permissão inclui uma migration para o Admin existente. Novas instalações recebem a permissão pelo catálogo padrão da role Admin no seed.
+
 ## Referências no código
 
 - [Serviço de autenticação](../RapidWiki.Backend/RapidWiki.Infrastructure/Services/AuthenticationService.cs) e [configuração do cookie](../RapidWiki.Backend/RapidWiki.Infrastructure/DependencyInjection.cs)

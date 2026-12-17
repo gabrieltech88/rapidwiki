@@ -32,6 +32,21 @@ O item de usuário contém `id`, `nome`, `email`, `telefone`, `role`, `ativo`, `
 
 A política de senha vem das opções efetivas do ASP.NET Core Identity, que valida a senha no cadastro. `POST /create_user` retorna `400` para dados inválidos, inclusive senha e departamento, e `409` para e-mail já cadastrado. Esses erros retornam `ValidationProblemDetails` com `type` igual a `urn:rapidwiki:create-user-validation` e mensagens em português em `errors`, indexadas por `nome`, `email`, `telefone`, `password`, `role` ou `departamentoIds`. Erros de leitura do JSON usam a resposta padrão de validação do ASP.NET Core. Falhas inesperadas retornam `500` com uma mensagem genérica.
 
+## Categorias de avisos
+
+As rotas de `/administracao/categorias-avisos` sob `/app/v1` exigem a permissão `administracao.gerenciar-categorias-avisos`, exclusiva da role nativa Admin. A representação de uma categoria tem os campos `id` (UUID), `nome` e `ativa` (booleano).
+
+| Método e caminho relativo ao catálogo | Entrada | Resposta |
+| --- | --- | --- |
+| `GET /` | — | `200` com todas as categorias, inclusive inativas, ordenadas por nome |
+| `GET /{id}` | — | `200` com a categoria |
+| `POST /` | `{"nome":"Treinamento"}` | `201` com a categoria ativa e o cabeçalho `Location` |
+| `PUT /{id}` | `{"nome":"Comunicados internos"}` | `200` com a categoria renomeada |
+| `PUT /{id}/status` | `{"ativa":false}` ou `{"ativa":true}` | `200` com a categoria no estado solicitado |
+| `DELETE /{id}` | — | `204` após excluir uma categoria sem referências |
+
+O nome é obrigatório, tem até 100 caracteres e é armazenado sem espaços externos. Nomes iguais, inclusive variantes de maiúsculas ou acentos, geram `409`. Entrada inválida gera `400` e categoria inexistente gera `404`. A exclusão bloqueada por referência no banco retorna `409` e permite optar pela desativação.
+
 ## Departamentos
 
 Prefixo `/app/v1/departamento`.

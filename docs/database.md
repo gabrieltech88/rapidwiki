@@ -113,3 +113,9 @@ Ao mudar o modelo com autorização, revise juntos entidade, mapeamento, migrati
 ## Roles hierárquicas
 
 A migration `HierarchicalRoles` preenche as claims de nível e permissões das roles existentes e cria o índice único de `AspNetUserRoles.UserId`. Para vínculos legados múltiplos, preserva Admin antes de Editor e usa o ID da role para desempatar vínculos de igual prioridade. Contas sem vínculo recebem `User` quando a role legada está presente. Uma role personalizada preexistente com o nome `Gestor` mantém seu ID e vínculos sob um nome legado, para liberar o nome da nova role nativa. A reversão do índice não restaura os vínculos múltiplos anteriores.
+
+## Categorias de avisos
+
+A migration `AddCategoriasAvisos` cria `CategoriasAvisos` com UUID, nome único e estado ativo. Ela insere Comunicado geral, Documentação e Manutenção uma vez, com UUIDs fixos, e concede a permissão de gestão à role Admin preexistente. O histórico de migrations controla a execução do seed. Reiniciar a API preserva renomeações, desativações e exclusões intencionais.
+
+A entidade Aviso chega com o mural da #55. A migration do mural deve adicionar a FK de `CategoriaAvisoId` para `CategoriasAvisos.Id` com `ON DELETE RESTRICT`, inclusive para registros históricos que ainda dependam da categoria. O bloqueio da FK é tratado pelo endpoint de exclusão como conflito. Para novas atribuições, consulte a categoria por ID com lock de linha (`FOR SHARE` ou `FOR UPDATE`) e valide `Ativa` na mesma transação que grava a referência. A seleção de categorias para novos avisos deve trazer somente as ativas. Leituras e versões históricas devem preservar o vínculo com categorias inativas e registrar o nome exibido na versão quando a publicação precisar conservar o rótulo da época.

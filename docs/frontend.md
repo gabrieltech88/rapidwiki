@@ -57,6 +57,10 @@ O catálogo usa `useToast` para informar o sucesso ou a falha ao favoritar ou de
 
 [api.ts](../RapidWiki.Frontend/src/api/api.ts) cria uma instância Axios com `VITE_API_URL` e `withCredentials: true`. Os serviços conhecem os nomes dos campos da API e os adaptam para os modelos da interface, como `titulo` para `title` e `deveAlterarSenha` para `mustChangePassword`. Listagens paginadas interpretam `items`, `page`, `pageSize` e `totalItems`. Formulários de arquivos enviam `FormData` e downloads usam resposta binária. Confira as [rotas e contratos](api.md) ao alterar serviços.
 
+## Categorias de avisos
+
+Em **Gerenciamento > Administração > Comunicação**, a seção **Categorias de avisos** aparece para sessões com a permissão administrativa correspondente. A lista inclui categorias ativas e inativas. O administrador pode criar, renomear, desativar e reativar categorias. A exclusão pede confirmação e, se o banco bloquear a operação por uma referência, a interface orienta a desativação. [Contrato da API](api.md#categorias-de-avisos)
+
 ## GMUD
 
 As telas ficam em `src/pages/Gmud/`: `GmudList`, `GmudForm` e `GmudDetail`, com estilos compartilhados em `Gmud.module.css` e peças comuns (selos de status e lista de regras) em `GmudParts.tsx`. O serviço é [`gmudService.ts`](../RapidWiki.Frontend/src/services/gmudService.ts), os tipos estão em `src/types/Gmud.ts` e os rótulos e conversões de data em `src/lib/gmud.ts`. Os tipos mantêm os nomes de campo da API, porque o módulo inteiro usa o vocabulário do processo. O fluxo e as regras estão no [guia de GMUD](gmud.md).

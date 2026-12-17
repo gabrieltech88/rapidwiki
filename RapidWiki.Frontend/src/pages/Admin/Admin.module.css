@@ -41,6 +41,7 @@
 
 .tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
 
     margin-bottom: 22px;
@@ -969,4 +970,50 @@
     .modal {
         max-height: calc(100dvh - 24px);
     }
+}
+
+.categoryToolbar,
+.categoryRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 16px;
+}
+
+.categoryToolbar h2,
+.categoryDialog h2 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.categoryList {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.categoryRow {
+    border-top: 1px solid var(--color-border-primary);
+    overflow-wrap: anywhere;
+}
+
+.categoryActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.categoryDialog {
+    width: min(420px, calc(100% - 32px));
+    padding: 0;
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-md);
+    background: var(--color-background);
+    color: var(--color-text-primary);
+}
+
+.categoryDialog::backdrop {
+    background: rgb(0 0 0 / 50%);
 }
