@@ -4,6 +4,7 @@ using RapidWiki.Domain.Entities;
 
 public interface IUsuarioRepository : IRepository<Usuario>
 {
+    Task<Usuario?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken);
     Task<(IReadOnlyCollection<Usuario> Items, int TotalItems)> GetPagedAsync(int page,string? search,int pageSize, CancellationToken cancellationToken = default);
 
     /// <summary>

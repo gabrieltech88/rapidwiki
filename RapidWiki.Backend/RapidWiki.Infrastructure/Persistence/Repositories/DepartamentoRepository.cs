@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 using RapidWiki.Application.Common.Dto;
+using RapidWiki.Application.Exceptions;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Application.MapasMentais;
 using RapidWiki.Domain.Entities;
@@ -30,16 +31,26 @@ public class DepartamentoRepository : IDepartamentoRepository
 
     public async Task DeleteAsync(Guid id)
     {
-        var departamento = await _context.Departamentos.FindAsync(id);
-
-        if (departamento is null)
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var rows = await _context.Departamentos.FromSqlInterpolated(
+            $"SELECT * FROM Departamentos WHERE Id = {id} FOR UPDATE").ToListAsync();
+        if (rows.SingleOrDefault() is not { } departamento)
             return;
 
+        // Carrega os vínculos para auditar as remoções que o MySQL faria em cascata.
+        await _context.Set<Dictionary<string, object>>(RapidWikiDbContext.EntidadeVinculoDepartamento)
+            .Where(vinculo => EF.Property<Guid>(vinculo, "DepartamentosId") == id)
+            .LoadAsync();
         _context.Departamentos.Remove(departamento);
 
         try
         {
             await _unitOfWork.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("O departamento foi alterado. Atualize a página e tente novamente.");
         }
         catch (DbUpdateException erro) when (
             erro.InnerException is MySqlException { ErrorCode: MySqlErrorCode.RowIsReferenced2 })
@@ -133,6 +144,13 @@ public class DepartamentoRepository : IDepartamentoRepository
     public async Task UpdateAsync(Departamento entity)
     {
         _context.Departamentos.Update(entity);
-        await _unitOfWork.SaveChangesAsync();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("O departamento foi alterado. Atualize a página e tente novamente.");
+        }
     }
 }

@@ -110,6 +110,14 @@ dotnet ef migrations add NomeDaMigration --project ./RapidWiki.Backend/RapidWiki
 
 Ao mudar o modelo com autorização, revise juntos entidade, mapeamento, migration gerada, snapshot e impacto em registros existentes. Confira o banco selecionado e valide em um MySQL local dedicado. A aplicação não oferece um procedimento operacional versionado para rollback de schema em produção. Consulte [Ambiente local](development.md) e [Publicação](deployment.md).
 
+## Auditoria administrativa
+
+A migration `AddAuditoriaAdministrativa` cria a tabela `AuditoriaAdministrativa` com estados em JSON. O estado anterior é nulo na criação e o posterior é nulo na exclusão. Ator e recurso são armazenados por ID, sem chaves estrangeiras, para manter o histórico mesmo quando cadastros são removidos. Há índices para consultar por recurso e data ou pelo identificador que agrupa a operação.
+
+As colunas de versão em departamentos, categorias de avisos e opções da GMUD impedem a gravação de estados anteriores desatualizados em edições concorrentes. Os registros existentes passam a ter versão na primeira gravação. A auditoria começa com as operações feitas após a migration, sem preencher histórico retroativo.
+
+O contexto aceita inserções na trilha e rejeita alterações e exclusões. A API não expõe a tabela. Restrinja consultas diretas às contas de banco autorizadas a acessar a trilha. A reversão da migration remove a tabela e seu histórico.
+
 ## Outbox de comunicação
 
 `CommunicationOutbox` guarda eventos confirmados com a referência ao recurso e os seletores de público. `CommunicationDeliveries` guarda o estado e a próxima tentativa por chave primária composta de evento, usuário e canal. A expansão e seus registros são confirmados juntos. Os workers usam MySQL 8 com `FOR UPDATE SKIP LOCKED` para distribuir o trabalho entre instâncias. Cada entrega mantém o lock da própria linha até registrar seu resultado. Se a transação for revertida, outro worker poderá reprocessar a entrega.

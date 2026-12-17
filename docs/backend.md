@@ -11,6 +11,14 @@ A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem cinco projetos com ta
 - [Domain](../RapidWiki.Backend/RapidWiki.Domain/) contém as entidades e estados. Métodos como `Procedimento.Atualizar`, `ProcedimentoRascunho.Atualizar` e `Usuario.ConfirmarTrocaDeSenha` centralizam a atualização dos respectivos objetos.
 - [Infrastructure](../RapidWiki.Backend/RapidWiki.Infrastructure/) implementa as abstrações. `DependencyInjection.cs` registra serviços e repositórios com escopo de requisição. `RapidWikiDbContext` concentra mapeamentos e repositórios executam filtros, projeções e paginação. `UnitOfWork` salva alterações e oferece transações, usadas na criação e atualização de usuários e na troca de senha.
 
+## Auditoria administrativa
+
+A auditoria registra alterações autenticadas em roles e permissões, vínculos com roles e departamentos, status de contas, marca Gerente, departamentos, categorias de avisos e opções de ambiente e impacto da GMUD. A trilha guarda o ID do ator, a data UTC, a operação, o recurso e seus estados anterior e posterior. Um identificador agrupa as alterações gravadas no mesmo contexto da operação, inclusive quando o Identity chama `SaveChanges` várias vezes.
+
+O contexto persiste os eventos junto com as alterações administrativas. A substituição de permissões também grava a trilha antes de confirmar a transação que executou a exclusão em lote. A exclusão de departamento carrega os vínculos de usuários antes de remover o departamento para registrar as revogações na mesma transação. Os eventos de vínculo guardam os IDs relacionados e representam inclusões e remoções individuais.
+
+As projeções selecionam apenas campos administrativos e excluem e-mail, telefone, senhas, hashes, tokens e demais dados de autenticação. Alterações sem efeito nos campos auditados, seed e migrations ficam fora da trilha. Consulte a [persistência](database.md#auditoria-administrativa).
+
 ## Observabilidade da API
 
 O middleware de logging registra a agregação depois de obter o status final e o template da rota. Caminhos sem correspondência compartilham `(sem rota)`. O painel fica fora das contagens de tráfego. GET e CONNECT de transporte SignalR entram no volume e nos status na conclusão da requisição, com duração excluída da média e do p95. A negociação HTTP mantém a duração.

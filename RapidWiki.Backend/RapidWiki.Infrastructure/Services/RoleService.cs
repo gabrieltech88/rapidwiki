@@ -32,6 +32,8 @@ public class RoleService(RoleManager<IdentityRole<Guid>> manager, RapidWikiDbCon
             throw new ConflictException(string.Join(", ", result.Errors.Select(error => error.Description)));
 
         AddClaims(role.Id, nivel);
+        db.AuditarRole(null, new RoleDetails(role.Id, roleName.Trim(), nivel,
+            Permissions.Padrao(nivel).Order(StringComparer.Ordinal).ToArray()));
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         return role.Id;
@@ -62,10 +64,23 @@ public class RoleService(RoleManager<IdentityRole<Guid>> manager, RapidWikiDbCon
         if (role is null || role.NormalizedName == "ADMIN")
             throw new ConflictException("A role selecionada não pode ser editada.");
 
-        await db.RoleClaims.Where(claim => claim.RoleId == id && claim.ClaimType == Permissions.Claim)
-            .ExecuteDeleteAsync(ct);
-        AddPermissions(id, permissions.Concat(Permissions.Leitor.Where(permission =>
-            permission.StartsWith("sessao.", StringComparison.Ordinal))).Distinct(StringComparer.Ordinal));
+        var claims = await db.RoleClaims.AsNoTracking()
+            .Where(claim => claim.RoleId == id && (claim.ClaimType == Permissions.LevelClaim || claim.ClaimType == Permissions.Claim))
+            .ToListAsync(ct);
+        var nivel = claims.Single(claim => claim.ClaimType == Permissions.LevelClaim).ClaimValue!;
+        var antes = claims.Where(claim => claim.ClaimType == Permissions.Claim)
+            .Select(claim => claim.ClaimValue!).Order(StringComparer.Ordinal).ToArray();
+        var depois = permissions.Concat(Permissions.Leitor.Where(permission =>
+            permission.StartsWith("sessao.", StringComparison.Ordinal)))
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+
+        if (!antes.SequenceEqual(depois, StringComparer.Ordinal))
+        {
+            await db.RoleClaims.Where(claim => claim.RoleId == id && claim.ClaimType == Permissions.Claim)
+                .ExecuteDeleteAsync(ct);
+            AddPermissions(id, depois);
+            db.AuditarRole(new RoleDetails(id, role.Name!, nivel, antes), new RoleDetails(id, role.Name!, nivel, depois));
+        }
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
     }

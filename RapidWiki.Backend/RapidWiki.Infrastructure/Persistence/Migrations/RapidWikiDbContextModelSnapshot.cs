@@ -336,6 +336,10 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasColumnType("varchar(100)")
                         .UseCollation("utf8mb4_unicode_ci");
 
+                    b.Property<Guid?>("VersaoAdministrativa")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Nome")
@@ -355,6 +359,10 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasColumnType("varchar(255)");
 
                     b.Property<Guid?>("ProcedimentoRascunhoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("VersaoAdministrativa")
+                        .IsConcurrencyToken()
                         .HasColumnType("char(36)");
 
                     b.HasKey("Id");
@@ -577,6 +585,10 @@ namespace RapidWiki.Infrastructure.Migrations
 
                     b.Property<int>("Tipo")
                         .HasColumnType("int");
+
+                    b.Property<Guid?>("VersaoAdministrativa")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)");
 
                     b.HasKey("Id");
 
@@ -1381,6 +1393,48 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasKey("Ano");
 
                     b.ToTable("GmudSequencias", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Persistence.RegistroAuditoriaAdministrativa", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Antes")
+                        .HasColumnType("json");
+
+                    b.Property<Guid>("AtorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("DataUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Depois")
+                        .HasColumnType("json");
+
+                    b.Property<string>("Operacao")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("varchar(12)");
+
+                    b.Property<Guid>("OperacaoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Recurso")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<Guid>("RecursoId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OperacaoId");
+
+                    b.HasIndex("Recurso", "RecursoId", "DataUtc");
+
+                    b.ToTable("AuditoriaAdministrativa", (string)null);
                 });
 
             modelBuilder.Entity("RapidWiki.Infrastructure.Services.RevokedNotificationSession", b =>

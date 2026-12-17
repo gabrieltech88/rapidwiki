@@ -1,3 +1,5 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
 using RapidWiki.Application.Interfaces;
 
 namespace RapidWiki.Infrastructure.Persistence;
@@ -11,9 +13,9 @@ public class UnitOfWork : IUnitOfWork
         _context = context;
     }
 
-    public async Task BeginTransactionAsync()
+    public async Task BeginTransactionAsync(IsolationLevel isolationLevel = IsolationLevel.Unspecified)
     {
-        await _context.Database.BeginTransactionAsync();
+        await _context.Database.BeginTransactionAsync(isolationLevel);
     }
 
     public async Task CommitAsync()
