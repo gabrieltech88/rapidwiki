@@ -2,16 +2,20 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Entities;
 using RapidWiki.Infrastructure.Communication;
 using RapidWiki.Infrastructure.Services;
 
 namespace RapidWiki.Infrastructure.Persistence;
 
-public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, IdentityRole<Guid>, Guid>
+public partial class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, IdentityRole<Guid>, Guid>
 {
-    public RapidWikiDbContext(DbContextOptions<RapidWikiDbContext> options) : base(options)
+    private readonly ICurrentUser? _currentUser;
+
+    public RapidWikiDbContext(DbContextOptions<RapidWikiDbContext> options, ICurrentUser? currentUser = null) : base(options)
     {
+        _currentUser = currentUser;
     }
 
     public DbSet<Departamento> Departamentos { get; set; }
@@ -33,6 +37,10 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
         base.OnModelCreating(modelBuilder);
         modelBuilder.MapCommunication();
         modelBuilder.MapGmudCatalog();
+        modelBuilder.Entity<RegistroAuditoriaAdministrativa>(RegistroAuditoriaAdministrativa.Configurar);
+
+        foreach (var tipo in new[] { typeof(Departamento), typeof(CategoriaAviso), typeof(GmudCatalogOption) })
+            modelBuilder.Entity(tipo).Property<Guid?>(VersaoAdministrativa).IsConcurrencyToken();
         modelBuilder.Entity<RevokedNotificationSession>(entity =>
         {
             entity.ToTable("NotificationSessionRevocations");
@@ -72,7 +80,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
         modelBuilder.Entity<Usuario>()
             .HasMany(u => u.Departamentos)
             .WithMany(d => d.Usuarios)
-            .UsingEntity(j => j.ToTable("UsuarioDepartamentos"));
+            .UsingEntity<Dictionary<string, object>>(EntidadeVinculoDepartamento, j => j.ToTable("UsuarioDepartamentos"));
 
 
         // Procedimento <-> Departamento

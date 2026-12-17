@@ -78,6 +78,17 @@ public class UsuarioRepository : IUsuarioRepository
             );
     }
 
+    public async Task<Usuario?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken)
+    {
+        // Serializa as alterações de vínculos antes da leitura da coleção.
+        var rows = await _context.Usuarios.FromSqlInterpolated(
+            $"SELECT * FROM Usuarios WHERE Id = {id} FOR UPDATE").ToListAsync(cancellationToken);
+        var usuario = rows.SingleOrDefault();
+        if (usuario is not null)
+            await _context.Entry(usuario).Collection(item => item.Departamentos).LoadAsync(cancellationToken);
+        return usuario;
+    }
+
     public Task UpdateAsync(Usuario entity)
     {
         throw new NotImplementedException();

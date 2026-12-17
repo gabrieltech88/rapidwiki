@@ -18,6 +18,8 @@ public class CurrentUser : ICurrentUser
             "Usuário não autenticado."
         );
 
+    public Guid? IdAutenticado => _httpContextAccessor.HttpContext?.User.Identity?.IsAuthenticated == true ? Id : null;
+
     public Guid Id
     {
         get
