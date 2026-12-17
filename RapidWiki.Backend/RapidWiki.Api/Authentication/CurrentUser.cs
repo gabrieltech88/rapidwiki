@@ -54,6 +54,8 @@ public class CurrentUser : ICurrentUser
         }
     }
 
+    public string? Nivel => User.FindFirstValue(Permissions.LevelClaim);
+
     public bool HasPermission(string permission) => User.HasClaim(Permissions.Claim, permission);
 
     public bool IsInRole(string role)

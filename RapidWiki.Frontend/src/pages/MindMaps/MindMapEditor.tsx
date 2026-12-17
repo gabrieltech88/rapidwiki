@@ -1,3 +1,4 @@
+import { ContentVisibilityEditor } from "@/components/ContentVisibility/ContentVisibility";
 import { ArrowLeft, GitBranch, Save, Send, Trash2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useBlocker, useNavigate, useParams, useSearchParams } from "react-router";
@@ -42,6 +43,7 @@ function EditorLoader({ id }: { id: string }) {
 }
 
 function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search: URLSearchParams }) {
+    const { can } = useAuth();
     const navigate = useNavigate();
     const departments = useMindMapQuery(getDepartments, "Não foi possível carregar os departamentos.");
     const editor = useMindMapEditor(initial);
@@ -130,6 +132,8 @@ function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search
                     }}><Trash2 size={16} /> Excluir mapa</button>
                 </div>
             </header>
+
+            {can("mapas-mentais.atualizar-revisao") && <ContentVisibilityEditor kind="mapas-mentais" id={server.id} />}
 
             {busy && <p className={styles.editorMeta} role="status">Processando operação…</p>}
             {editor.error && <div className={styles.callout} role="alert">

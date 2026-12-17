@@ -100,6 +100,12 @@ O Hub SignalR usa `/app/v1/hubs/mind-maps` com autenticação existente. A sala 
 
 O prefixo `/app/v1/mapamental` oferece consultas de publicados, catálogo paginado e gestão de revisões com controle de versão. Confira os [contratos HTTP de mapas mentais](mind-maps.md#contratos-rest). As rotas autenticadas `GET {id}/pdf` e `GET {id}/svg` baixam um snapshot autorizado. As duas aceitam `revisaoId` e `versao` para uma revisão editável. Veja os [parâmetros e códigos de exportação](mind-maps.md#exportação-png-e-pdf).
 
+## Visibilidade de conteúdos
+
+Use `GET /app/v1/conteudo/{tipo}/{id}/visibilidade` para consultar `{nivelMinimo, nivelMaximo, podeAlterar}` e `PUT` com `{nivelMinimo}` para aplicar a configuração imediatamente à publicação e aos rascunhos. Os tipos são `procedimentos`, `mapas-mentais` e `arquivos`. A API exige, respectivamente, `procedimentos.atualizar`, `mapas-mentais.atualizar-revisao` ou `arquivos.enviar`, além do acesso editorial ao conteúdo.
+
+Valores de `nivelMinimo` são `0` para Leitor, `1` para Editor, `2` para Gestor e `3` para Admin. Os pedidos de criação de procedimento, mapa mental e arquivo aceitam o campo opcional. O valor padrão é Leitor. [Escopo e hierarquia](authentication.md#acesso-a-conteúdos)
+
 ## Imagens e arquivos
 
 Prefixo `/app/v1/arquivo`.
@@ -108,14 +114,14 @@ Prefixo `/app/v1/arquivo`.
 | --- | --- | --- | --- |
 | `POST /upload_image` | Sessão | Multipart `file` | `200`, `{url}` |
 | `GET /image/{fileName}` | Sessão | Nome da imagem na rota | `200`, stream com MIME de imagem |
-| `POST /upload_arquivo` | Sessão | Multipart `file` e `departamentoIds` (um campo por GUID) | `200`, GUID do arquivo como string |
+| `POST /upload_arquivo` | Sessão | Multipart `file`, `departamentoIds` (um campo por GUID) e `nivelMinimo` opcional | `200`, GUID do arquivo como string |
 | `GET /get_arquivos` | Sessão | Query `page` (padrão 1), `search` e `departamentoId` opcionais | `200`, página de arquivos acessíveis |
 | `GET /download_arquivo/{arquivoId}` | Sessão | GUID na rota | `200`, anexo `application/octet-stream` com nome do arquivo |
 | `DELETE /delete_arquivo/{arquivoId}` | `Admin` | GUID na rota | `204` |
 
 O item de arquivo inclui `id`, `nome`, `tipo`, `tamanhoBytes`, `criadoEm` e `departamentos` com `{id, nome}`. A busca usa nome ou tipo. Imagem e download aceitam requisições parciais (`206`).
 
-Uploads vazios, grandes demais ou de tipo não aceito retornam `400` quando chegam ao controller. Imagens aceitam JPEG, PNG, WebP e GIF até 5 MiB. Arquivos aceitam `.txt`, `.cfg`, `.conf`, `.ini`, `.log`, `.json`, `.xml`, `.yaml`, `.yml`, `.csv`, `.pdf`, `.docx` e `.xlsx` até 50 MiB e requerem departamentos. Os endpoints de leitura e exclusão deste grupo retornam `404` quando o resultado esperado não está disponível. No download, isso inclui arquivo fora do escopo do usuário.
+Uploads vazios, grandes demais ou de tipo não aceito retornam `400` quando chegam ao controller. Imagens aceitam JPEG, PNG, WebP e GIF até 5 MiB. Arquivos aceitam `.txt`, `.cfg`, `.conf`, `.ini`, `.log`, `.json`, `.xml`, `.yaml`, `.yml`, `.csv`, `.pdf`, `.docx` e `.xlsx` até 50 MiB e requerem departamentos. Os endpoints de leitura e exclusão deste grupo retornam `404` quando o resultado esperado não está disponível. Na leitura, isso inclui arquivos ou imagens fora do escopo do usuário. Uma imagem enviada fica disponível ao remetente até ser vinculada. Depois, a URL exige acesso à versão do procedimento que contém a imagem.
 
 ## GMUD
 

@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using AutoMapper;
 using MediatR;
 using RapidWiki.Application.Interfaces;
@@ -12,14 +13,16 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
     private readonly IMapper _mapper;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IImagemProcedimento _imagens;
 
-    public CreateProcedimentoHandler(ICurrentUser currentUser, IProcedimentoRepository procedimentoRepository, IUnitOfWork unitOfWork, IMapper mapper, IDepartamentoRepository departamentoRepository)
+    public CreateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, IProcedimentoRepository procedimentoRepository, IUnitOfWork unitOfWork, IMapper mapper, IDepartamentoRepository departamentoRepository)
     {
         _procedimentoRepository = procedimentoRepository;
         _mapper = mapper;
         _departamentoRepository = departamentoRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _imagens = imagens;
     }
 
     public async Task<Guid> Handle(CreateProcedimentoRequest request, CancellationToken cancellationToken)
@@ -36,10 +39,17 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
             throw new ArgumentException("Selecione pelo menos um departamento.");
         }
 
+        var acesso = ContentAccess.From(_currentUser);
+        if (!acesso.PodeEditar || !acesso.PodeAlterarDepartamentos(acesso.Global ? null :
+            (await _departamentoRepository.GetByUserAsync(acesso.Id, false, cancellationToken))
+                .Select(d => d.Id).ToHashSet(), [], departamentosIds))
+            throw new UnauthorizedAccessException("Você não possui acesso aos departamentos informados.");
+
         var procedimento = _mapper.Map<Procedimento>(request);
 
-        Console.WriteLine($"CriadoEm após mapper: {procedimento.CriadoEm:O}");
-        procedimento.AutorId = _currentUser.Id;
+        procedimento.AutorId = acesso.Id;
+        procedimento.NivelAutor = acesso.Nivel;
+        acesso.AlterarVisibilidade(procedimento, request.NivelMinimo);
 
         foreach (var departamentoId in departamentosIds)
         {
@@ -53,6 +63,7 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
             procedimento.Departamentos.Add(departamento);
         }
 
+        await _imagens.VincularAsync(procedimento.Id, procedimento.Conteudo, null, null, cancellationToken);
         var result = await _procedimentoRepository.CreateAsync(procedimento);
 
         await _unitOfWork.SaveChangesAsync();

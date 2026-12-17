@@ -1,4 +1,6 @@
 using System.Data;
+using RapidWiki.Application.Exceptions;
+using RapidWiki.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using RapidWiki.Application.Interfaces;
 
@@ -30,6 +32,14 @@ public class UnitOfWork : IUnitOfWork
 
     public async Task SaveChangesAsync()
     {
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException erro) when (erro.Entries.All(e =>
+            e.Entity is IConteudoDepartamental or ImagemProcedimento))
+        {
+            throw new ConflictException("O conteúdo foi alterado. Recarregue e tente novamente.");
+        }
     }
 }

@@ -68,6 +68,7 @@ public static class DependencyInjection
 
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IImageStorageService, ImageStorageService>();
+        services.AddScoped<IImagemProcedimento, ImagemProcedimentoRepository>();
         services.AddScoped<IProcedurePdfService, ProcedurePdfService>();
         services.AddScoped<IGmudPdfService, GmudPdfService>();
         services.AddScoped<IMapaMentalExportService, MindMapExportService>();

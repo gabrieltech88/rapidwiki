@@ -46,6 +46,20 @@ public partial class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, 
             entity.ToTable("NotificationSessionRevocations");
             entity.HasIndex(session => session.ExpiresAt);
         });
+        foreach (var tipo in new[] { typeof(Procedimento), typeof(MapaMental), typeof(Arquivo) })
+        {
+            modelBuilder.Entity(tipo).Property<int>(nameof(IConteudoDepartamental.NivelMinimo)).IsConcurrencyToken();
+            modelBuilder.Entity(tipo).Property<int>(nameof(IConteudoDepartamental.NivelRestricao)).IsConcurrencyToken();
+            modelBuilder.Entity(tipo).Property<Guid?>(nameof(IConteudoDepartamental.RestritoPorId)).IsConcurrencyToken();
+        }
+
+        modelBuilder.Entity<ImagemProcedimento>(imagem =>
+        {
+            imagem.HasKey(m => m.Nome);
+            imagem.Property(m => m.Nome).HasMaxLength(40);
+            imagem.Property(m => m.ProcedimentoId).IsConcurrencyToken();
+        });
+
         modelBuilder.ApplyConfiguration(new RoleConfiguration());
         modelBuilder.ApplyConfiguration(new MapaMentalConfiguration());
         modelBuilder.ApplyConfiguration(new MapaMentalRascunhoConfiguration());
@@ -89,6 +103,8 @@ public partial class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, 
             .WithMany(d => d.Procedimentos)
             .UsingEntity(j => j.ToTable("ProcedimentoDepartamentos"));
 
+
+        modelBuilder.Entity<Procedimento>().Property(p => p.Versao).IsConcurrencyToken();
 
         // Procedimento -> Autor (Usuario)
         modelBuilder.Entity<Procedimento>()

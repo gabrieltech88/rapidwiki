@@ -1,3 +1,4 @@
+using RapidWiki.Api.ExceptionHandlers;
 using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -18,6 +19,8 @@ using RapidWiki.Application.UpdateProcedimento;
 namespace RapidWiki.Api.Controllers;
 
 [ApiController]
+[ConteudoExceptionFilter]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("app/v1/procedimento")]
 public class ProcedimentoController : ControllerBase
 {

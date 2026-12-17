@@ -1,0 +1,90 @@
+import { useEffect, useState } from "react";
+import { getOperationError } from "@/api/operationError";
+import { useToast } from "@/contexts/ToastContext";
+import { useAuth } from "@/hooks/useAuth";
+import { getContentVisibility, saveContentVisibility, type ContentKind } from "@/services/contentVisibilityService";
+import styles from "./ContentVisibility.module.css";
+
+const labels = ["Leitor e superiores", "Editor e superiores", "Gestor e Admin", "Admin"];
+
+export function InitialVisibility({ value, onChange, disabled }: {
+    value: number;
+    onChange: (value: number) => void;
+    disabled?: boolean;
+}) {
+    const { user } = useAuth();
+    const max = ["leitor", "editor", "gestor", "admin"].indexOf(user?.nivel ?? "");
+    return max > 0 && <VisibilityField value={value} max={max} onChange={onChange} disabled={disabled} />;
+}
+
+function VisibilityField({ value, max, onChange, disabled }: {
+    value: number;
+    max: number;
+    onChange: (value: number) => void;
+    disabled?: boolean;
+}) {
+    return <label className={styles.field}>Nível mínimo de visualização
+        <select value={value} disabled={disabled} onChange={event => onChange(Number(event.target.value))}>
+            {labels.map((label, index) => index <= max && <option key={label} value={index}>{label}</option>)}
+        </select>
+    </label>;
+}
+
+export function ContentVisibilityEditor({ kind, id }: { kind: ContentKind; id: string }) {
+    const [open, setOpen] = useState(false);
+    return <details className={styles.details} onToggle={event => setOpen(event.currentTarget.open)}>
+        <summary>Visibilidade</summary>
+        {open && <VisibilitySettings key={id} kind={kind} id={id} />}
+    </details>;
+}
+
+function VisibilitySettings({ kind, id }: { kind: ContentKind; id: string }) {
+    const notify = useToast();
+    const [config, setConfig] = useState<Awaited<ReturnType<typeof getContentVisibility>> | null>(null);
+    const [value, setValue] = useState(0);
+    const [error, setError] = useState("");
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        getContentVisibility(kind, id, controller.signal).then(current => {
+            if (controller.signal.aborted) return;
+            setConfig(current);
+            setValue(current.nivelMinimo);
+        }).catch(failure => {
+            if (!controller.signal.aborted) {
+                setError(getOperationError(failure, "Visibilidade indisponível para este conteúdo.") ?? "");
+            }
+        });
+        return () => controller.abort();
+    }, [kind, id]);
+
+    async function save() {
+        setSaving(true);
+        try {
+            const current = await saveContentVisibility(kind, id, value);
+            setConfig(current);
+            setValue(current.nivelMinimo);
+            notify({ type: "success", message: "Visibilidade atualizada." });
+        } catch (failure) {
+            const message = getOperationError(failure, "Não foi possível atualizar a visibilidade.");
+            if (message) notify({ type: "error", message });
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    if (error) return <p role="alert">{error}</p>;
+    if (!config) return <p role="status">Carregando visibilidade…</p>;
+    if (!config.podeAlterar) return <p>{labels[config.nivelMinimo]}. A alteração requer um nível superior.</p>;
+
+    return <div className={styles.settings}>
+        <VisibilityField value={value} max={config.nivelMaximo} onChange={setValue} disabled={saving} />
+        <button type="button" disabled={saving || value === config.nivelMinimo} onClick={() => void save()}>
+            {saving ? "Aplicando…" : "Aplicar visibilidade"}
+        </button>
+        <small>{kind === "arquivos"
+            ? "A alteração vale imediatamente para a listagem e o download."
+            : "A alteração vale imediatamente para a publicação e os rascunhos."}</small>
+    </div>;
+}

@@ -1,3 +1,4 @@
+using RapidWiki.Api.ExceptionHandlers;
 using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -12,6 +13,8 @@ using RapidWiki.Application.Interfaces;
 namespace RapidWiki.Api.Controllers;
 
 [ApiController]
+[ConteudoExceptionFilter]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("app/v1/arquivo")]
 public class ArquivoController : ControllerBase
 {
@@ -46,14 +49,17 @@ public class ArquivoController : ControllerBase
         };
 
     private readonly ISender _sender;
+    private readonly IImagemProcedimento _imagens;
     private readonly IImageStorageService _imageStorageService;
 
     public ArquivoController(
         IImageStorageService imageStorageService,
+        IImagemProcedimento imagens,
         ISender sender)
     {
         _imageStorageService = imageStorageService;
         _sender = sender;
+        _imagens = imagens;
     }
 
     [Authorize(Permissions.Arquivos.EnviarImagem)]
@@ -79,6 +85,8 @@ public class ArquivoController : ControllerBase
             cancellationToken
         );
 
+        await _imagens.RegistrarEnvioAsync(fileName, cancellationToken);
+
         var url =
             $"{Request.Scheme}://{Request.Host}/app/v1/arquivo/image/{Uri.EscapeDataString(fileName)}";
 
@@ -91,6 +99,9 @@ public class ArquivoController : ControllerBase
         [FromRoute] string fileName,
         CancellationToken cancellationToken)
     {
+        if (!await _imagens.PodeLerAsync(fileName, cancellationToken))
+            return NotFound();
+
         var image = await _imageStorageService.OpenReadAsync(
             fileName,
             cancellationToken
@@ -112,6 +123,7 @@ public class ArquivoController : ControllerBase
     public async Task<IActionResult> UploadArquivo(
         [FromForm] IFormFile file,
         [FromForm] List<Guid> departamentoIds,
+        [FromForm] int nivelMinimo,
         CancellationToken cancellationToken)
     {
         if (file is null || file.Length == 0)
@@ -146,7 +158,8 @@ public class ArquivoController : ControllerBase
             tipo,
             file.Length,
             stream,
-            departamentoIds
+            departamentoIds,
+            nivelMinimo
         );
 
         var result = await _sender.Send(

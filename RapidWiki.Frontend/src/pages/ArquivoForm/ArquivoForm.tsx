@@ -1,3 +1,4 @@
+import { InitialVisibility } from "@/components/ContentVisibility/ContentVisibility";
 import { useToast } from "@/contexts/ToastContext";
 import { getOperationError } from "@/api/operationError";
 import {
@@ -22,7 +23,7 @@ import {
 } from "react-router";
 
 import {
-    getDepartmentsForProcedure,
+    getDepartments,
 } from "@/services/departmentService";
 
 import {
@@ -83,7 +84,7 @@ function formatFileSize(
 export function ArquivoForm() {
     const notify = useToast();
     const {
-        hasRole,
+        hasRole, can,
     } = useAuth();
 
     const [
@@ -100,6 +101,7 @@ export function ArquivoForm() {
             "departmentId"
         );
 
+    const [nivelMinimo, setNivelMinimo] = useState(0);
     const [
         file,
         setFile,
@@ -144,7 +146,7 @@ export function ArquivoForm() {
         async function loadDepartments() {
             try {
                 const data =
-                    await getDepartmentsForProcedure();
+                    await getDepartments();
 
                 if (ignore) {
                     return;
@@ -294,12 +296,14 @@ export function ArquivoForm() {
         try {
             await uploadArquivo(
                 file,
-                selectedDepartmentIds
+                selectedDepartmentIds,
+                nivelMinimo
             );
 
             notify({ type: "success", message: "Arquivo enviado com sucesso." });
 
             setFile(null);
+            setNivelMinimo(0);
 
             if (departmentId) {
                 setSelectedDepartmentIds(
@@ -333,7 +337,7 @@ export function ArquivoForm() {
     }
 
 
-    if (!hasRole("Admin")) {
+    if (!can("arquivos.enviar") || !(hasRole("Admin") || hasRole("Editor"))) {
         return (
             <Navigate
                 to="/"
@@ -680,6 +684,7 @@ export function ArquivoForm() {
                 )}
 
 
+                <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} disabled={saving} />
                 <div
                     className={
                         styles.actions

@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Entities;
@@ -6,17 +7,20 @@ namespace RapidWiki.Application.AddArquivo;
 
 public class AddArquivoHandler : IRequestHandler<AddArquivoRequest, Guid>
 {
+    private readonly ICurrentUser _currentUser;
     private readonly IArquivoRepository _arquivoRepository;
     private readonly IDepartamentoRepository _departamentoRepository;
     private readonly IArquivoStorageService _arquivoStorageService;
     private readonly IUnitOfWork _unitOfWork;
 
     public AddArquivoHandler(
+        ICurrentUser currentUser,
         IArquivoRepository arquivoRepository,
         IDepartamentoRepository departamentoRepository,
         IArquivoStorageService arquivoStorageService,
         IUnitOfWork unitOfWork)
     {
+        _currentUser = currentUser;
         _arquivoRepository = arquivoRepository;
         _departamentoRepository = departamentoRepository;
         _arquivoStorageService = arquivoStorageService;
@@ -32,6 +36,15 @@ public class AddArquivoHandler : IRequestHandler<AddArquivoRequest, Guid>
             throw new ArgumentException(
                 "Selecione pelo menos um departamento."
             );
+        }
+
+        var acesso = ContentAccess.From(_currentUser);
+        if (!acesso.Global)
+        {
+            var escopo = (await _departamentoRepository.GetByUserAsync(acesso.Id, false, cancellationToken))
+                .Select(d => d.Id).ToHashSet();
+            if (!escopo.IsSupersetOf(departamentosIds))
+                throw new UnauthorizedAccessException("Você não possui acesso aos departamentos informados.");
         }
 
         var departamentos = new List<Departamento>();
@@ -52,8 +65,12 @@ public class AddArquivoHandler : IRequestHandler<AddArquivoRequest, Guid>
         var arquivo = new Arquivo(
             nomeArquivo,
             request.Tipo,
-            request.TamanhoBytes
-        );
+            request.TamanhoBytes)
+        {
+            AutorId = acesso.Id,
+            NivelAutor = acesso.Nivel
+        };
+        acesso.AlterarVisibilidade(arquivo, request.NivelMinimo);
 
         foreach (var departamento in departamentos)
         {

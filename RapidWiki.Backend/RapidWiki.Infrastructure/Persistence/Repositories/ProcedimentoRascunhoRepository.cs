@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using Microsoft.EntityFrameworkCore;
 using RapidWiki.Application.Commmon.Dto;
 using RapidWiki.Application.GetRascunhos;
@@ -23,16 +24,14 @@ public class ProcedimentoRascunhoRepository : IProcedimentoRascunhoRepository
             .FirstOrDefaultAsync(r => r.ProcedimentoId == procedimentoId, cancellationToken);
     }
 
-    public async Task<ProcedimentoRascunho?> GetByProcedimentoIdByUserAsync(Guid procedimentoId, Guid usuarioId, bool hasGlobalAccess, CancellationToken cancellationToken = default)
+    public async Task<ProcedimentoRascunho?> GetByProcedimentoIdByUserAsync(Guid procedimentoId, ContentAccess acesso, CancellationToken cancellationToken = default)
     {
         var query = _context.ProcedimentosRascunhos
             .Include(r => r.Departamentos)
+            .Include(r => r.Procedimento)
             .Where(r => r.ProcedimentoId == procedimentoId);
 
-        if (!hasGlobalAccess)
-        {
-            query = query.Where(r => r.Departamentos.Any(d => d.Usuarios.Any(u => u.Id == usuarioId)));
-        }
+        query = FiltrarRevisoes(query, acesso);
 
         return await query.FirstOrDefaultAsync(cancellationToken);
     }
@@ -47,7 +46,7 @@ public class ProcedimentoRascunhoRepository : IProcedimentoRascunhoRepository
         _context.ProcedimentosRascunhos.Remove(rascunho);
     }
 
-    public async Task<GetRascunhosResult> GetPagedAsync(Guid usuarioId, bool hasGlobalAccess, int page, string? search, CancellationToken cancellationToken = default)
+    public async Task<GetRascunhosResult> GetPagedAsync(ContentAccess acesso, int page, string? search, CancellationToken cancellationToken = default)
     {
         const int pageSize = 8;
 
@@ -58,20 +57,13 @@ public class ProcedimentoRascunhoRepository : IProcedimentoRascunhoRepository
 
         var procedimentosRascunho = _context.Procedimentos
             .AsNoTracking()
-            .Where(p => p.Status == StatusProcedimento.Rascunho);
+            .Editaveis(acesso).Where(p => p.Status == StatusProcedimento.Rascunho);
 
         var revisoesRascunho = _context.ProcedimentosRascunhos
             .AsNoTracking()
             .AsQueryable();
 
-        if (!hasGlobalAccess)
-        {
-            procedimentosRascunho = procedimentosRascunho
-                .Where(p => p.Departamentos.Any(d => d.Usuarios.Any(u => u.Id == usuarioId)));
-
-            revisoesRascunho = revisoesRascunho
-                .Where(r => r.Departamentos.Any(d => d.Usuarios.Any(u => u.Id == usuarioId)));
-        }
+        revisoesRascunho = FiltrarRevisoes(revisoesRascunho, acesso);
 
         var novosRascunhos = procedimentosRascunho
             .Select(p => new
@@ -139,5 +131,13 @@ public class ProcedimentoRascunhoRepository : IProcedimentoRascunhoRepository
             TotalItems = totalItems,
             Items = items
         };
+    }
+    private IQueryable<ProcedimentoRascunho> FiltrarRevisoes(
+        IQueryable<ProcedimentoRascunho> revisoes, ContentAccess acesso)
+    {
+        var procedimentos = _context.Procedimentos.Editaveis(acesso);
+        revisoes = revisoes.Where(r => procedimentos.Any(p => p.Id == r.ProcedimentoId));
+        return acesso.Global ? revisoes : revisoes.Where(r =>
+            r.Departamentos.Any(d => d.Usuarios.Any(u => u.Id == acesso.Id)));
     }
 }

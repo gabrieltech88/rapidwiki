@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Enums;
@@ -21,26 +22,25 @@ public class DeleteRascunhoHandler : IRequestHandler<DeleteRascunhoRequest, Guid
 
     public async Task<Guid> Handle(DeleteRascunhoRequest request, CancellationToken cancellationToken)
     {
-        var usuarioId = _currentUser.Id;
-        var isAdmin = _currentUser.IsInRole("Admin");
-        var isEditor = _currentUser.IsInRole("Editor");
+        var acesso = ContentAccess.From(_currentUser);
 
-        if (!isAdmin && !isEditor)
+        if (!acesso.PodeEditar)
         {
             throw new UnauthorizedAccessException("Você não possui permissão para excluir rascunhos.");
         }
 
-        var revisao = await _procedimentoRascunhoRepository.GetByProcedimentoIdByUserAsync(request.Id, usuarioId, isAdmin, cancellationToken);
+        var revisao = await _procedimentoRascunhoRepository.GetByProcedimentoIdByUserAsync(request.Id, acesso, cancellationToken);
 
         if (revisao is not null)
         {
+            revisao.Procedimento.RegistrarAlteracaoDeRevisao();
             _procedimentoRascunhoRepository.Delete(revisao);
             await _unitOfWork.SaveChangesAsync();
 
             return request.Id;
         }
 
-        var procedimento = await _procedimentoRepository.GetByIdForUpdateAsync(request.Id, usuarioId, isAdmin, cancellationToken);
+        var procedimento = await _procedimentoRepository.GetByIdForUpdateAsync(request.Id, acesso, cancellationToken);
 
         if (procedimento is null || procedimento.Status != StatusProcedimento.Rascunho)
         {

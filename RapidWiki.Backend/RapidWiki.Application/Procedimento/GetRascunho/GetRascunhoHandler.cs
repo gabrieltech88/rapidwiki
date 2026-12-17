@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.Interfaces;
 
@@ -16,15 +17,12 @@ public class GetRascunhosHandler : IRequestHandler<GetRascunhosRequest, GetRascu
 
     public async Task<GetRascunhosResult> Handle(GetRascunhosRequest request, CancellationToken cancellationToken)
     {
-        var usuarioId = _currentUser.Id;
-        var isAdmin = _currentUser.IsInRole("Admin");
-        var isEditor = _currentUser.IsInRole("Editor");
-
-        if (!isAdmin && !isEditor)
+        var acesso = ContentAccess.From(_currentUser);
+        if (!acesso.PodeEditar)
         {
             throw new UnauthorizedAccessException("Você não possui permissão para visualizar rascunhos.");
         }
 
-        return await _procedimentoRascunhoRepository.GetPagedAsync(usuarioId, isAdmin, request.Page, request.Search, cancellationToken);
+        return await _procedimentoRascunhoRepository.GetPagedAsync(acesso, request.Page, request.Search, cancellationToken);
     }
 }

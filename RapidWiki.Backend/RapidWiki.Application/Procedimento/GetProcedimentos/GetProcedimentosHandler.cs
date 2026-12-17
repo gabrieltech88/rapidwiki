@@ -18,10 +18,8 @@ public class GetProcedimentosHandler : IRequestHandler<GetProcedimentosRequest, 
 
     public async Task<GetProcedimentosResult> Handle(GetProcedimentosRequest request, CancellationToken cancellationToken)
     {
-        var userId = _currentUser.Id;
-        var isAdmin = _currentUser.IsInRole("Admin");
-        var canViewDrafts = (isAdmin || _currentUser.IsInRole(Roles.Editor)) &&
-            _currentUser.HasPermission(Permissions.Procedimentos.ListarRascunhos);
+        var acesso = ContentAccess.From(_currentUser);
+        var canViewDrafts = acesso.PodeEditar && _currentUser.HasPermission(Permissions.Procedimentos.ListarRascunhos);
 
         StatusProcedimento? status = request.Status;
 
@@ -39,8 +37,7 @@ public class GetProcedimentosHandler : IRequestHandler<GetProcedimentosRequest, 
 
         return await _procedimentoRepository
             .GetPagedByUserAsync(
-                userId,
-                isAdmin,
+                acesso,
                 request.Page,
                 request.Search,
                 request.DepartamentoId,

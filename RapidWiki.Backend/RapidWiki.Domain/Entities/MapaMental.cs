@@ -1,7 +1,12 @@
 namespace RapidWiki.Domain.Entities;
 
-public class MapaMental
+public class MapaMental : IConteudoDepartamental
 {
+    public int NivelAutor { get; set; }
+    public int NivelMinimo { get; set; }
+    public int NivelRestricao { get; set; }
+    public Guid? RestritoPorId { get; set; }
+
     public Guid Id { get; private set; }
     public Guid AutorId { get; private set; }
     public Usuario Autor { get; private set; } = null!;

@@ -1,11 +1,10 @@
+using RapidWiki.Application.Common.Authorization;
 using System.Text.Json;
 using MediatR;
 
 namespace RapidWiki.Application.MapasMentais;
 
-public sealed record LeituraColaborativa(Guid? RevisaoId, long Versao, bool Autorizado, string? Titulo,
-    string? Descricao, string? Conteudo, IReadOnlyList<Guid> DepartamentosIds);
-public sealed record EditorColaborativo(string Nome, bool Admin);
+public sealed record EditorColaborativo(string Nome, ContentAccess Acesso, bool PodeConsultarProcedimentos);
 public sealed record AlteracaoColaborativa(string Colecao, Guid Id, JsonElement? Antes, JsonElement? Depois);
 public sealed record OperacaoColaborativa(Guid Id, long VersaoEsperada, string Tipo,
     IReadOnlyList<AlteracaoColaborativa> Alteracoes);

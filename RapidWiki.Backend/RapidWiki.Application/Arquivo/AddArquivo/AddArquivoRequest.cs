@@ -6,6 +6,7 @@ public record AddArquivoRequest(
     string Tipo,
     long TamanhoBytes,
     Stream Conteudo,
-    IReadOnlyCollection<Guid> DepartamentoIds
+    IReadOnlyCollection<Guid> DepartamentoIds,
+    int NivelMinimo = 0
 ) : IRequest<Guid>;
 

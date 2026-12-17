@@ -1,9 +1,15 @@
+using System.Diagnostics.CodeAnalysis;
 using RapidWiki.Domain.Enums;
 
 namespace RapidWiki.Domain.Entities;
 
-public class Procedimento
+public class Procedimento : IConteudoDepartamental
 {
+    public int NivelAutor { get; set; }
+    public int NivelMinimo { get; set; }
+    public int NivelRestricao { get; set; }
+    public Guid? RestritoPorId { get; set; }
+
     public Guid Id { get; set; }
 
     required public string Titulo { get; set; }
@@ -39,6 +45,10 @@ public class Procedimento
     }
 
 
+    public long Versao { get; private set; }
+
+    public void RegistrarAlteracaoDeRevisao() => Versao++;
+
     public void Atualizar(
         string titulo,
         string descricao,
@@ -62,9 +72,11 @@ public class Procedimento
         AtualizadoPorId = atualizadoPorId;
 
         AtualizadoEm = DateTime.UtcNow;
+        Versao++;
     }
 
 
+    [SetsRequiredMembers]
     public Procedimento(
         string titulo,
         Guid autorId,

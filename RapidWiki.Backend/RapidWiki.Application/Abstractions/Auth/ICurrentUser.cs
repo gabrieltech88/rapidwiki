@@ -5,5 +5,6 @@ public interface ICurrentUser
     Guid? IdAutenticado => Id;
     bool HasPermission(string permission) => false;
     bool IsInRole(string role);
+    string? Nivel => null;
     string Role { get; }
 }

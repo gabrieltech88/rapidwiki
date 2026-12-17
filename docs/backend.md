@@ -60,14 +60,14 @@ O módulo usa operações MediatR, escopo por departamento e uma revisão compar
 
 | Operação | Comportamento |
 | --- | --- |
-| Criar procedimento | Associa o usuário autenticado como autor e exige pelo menos um departamento existente. O request indica `Rascunho` ou `Publicado`. |
+| Criar procedimento | Associa o usuário autenticado como autor e exige pelo menos um departamento selecionável. O request indica `Rascunho` ou `Publicado` e pode definir o nível mínimo de visibilidade. |
 | Salvar rascunho de procedimento nunca publicado | Atualiza o próprio `Procedimento`, mantendo o status `Rascunho`. |
 | Salvar revisão de publicado | Cria ou atualiza o `ProcedimentoRascunho` associado. A leitura continua mostrando a versão publicada e a edição passa a carregar a revisão. |
 | Publicar | Atualiza o `Procedimento` com `Publicado` e remove a revisão associada, se existir. |
 | Excluir rascunho | Descarta a revisão acessível ou remove o procedimento se ele ainda estiver em `Rascunho`. O identificador enviado é o do procedimento. |
 | Excluir procedimento | Remove o procedimento e a revisão associada, quando presente. |
 
-A lista de rascunhos combina procedimentos nunca publicados e revisões pendentes. As restrições de perfil e departamento estão em [Autenticação](authentication.md#perfis-e-escopo-de-acesso).
+A lista de rascunhos combina procedimentos nunca publicados e revisões pendentes. As restrições de perfil e departamento estão em [Autenticação](authentication.md#acesso-a-conteúdos).
 
 ## Exportação de procedimentos para PDF
 
@@ -75,7 +75,7 @@ A lista de rascunhos combina procedimentos nunca publicados e revisões pendente
 
 A Application depende de `IProcedurePdfService`. A Infrastructure normaliza JSON Tiptap e Markdown legado em marcação restrita, usando Markdig para o Markdown sem HTML bruto e AngleSharp como parser sem carregamento de recursos. O layout mapeia os elementos permitidos para texto, parágrafos, listas, tabelas e imagens nativos do QuestPDF. O PDF A4 é montado em memória com texto selecionável, cabeçalho, logo oficial e rodapé paginado.
 
-As referências de imagens são resolvidas exclusivamente pelo armazenamento interno, inclusive para URLs antigas com caminhos válidos. JPEG, PNG, WebP e GIF são aceitos com o limite de 5 MiB por imagem e 25 MiB de bytes únicos por documento. Uma imagem indisponível, externa ou fora dos limites recebe uma indicação textual. Links `http`, `https` e `mailto` permanecem clicáveis.
+A exportação resolve referências internas após verificar que o usuário pode acessar a imagem no contexto do procedimento. O armazenamento local também atende URLs legadas de imagens utilizadas em versões acessíveis. JPEG, PNG, WebP e GIF são aceitos com o limite de 5 MiB por imagem e 25 MiB de bytes únicos por documento. Uma imagem indisponível, externa ou fora dos limites recebe uma indicação textual. Links `http`, `https` e `mailto` permanecem clicáveis.
 
 O modelo usa Lato e preserva as cores e dimensões principais do layout de impressão. As quebras de linha e página podem variar pela métrica tipográfica, pela largura disponível e pela paginação de tabelas. As colunas das tabelas têm larguras relativas iguais e o cabeçalho se repete quando forma um grupo independente. O layout conserva as proporções das imagens e pode redimensioná-las. As tarefas usam caixas gráficas com os estados marcado e desmarcado.
 
@@ -86,9 +86,9 @@ Cada processo aceita até duas exportações simultâneas. Há um prazo de 30 se
 | Item | Armazenamento e acesso |
 | --- | --- |
 | Imagem do editor | `ImageStorageService` grava em `Storage:ImagesPath` com nome gerado e extensão definida pelo MIME. O controller aceita JPEG, PNG, WebP e GIF até 5 MiB. A leitura por nome é autenticada. A API retorna uma URL construída com o esquema e host da requisição. |
-| Arquivo de departamento | `ArquivoStorageService` guarda os bytes em `Storage:FilesPath/<id>/<nome>`. O MySQL guarda nome, tipo derivado da extensão, tamanho, data e departamentos. O upload aceita extensões permitidas e até 50 MiB por arquivo, com limite de requisição de 60 MiB. |
+| Arquivo de departamento | `ArquivoStorageService` guarda os bytes em `Storage:FilesPath/<id>/<nome>`. O MySQL guarda nome, tipo derivado da extensão, tamanho, data, autoria, visibilidade e departamentos. O upload aceita extensões permitidas e até 50 MiB por arquivo, com limite de requisição de 60 MiB. |
 
-O caso de uso de upload de arquivo grava em disco e depois salva os metadados. Em caso de falha tenta limpar o arquivo gerado. A exclusão de arquivo remove os bytes antes de excluir o registro. A listagem e o download aplicam o escopo de departamento para perfis sem acesso global. Consulte a [referência de endpoints de arquivos](api.md#imagens-e-arquivos).
+O caso de uso de upload de arquivo grava em disco e depois salva os metadados. Em caso de falha tenta limpar o arquivo gerado. A exclusão remove primeiro o registro de acesso e depois os bytes. A listagem e o download verificam departamento, visibilidade e permissão efetiva. Consulte a [referência de endpoints de arquivos](api.md#imagens-e-arquivos).
 
 Para executar a API localmente, use [Desenvolvimento](development.md). Para gerar artefatos, use [Publicação](deployment.md).
 

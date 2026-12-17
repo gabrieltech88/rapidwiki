@@ -1,3 +1,4 @@
+import { InitialVisibility } from "@/components/ContentVisibility/ContentVisibility";
 import { ArrowLeft, Plus } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
@@ -55,6 +56,7 @@ function CreateForm({ departments, origin, onCreated }: {
     const submitting = useRef(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const [nivelMinimo, setNivelMinimo] = useState(0);
     const [blank, setBlank] = useState(false);
     const [details, setDetails] = useState<MindMapDetails>(() => ({
         titulo: "", descricao: "", departamentosIds: origin && departments.some(department => department.id === origin) ? [origin] : [],
@@ -73,7 +75,7 @@ function CreateForm({ departments, origin, onCreated }: {
         setBusy(true);
         setError("");
         try {
-            const result = await createMindMap({ ...details, titulo: title, conteudo: createMindMapDocument(title, blank) });
+            const result = await createMindMap({ ...details, nivelMinimo, titulo: title, conteudo: createMindMapDocument(title, blank) });
             onCreated(result.id);
         } catch (error) {
             const message = getOperationError(error, "Não foi possível criar o mapa mental.");
@@ -91,6 +93,7 @@ function CreateForm({ departments, origin, onCreated }: {
         <form className={styles.form} onSubmit={submit}>
             <fieldset className={styles.formGroup} disabled={busy}>
                 <MindMapFields value={details} departments={departments} onChange={setDetails} />
+                <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} />
                 <label className={styles.canvasChoice}>
                     <input type="checkbox" checked={blank} onChange={event => setBlank(event.target.checked)} />
                     Começar com canvas em branco
