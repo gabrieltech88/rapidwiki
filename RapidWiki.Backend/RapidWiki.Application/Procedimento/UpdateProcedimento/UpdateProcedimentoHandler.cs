@@ -1,3 +1,6 @@
+using RapidWiki.Application.Exceptions;
+using RapidWiki.Application.Communication;
+using RapidWiki.Application.ProcedimentoAprovacoes;
 using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.Interfaces;
@@ -10,15 +13,17 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
 {
     private readonly ICurrentUser _currentUser;
     private readonly IImagemProcedimento _imagens;
+    private readonly ICommunicationOutbox _outbox;
     private readonly IProcedimentoRepository _procedimentoRepository;
     private readonly IProcedimentoRascunhoRepository _procedimentoRascunhoRepository;
     private readonly IDepartamentoRepository _departamentoRepository;
     private readonly IUnitOfWork _unitOfWork;
 
-    public UpdateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, IProcedimentoRepository procedimentoRepository, IProcedimentoRascunhoRepository procedimentoRascunhoRepository, IDepartamentoRepository departamentoRepository, IUnitOfWork unitOfWork)
+    public UpdateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, ICommunicationOutbox outbox, IProcedimentoRepository procedimentoRepository, IProcedimentoRascunhoRepository procedimentoRascunhoRepository, IDepartamentoRepository departamentoRepository, IUnitOfWork unitOfWork)
     {
         _currentUser = currentUser;
         _imagens = imagens;
+        _outbox = outbox;
         _procedimentoRepository = procedimentoRepository;
         _procedimentoRascunhoRepository = procedimentoRascunhoRepository;
         _departamentoRepository = departamentoRepository;
@@ -28,6 +33,10 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
     public async Task<Guid> Handle(UpdateProcedimentoRequest request, CancellationToken cancellationToken)
     {
         var acesso = ContentAccess.From(_currentUser);
+        if (request.Status is not (StatusProcedimento.Rascunho or StatusProcedimento.Publicado))
+            throw new ArgumentException("Status do procedimento inválido.");
+        if (request.Status == StatusProcedimento.Publicado && !acesso.Global)
+            throw new UnauthorizedAccessException("Publique a versão aprovada pelo fluxo de revisão.");
 
         var procedimento = await _procedimentoRepository.GetByIdForUpdateAsync(request.Id, acesso, cancellationToken);
 
@@ -35,6 +44,9 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
         {
             throw new KeyNotFoundException("Procedimento não encontrado.");
         }
+
+        if (request.Versao.HasValue && request.Versao != procedimento.Versao)
+            throw new ConflictException("O procedimento foi alterado. Recarregue antes de salvar.");
 
         var departamentosIds = request.DepartamentosIds.Distinct().ToList();
 
@@ -54,6 +66,15 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
             request.Status == StatusProcedimento.Publicado &&
             !acesso.PodeAlterarDepartamentos(escopo, procedimento.Departamentos, departamentosIds))
             throw new UnauthorizedAccessException("Você não possui acesso aos departamentos alterados.");
+
+        var atuais = revisao?.Departamentos ?? procedimento.Departamentos;
+        if (request.Status == StatusProcedimento.Rascunho &&
+            (revisao is not null || procedimento.Status == StatusProcedimento.Rascunho) &&
+            request.Titulo == (revisao?.Titulo ?? procedimento.Titulo) &&
+            request.Descricao == (revisao?.Descricao ?? procedimento.Descricao) &&
+            request.Conteudo == (revisao?.Conteudo ?? procedimento.Conteudo) &&
+            departamentosIds.ToHashSet().SetEquals(atuais.Select(d => d.Id)))
+            return procedimento.Id;
 
         await _imagens.VincularAsync(procedimento.Id, request.Conteudo, procedimento.Conteudo,
             revisao?.Conteudo, cancellationToken);
@@ -140,6 +161,7 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
                 _procedimentoRascunhoRepository.Delete(rascunho);
             }
 
+            _outbox.RegistrarPublicacao(procedimento.Id, procedimento.AutorId, acesso.Id);
             await _unitOfWork.SaveChangesAsync();
 
             return procedimento.Id;

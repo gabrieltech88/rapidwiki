@@ -95,6 +95,7 @@ public static class Permissions
         public const string ConsultarEdicao = "procedimentos.consultar-edicao";
         public const string ListarRascunhos = "procedimentos.listar-rascunhos";
         public const string Atualizar = "procedimentos.atualizar";
+        public const string Aprovar = "procedimentos.aprovar";
         public const string Excluir = "procedimentos.excluir";
         public const string ExcluirRascunho = "procedimentos.excluir-rascunho";
     }
@@ -149,6 +150,8 @@ public static class Permissions
                 Procedimentos.Excluir, Procedimentos.ExcluirRascunho
     ];
 
+    public static IReadOnlyList<string> Gestor { get; } = [Procedimentos.Aprovar];
+
     public static IReadOnlyList<string> Reservadas { get; } =
     [
         Administracao.GerenciarTiposGmud,
@@ -164,8 +167,9 @@ public static class Permissions
     public static IEnumerable<string> Padrao(string nivel) => nivel switch
     {
         "leitor" => Leitor,
-        "editor" or "gestor" => Leitor.Concat(Editor),
-        "admin" => Leitor.Concat(Editor).Concat(Admin),
+        "editor" => Leitor.Concat(Editor),
+        "gestor" => Leitor.Concat(Editor).Concat(Gestor),
+        "admin" => Leitor.Concat(Editor).Concat(Gestor).Concat(Admin),
         _ => []
     };
 }

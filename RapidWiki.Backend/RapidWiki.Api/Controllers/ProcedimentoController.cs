@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using RapidWiki.Application.ProcedimentoAprovacoes;
 using RapidWiki.Api.ExceptionHandlers;
 using RapidWiki.Application.Common.Authorization;
 using MediatR;
@@ -118,4 +120,31 @@ public class ProcedimentoController : ControllerBase
         await _sender.Send(new DeleteRascunhoRequest(id));
         return NoContent();
     }
+
+    [Authorize(Permissions.Procedimentos.ConsultarEdicao)]
+    [HttpGet("{id:guid}/aprovacao")]
+    public Task<EstadoAprovacaoProcedimento> ConsultarAprovacao(Guid id, CancellationToken ct) =>
+        _sender.Send(new ConsultarAprovacaoProcedimento(id), ct);
+
+    [Authorize(Permissions.Procedimentos.Atualizar)]
+    [HttpPost("{id:guid}/aprovacao/enviar")]
+    public Task<EstadoAprovacaoProcedimento> Enviar(Guid id, VersaoProcedimento dados, CancellationToken ct) =>
+        _sender.Send(new EnviarProcedimento(id, dados.Versao!.Value), ct);
+
+    [Authorize(Permissions.Procedimentos.Aprovar)]
+    [HttpPost("{id:guid}/aprovacao/decisao")]
+    public Task<EstadoAprovacaoProcedimento> Decidir(Guid id, DecisaoProcedimento dados, CancellationToken ct) =>
+        _sender.Send(new DecidirAprovacaoProcedimento(id, dados.Versao!.Value, dados.Aprovar!.Value, dados.Parecer), ct);
+
+    [Authorize(Permissions.Procedimentos.Atualizar)]
+    [HttpPost("{id:guid}/aprovacao/publicar")]
+    public async Task<IActionResult> Publicar(Guid id, VersaoProcedimento dados, CancellationToken ct)
+    {
+        await _sender.Send(new PublicarProcedimentoAprovado(id, dados.Versao!.Value), ct);
+        return NoContent();
+    }
+
+    public sealed record VersaoProcedimento([Required, Range(0, long.MaxValue)] long? Versao);
+    public sealed record DecisaoProcedimento([Required, Range(0, long.MaxValue)] long? Versao,
+        [Required] bool? Aprovar, [StringLength(2000)] string? Parecer);
 }

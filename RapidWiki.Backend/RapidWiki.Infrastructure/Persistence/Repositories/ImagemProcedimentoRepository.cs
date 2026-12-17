@@ -85,6 +85,11 @@ internal sealed partial class ImagemProcedimentoRepository(RapidWikiDbContext co
             r.Conteudo.Contains(nome) && editaveis.Any(p => p.Id == r.ProcedimentoId));
         if (!acesso.Global)
             revisoes = revisoes.Where(r => r.Departamentos.Any(d => d.Usuarios.Any(u => u.Id == acesso.Id)));
+        if (acesso.Nivel == ContentAccess.Gestor && usuario.HasPermission(Permissions.Procedimentos.Aprovar))
+            revisoes = revisoes.Union(ProcedimentoRascunhoRepository.ParaAprovacao(context, acesso)
+                .AsNoTracking().Where(r => r.Conteudo.Contains(nome) &&
+                    (envio == null || r.ProcedimentoId == envio.ProcedimentoId)));
+
         return (await revisoes.Select(r => r.Conteudo).ToListAsync(ct)).Any(c => Nomes(c).Contains(nome));
     }
 

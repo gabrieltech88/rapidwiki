@@ -88,6 +88,10 @@ public sealed class PermissionPolicyTests
         ("GET", "app/v1/procedimento/get_procedimento_for_edit/{id:guid}", "Editor", "procedimentos.consultar-edicao"),
         ("GET", "app/v1/procedimento/get_rascunhos", "Editor", "procedimentos.listar-rascunhos"),
         ("PUT", "app/v1/procedimento/update_procedimento", "Editor", "procedimentos.atualizar"),
+        ("GET", "app/v1/procedimento/{id:guid}/aprovacao", "Editor", Permissions.Procedimentos.ConsultarEdicao),
+        ("POST", "app/v1/procedimento/{id:guid}/aprovacao/enviar", "Editor", Permissions.Procedimentos.Atualizar),
+        ("POST", "app/v1/procedimento/{id:guid}/aprovacao/decisao", "Gestor", Permissions.Procedimentos.Aprovar),
+        ("POST", "app/v1/procedimento/{id:guid}/aprovacao/publicar", "Editor", Permissions.Procedimentos.Atualizar),
         ("DELETE", "app/v1/procedimento/delete_procedimento/{id:guid}", "Editor", "procedimentos.excluir"),
         ("DELETE", "app/v1/procedimento/delete_rascunho/{id:guid}", "Editor", "procedimentos.excluir-rascunho"),
         ("HUB", "app/v1/hubs/mind-maps", "Editor", "mapas-mentais.colaborar"),
@@ -167,7 +171,8 @@ public sealed class PermissionPolicyTests
             Assert.False((await authorization.AuthorizeAsync(Principal("Admin", true), null, policy)).Succeeded);
             Assert.Contains(chave!, Permissions.Padrao("admin"));
             Assert.Equal(acesso == "Sessao", Permissions.Padrao("leitor").Contains(chave!));
-            Assert.Equal(acesso != "Admin", Permissions.Padrao("editor").Contains(chave!));
+            Assert.Equal(acesso is not ("Admin" or "Gestor"), Permissions.Padrao("editor").Contains(chave!));
+            Assert.Equal(acesso != "Admin", Permissions.Padrao("gestor").Contains(chave!));
         }
 
         foreach (var (verbo, rota) in AdminRoleEndpoints)

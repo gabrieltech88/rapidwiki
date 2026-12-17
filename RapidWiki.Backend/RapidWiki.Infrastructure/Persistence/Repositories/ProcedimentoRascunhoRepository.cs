@@ -36,6 +36,23 @@ public class ProcedimentoRascunhoRepository : IProcedimentoRascunhoRepository
         return await query.FirstOrDefaultAsync(cancellationToken);
     }
 
+    public Task<ProcedimentoRascunho?> ObterParaAprovacaoAsync(Guid id, ContentAccess acesso, CancellationToken ct) =>
+        ParaAprovacao(_context, acesso).Include(r => r.Departamentos)
+            .Include(r => r.Procedimento).ThenInclude(p => p.Autor)
+            .FirstOrDefaultAsync(r => r.ProcedimentoId == id, ct);
+
+    internal static IQueryable<ProcedimentoRascunho> ParaAprovacao(RapidWikiDbContext context, ContentAccess acesso)
+    {
+        var revisoes = context.ProcedimentosRascunhos.AsQueryable();
+        if (acesso.Nivel != ContentAccess.Gestor) return revisoes.Where(_ => false);
+
+        var procedimentos = context.Procedimentos.Editaveis(acesso, exigirDepartamento: false);
+        return revisoes.Where(r => r.Departamentos.Any(d => d.Usuarios.Any(u => u.Id == acesso.Id)) &&
+            procedimentos.Any(p => p.Id == r.ProcedimentoId &&
+                context.Set<ProcedimentoAprovacao>().Any(a => a.ProcedimentoId == p.Id &&
+                    a.Versao == p.Versao && a.PublicadoEm == null)));
+    }
+
     public async Task CreateAsync(ProcedimentoRascunho rascunho, CancellationToken cancellationToken = default)
     {
         await _context.ProcedimentosRascunhos.AddAsync(rascunho, cancellationToken);

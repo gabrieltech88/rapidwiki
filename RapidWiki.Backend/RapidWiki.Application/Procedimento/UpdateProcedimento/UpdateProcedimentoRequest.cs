@@ -9,6 +9,7 @@ public record UpdateProcedimentoRequest(
     string Descricao,
     List<Guid> DepartamentosIds,
     string Conteudo,
-    StatusProcedimento Status
+    StatusProcedimento Status,
+    long? Versao = null
 ) : IRequest<Guid>;
 

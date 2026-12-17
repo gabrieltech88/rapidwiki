@@ -47,6 +47,8 @@ interface GetProceduresResponse {
 
 
 interface GetProcedureByIdResponse {
+    somenteAprovacao?: boolean;
+    versao?: number;
     id: string;
 
     titulo: string;
@@ -105,6 +107,7 @@ interface CreateProcedureRequest {
 
 
 interface UpdateProcedureRequest {
+    versao?: number;
     id: string;
 
     titulo: string;
@@ -230,6 +233,8 @@ function mapProcedureDetails(
 
     return {
         id: procedure.id,
+        version: procedure.versao,
+        approvalOnly: procedure.somenteAprovacao,
 
         title:
             procedure.titulo,
@@ -626,7 +631,8 @@ export async function createProcedure(
 
 export async function updateProcedure(
     procedureId: string,
-    input: ProcedureInput
+    input: ProcedureInput,
+    versao?: number
 ): Promise<SaveProcedureResult> {
     if (
         input.departmentIds.length ===
@@ -640,6 +646,7 @@ export async function updateProcedure(
 
     const request: UpdateProcedureRequest =
         {
+            versao,
             id:
                 procedureId,
 

@@ -93,6 +93,19 @@ Prefixo `/app/v1/procedimento`. Os handlers e repositórios aplicam o escopo de 
 
 O endpoint aplica as mesmas permissões e seleciona a mesma versão que a leitura do procedimento. Devolve `401` sem sessão, `403` quando o perfil não pode ler um rascunho inicial, `404` quando o procedimento não existe ou está fora do escopo do usuário e `503` quando a geração está indisponível ou a capacidade está ocupada.
 
+### Aprovação de procedimentos
+
+| Método e sufixo em `/app/v1/procedimento` | Entrada | Permissão | Sucesso |
+| --- | --- | --- | --- |
+| `GET /{id}/aprovacao` | ID do procedimento | `procedimentos.consultar-edicao` | `200`, estado da revisão e dos departamentos |
+| `POST /{id}/aprovacao/enviar` | `{versao}` | `procedimentos.atualizar` | `200`, nova rodada |
+| `POST /{id}/aprovacao/decisao` | `{versao, aprovar, parecer}` | `procedimentos.aprovar` e nível Gestor | `200`, estado atualizado |
+| `POST /{id}/aprovacao/publicar` | `{versao}` | `procedimentos.atualizar` | `204` |
+
+A consulta para edição e o estado da aprovação retornam `versao`. Use o valor da revisão exibida para enviar, decidir ou publicar. O salvamento aceita `versao` para detectar edição concorrente. Reprovar exige parecer de 1 a 2.000 caracteres após remover espaços das extremidades. A API retorna `409` para versão antiga, estado incompatível ou publicação sem cobertura vigente.
+
+Admin pode continuar enviando `Publicado` na criação ou atualização. Editor e Gestor salvam um rascunho antes de enviar a revisão. A publicação manual usa exatamente o conteúdo persistido da versão aprovada.
+
 ## Mapas mentais
 
 O Hub SignalR usa `/app/v1/hubs/mind-maps` com autenticação existente. A sala trabalha sobre a revisão ativa. Veja [contratos, eventos e códigos](mind-maps.md#colaboração-em-tempo-real).

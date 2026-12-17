@@ -79,9 +79,12 @@ internal sealed class CommunicationStore(RapidWikiDbContext db, ICurrentUser cur
                select new Recipient { EventId = item.Id, Id = user.Id, Email = account.Email };
     }
 
+    public void EnqueueInternal(CommunicationResource resource, CommunicationContent content, IEnumerable<Guid> recipients) =>
+        EnqueueExplicit(db, resource, content, recipients, DateTime.UtcNow, email: false);
+
     internal static void EnqueueExplicit(RapidWikiDbContext db, CommunicationResource resource,
         CommunicationContent content, IEnumerable<Guid> targets, DateTime createdAt,
-        DateTime? availableAt = null, DateTime? expiresAt = null)
+        DateTime? availableAt = null, DateTime? expiresAt = null, bool email = true)
     {
         db.Set<OutboxEvent>().Add(new OutboxEvent
         {
@@ -95,7 +98,7 @@ internal sealed class CommunicationStore(RapidWikiDbContext db, ICurrentUser cur
             Text = content.Text,
             ExplicitAudience = true,
             Internal = true,
-            Email = true,
+            Email = email,
             Targets = targets.Distinct().Select(id => new CommunicationTarget { UserId = id }).ToList()
         });
     }

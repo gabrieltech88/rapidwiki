@@ -51,7 +51,7 @@ Nos conteúdos publicados que têm revisão, a edição exige ao menos um víncu
 | --- | --- | --- |
 | Leitor | `User` | Permissões legadas de sessão. O identificador `User` preserva a compatibilidade com os vínculos existentes. |
 | Editor | `Editor` | Leitor mais as permissões legadas de edição. |
-| Gestor | `Gestor` | Editor. O catálogo atual só acrescenta operações privativas no nível Admin. |
+| Gestor | `Gestor` | Editor mais a permissão de aprovação de procedimentos. |
 | Admin | `Admin` | Gestor mais as operações privativas de administração. |
 
 Cada conta tem uma única role. Em **Administração → Identidade e acesso**, o Admin cria roles personalizadas de nível Leitor, Editor ou Gestor, consulta e edita permissões, e atribui roles pelo cadastro de usuários. A criação copia as permissões padrão do código para a nova role. As edições seguintes afetam somente a role selecionada. As permissões de consulta de sessão, troca de senha e logout permanecem disponíveis para todas as roles. A role Admin e suas permissões são protegidas. O último Admin ativo não pode ter a role alterada nem ser desativado.
