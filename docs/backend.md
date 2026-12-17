@@ -11,6 +11,14 @@ A [solução .NET](../RapidWiki.Backend/RapidWiki.sln) tem cinco projetos com ta
 - [Domain](../RapidWiki.Backend/RapidWiki.Domain/) contém as entidades e estados. Métodos como `Procedimento.Atualizar`, `ProcedimentoRascunho.Atualizar` e `Usuario.ConfirmarTrocaDeSenha` centralizam a atualização dos respectivos objetos.
 - [Infrastructure](../RapidWiki.Backend/RapidWiki.Infrastructure/) implementa as abstrações. `DependencyInjection.cs` registra serviços e repositórios com escopo de requisição. `RapidWikiDbContext` concentra mapeamentos e repositórios executam filtros, projeções e paginação. `UnitOfWork` salva alterações e oferece transações, usadas na criação e atualização de usuários e na troca de senha.
 
+## Observabilidade da API
+
+O middleware de logging registra a agregação depois de obter o status final e o template da rota. Caminhos sem correspondência compartilham `(sem rota)`. O painel fica fora das contagens de tráfego. GET e CONNECT de transporte SignalR entram no volume e nos status na conclusão da requisição, com duração excluída da média e do p95. A negociação HTTP mantém a duração.
+
+A API mantém 288 blocos de cinco minutos por instância. A janela usa o bloco atual e até 11 ou 287 anteriores, com cobertura limitada ao tempo de execução. Cada bloco comporta até 128 combinações de método e rota e até 16 códigos por combinação, incluindo os respectivos agrupamentos de excedentes. O histograma usa faixas fixas de latência para estimar o p95. O histórico reinicia com o processo.
+
+Um worker amostra CPU e working set do processo a cada 30 segundos. A CPU é normalizada pelos processadores disponíveis e a primeira amostra ainda não tem intervalo para calcular CPU. A mesma rotina verifica o MySQL com `SELECT 1` e solicita cancelamento após três segundos. O painel lê a última amostra e as médias da janela, mantendo a consulta de saúde fora do fluxo HTTP. A [API de saúde](api.md#saúde-da-api) exige a role `Admin`.
+
 ## GMUD
 
 A entidade `Gmud` concentra o fluxo de status da gestão de mudanças. As regras de validação ficam em `RapidWiki.Domain/Gmuds/GmudRegras.cs`, uma função por regra, e são aplicadas pelos próprios métodos de transição da entidade. Uma regra em erro gera `GmudRegraException` com a lista de regras avaliadas. Status ou dados incompatíveis geram `GmudOperacaoInvalidaException`, e um usuário sem vínculo com a operação gera `UnauthorizedAccessException`. As operações que dependem de quem age (validar, comentar, executar, aprovar a emergencial) recebem um `AtorGmud` com o id, o perfil `Editor`/`Admin` e a marca de gerente do usuário; quem valida e quem executa é definido pelos validadores, responsável técnico e executores apontados na GMUD. O processo completo está em [GMUD](gmud.md).

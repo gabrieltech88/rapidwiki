@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
+using RapidWiki.Api.Controllers;
 using RapidWiki.Application.Communication;
 using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Infrastructure.Services;
@@ -96,7 +97,9 @@ internal sealed record NotificationSession(Guid Id, DateTimeOffset ExpiresAt)
 
     private static bool IsBackgroundRequest(HttpRequest request) =>
         request.Path.StartsWithSegments(NotificationHub.Path) ||
-        HttpMethods.IsGet(request.Method) && request.Path.StartsWithSegments("/app/v1/notifications");
+        HttpMethods.IsGet(request.Method) &&
+        (request.Path.StartsWithSegments("/app/v1/notifications") ||
+         request.Path.StartsWithSegments("/" + ApiHealthController.Path));
 
     public static bool Protects(string permission) => permission is Permissions.Comunicacao.ConsultarNotificacoes
         or Permissions.Comunicacao.MarcarNotificacoesLidas or Permissions.Comunicacao.ReceberNotificacoes;

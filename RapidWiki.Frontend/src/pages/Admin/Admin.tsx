@@ -1,4 +1,4 @@
-import { Navigate } from "react-router";
+import { Link, Navigate } from "react-router";
 import { useAuth } from "@/hooks/useAuth";
 import { listRoles } from "@/services/roleService";
 import { RoleManagement } from "./RoleManagement";
@@ -130,7 +130,7 @@ export function Admin() {
 }
 
 function AdminContent() {
-    const { can } = useAuth();
+    const { can, hasRole } = useAuth();
     const canManageNoticeCategories = can("administracao.gerenciar-categorias-avisos");
     const notify = useToast();
     const [identityOpen, setIdentityOpen] = useState(false);
@@ -898,6 +898,7 @@ function AdminContent() {
                     Departamentos
                 </button>
                 <button type="button" onClick={() => setIdentityOpen(true)}>Identidade e acesso</button>
+                {hasRole("Admin") && <Link to="/admin/saude-api">Saúde da API</Link>}
                 {canManageNoticeCategories && (
                     <button type="button" data-active={activeTab === "communication"}
                         aria-pressed={activeTab === "communication"}
