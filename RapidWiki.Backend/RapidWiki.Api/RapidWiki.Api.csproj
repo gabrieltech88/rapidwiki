@@ -17,6 +17,8 @@
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.11" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.19"></PackageReference>
 
+    <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
+
     <ProjectReference Include="..\RapidWiki.Application\RapidWiki.Application.csproj" />
     <ProjectReference Include="..\RapidWiki.Infrastructure\RapidWiki.Infrastructure.csproj" />
   </ItemGroup>
