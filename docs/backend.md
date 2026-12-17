@@ -21,7 +21,7 @@ A exclusão de departamento recusa com `ConflictException` (`409`) um departamen
 
 ## Testes
 
-O projeto `RapidWiki.Tests` usa xUnit para testar o domínio e as operações da GMUD. Os testes de integração exigem `RAPIDWIKI_GMUD_TEST_MYSQL` com uma conexão de loopback e permissão para criar e excluir um schema de teste. Cada execução cria um schema exclusivo com prefixo `rapidwiki_gmud_test_` e aplica nele as migrations. Sem essa variável, somente os testes de integração são ignorados. Execute `dotnet test ./RapidWiki.Backend/RapidWiki.sln` na raiz do monorepo.
+O projeto `RapidWiki.Tests` usa xUnit para testes de domínio e integração, incluindo GMUD, autorização e categorias de avisos. Os testes de integração exigem `RAPIDWIKI_GMUD_TEST_MYSQL` com uma conexão de loopback e permissão para criar e excluir um schema de teste. Cada execução cria um schema exclusivo com prefixo `rapidwiki_gmud_test_` e aplica nele as migrations. Sem essa variável, somente os testes de integração são ignorados. Execute `dotnet test ./RapidWiki.Backend/RapidWiki.sln` na raiz do monorepo.
 
 ## Validação e erros
 

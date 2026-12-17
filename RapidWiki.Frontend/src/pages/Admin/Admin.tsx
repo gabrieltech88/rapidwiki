@@ -2,6 +2,7 @@ import { Navigate } from "react-router";
 import { useAuth } from "@/hooks/useAuth";
 import { listRoles } from "@/services/roleService";
 import { RoleManagement } from "./RoleManagement";
+import { NoticeCategories } from "./NoticeCategories";
 import { useToast } from "@/contexts/ToastContext";
 import { getOperationError } from "@/api/operationError";
 import {
@@ -63,7 +64,8 @@ import styles from "./Admin.module.css";
 
 type AdminTab =
     | "users"
-    | "departments";
+    | "departments"
+    | "communication";
 
 
 interface UserForm {
@@ -128,6 +130,8 @@ export function Admin() {
 }
 
 function AdminContent() {
+    const { can } = useAuth();
+    const canManageNoticeCategories = can("administracao.gerenciar-categorias-avisos");
     const notify = useToast();
     const [identityOpen, setIdentityOpen] = useState(false);
     const [access, setAccess] = useState<Awaited<ReturnType<typeof listRoles>>>();
@@ -894,9 +898,19 @@ function AdminContent() {
                     Departamentos
                 </button>
                 <button type="button" onClick={() => setIdentityOpen(true)}>Identidade e acesso</button>
+                {canManageNoticeCategories && (
+                    <button type="button" data-active={activeTab === "communication"}
+                        aria-pressed={activeTab === "communication"}
+                        onClick={() => setActiveTab("communication")}>
+                        Comunicação
+                    </button>
+                )}
             </div>
 
 
+            {activeTab === "communication" && canManageNoticeCategories && <NoticeCategories />}
+
+            <div hidden={activeTab === "communication" && canManageNoticeCategories}>
             <div
                 className={
                     styles.toolbar
@@ -1772,6 +1786,7 @@ function AdminContent() {
                     </div>
                 </div>
             )}
+            </div>
         </div>
     );
 }
