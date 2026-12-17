@@ -34,11 +34,13 @@ public sealed record DadosGmud(
     string? RecursosNecessarios,
     IReadOnlyList<DadosPasso> PassosExecucao,
     IReadOnlyList<DadosComunicacao> Comunicacoes,
-    IReadOnlyList<string>? Documentacoes = null);
+    IReadOnlyList<string>? Documentacoes = null,
+    IReadOnlyList<Guid>? GestorIds = null);
 
 public sealed record DadosPasso(
     string? Descricao,
-    string? Responsavel);
+    string? Responsavel,
+    Guid? ResponsavelUsuarioId = null);
 
 /// <summary>
 /// Parte a comunicar. <paramref name="UsuarioId"/> liga a comunicação a um usuário da wiki; o contato é guardado como texto.

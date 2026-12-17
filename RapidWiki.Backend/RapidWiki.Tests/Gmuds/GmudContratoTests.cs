@@ -15,6 +15,7 @@ using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Application.UpdateUsuario;
 using RapidWiki.Domain.Entities;
+using RapidWiki.Domain.Gmuds;
 using RapidWiki.Infrastructure.Persistence;
 using RapidWiki.Infrastructure.Persistence.Repositories;
 using RapidWiki.Infrastructure.Services;
@@ -105,6 +106,72 @@ public sealed class GmudContratoTests(GmudMySqlFixture banco) : IClassFixture<Gm
         using var respostaAtribuir = await client.PutAsJsonAsync("/app/v1/auth/update_user", alteracao with { Gerente = true });
         Assert.Equal(HttpStatusCode.OK, respostaAtribuir.StatusCode);
         Assert.True(await GerenteAtualAsync());
+    }
+
+    [MySqlGmudFact]
+    public async Task Gestor_envolvido_exige_nivel_gestor_e_responsavel_de_passo_preserva_texto_e_conta()
+    {
+        var gestorId = Guid.NewGuid();
+        var gerenteEmergencialId = Guid.NewGuid();
+        var inativoId = Guid.NewGuid();
+        var roleGestorId = Guid.NewGuid();
+        var roleLeitorId = Guid.NewGuid();
+        var roleGestor = new IdentityRole<Guid>("Role de nível Gestor")
+            { Id = roleGestorId, NormalizedName = "ROLE DE NÍVEL GESTOR" };
+        var roleLeitor = new IdentityRole<Guid>("Role de nível Leitor")
+            { Id = roleLeitorId, NormalizedName = "ROLE DE NÍVEL LEITOR" };
+
+        await using var db = banco.AbrirContexto();
+        db.Roles.AddRange(roleGestor, roleLeitor);
+        db.RoleClaims.AddRange(
+            new IdentityRoleClaim<Guid> { RoleId = roleGestorId, ClaimType = Permissions.LevelClaim, ClaimValue = "gestor" },
+            new IdentityRoleClaim<Guid> { RoleId = roleLeitorId, ClaimType = Permissions.LevelClaim, ClaimValue = "leitor" });
+        db.Users.AddRange(
+            Conta(gestorId, true),
+            Conta(gerenteEmergencialId, true),
+            Conta(inativoId, false));
+        db.UserRoles.AddRange(
+            new IdentityUserRole<Guid> { UserId = gestorId, RoleId = roleGestorId },
+            new IdentityUserRole<Guid> { UserId = gerenteEmergencialId, RoleId = roleLeitorId },
+            new IdentityUserRole<Guid> { UserId = inativoId, RoleId = roleGestorId });
+        var gerenteEmergencial = new Usuario(gerenteEmergencialId, "Gerente emergencial");
+        gerenteEmergencial.DefinirGerente(true);
+        db.Usuarios.AddRange(
+            new Usuario(gestorId, "Gestor envolvido"),
+            gerenteEmergencial,
+            new Usuario(inativoId, "Gestor inativo"));
+        await db.SaveChangesAsync();
+
+        var repository = new UsuarioRepository(db);
+        var elegiveis = await repository.GetIdsNivelGestorAtivosAsync([gestorId, gerenteEmergencialId, inativoId]);
+        Assert.Equal([gestorId], elegiveis);
+
+        var dados = DadosValidos() with
+        {
+            GestorIds = [gestorId],
+            PassosExecucao = [new DadosPasso("Aplicar a configuração", "Gestor envolvido", gestorId)]
+        };
+        var gmud = new Gmud(Solicitante, dados);
+        await db.Gmuds.AddAsync(gmud);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var carregada = await new GmudRepository(db).GetCompletaAsync(gmud.Id);
+        Assert.NotNull(carregada);
+        Assert.Equal(gestorId, Assert.Single(carregada.GestoresEnvolvidos).UsuarioId);
+        var passo = Assert.Single(carregada.PassosExecucao);
+        Assert.Equal("Gestor envolvido", passo.Responsavel);
+        Assert.Equal(gestorId, passo.ResponsavelUsuarioId);
+        Assert.Equal("Gestor envolvido", passo.ResponsavelUsuario?.Nome);
+
+        static IdentityUser<Guid> Conta(Guid id, bool ativa) => new()
+        {
+            Id = id,
+            UserName = $"{id}@example.test",
+            Email = $"{id}@example.test",
+            EmailConfirmed = ativa,
+            SecurityStamp = Guid.NewGuid().ToString(),
+        };
     }
 
     private async Task<bool> GerenteAtualAsync()

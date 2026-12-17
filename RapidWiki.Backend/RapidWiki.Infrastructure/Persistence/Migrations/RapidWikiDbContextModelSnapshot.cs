@@ -617,6 +617,27 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("GmudExecutores", (string)null);
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudGestorEnvolvido", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("GmudId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("GmudId", "UsuarioId")
+                        .IsUnique();
+
+                    b.ToTable("GmudGestoresEnvolvidos", (string)null);
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudHistorico", b =>
                 {
                     b.Property<Guid>("Id")
@@ -716,6 +737,9 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
+                    b.Property<Guid?>("ResponsavelUsuarioId")
+                        .HasColumnType("char(36)");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -724,6 +748,8 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasIndex("ExecutadoPorId");
 
                     b.HasIndex("GmudId");
+
+                    b.HasIndex("ResponsavelUsuarioId");
 
                     b.ToTable("GmudPassos", (string)null);
                 });
@@ -1324,6 +1350,23 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudGestorEnvolvido", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Gmud", null)
+                        .WithMany("GestoresEnvolvidos")
+                        .HasForeignKey("GmudId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RapidWiki.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudHistorico", b =>
                 {
                     b.HasOne("RapidWiki.Domain.Entities.Gmud", null)
@@ -1378,7 +1421,14 @@ namespace RapidWiki.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("RapidWiki.Domain.Entities.Usuario", "ResponsavelUsuario")
+                        .WithMany()
+                        .HasForeignKey("ResponsavelUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("ExecutadoPor");
+
+                    b.Navigation("ResponsavelUsuario");
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudValidador", b =>
@@ -1485,6 +1535,8 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Navigation("Correcoes");
 
                     b.Navigation("Executores");
+
+                    b.Navigation("GestoresEnvolvidos");
 
                     b.Navigation("Historico");
 

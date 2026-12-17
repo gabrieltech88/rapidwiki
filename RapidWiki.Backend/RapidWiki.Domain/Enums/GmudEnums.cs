@@ -119,5 +119,6 @@ public enum AcaoGmud
     ExecucaoIniciada,
     ExecucaoEncerrada,
     AvaliacaoRegistrada,
-    Concluida
+    Concluida,
+    AtribuicoesAlteradas
 }

@@ -126,7 +126,7 @@ Prefixo `/app/v1/gmud`. O processo, os papéis e as regras estão em [GMUD](gmud
 | `GET /get_gmuds` | Sessão | Query `page`, `search` (código ou título), `status`, `tipo`, `ambiente` (texto de `get_ambientes`), `de` e `ate` | `200`, página de GMUDs |
 | `GET /get_gmud_by_id/{id}` | Sessão | GUID na rota | `200`, detalhe com regras e ações do usuário |
 | `GET /{id}/pdf` | Sessão com acesso ao detalhe | GUID na rota, qualquer status | `200`, PDF para download |
-| `GET /get_usuarios` | Gestor | — | `200`, lista de `{id, nome, gestor, email, telefone}` dos usuários ativos; `gestor` indica `Admin` ou `Editor`, quem pode ser validador; `email` e `telefone` (`null` se não cadastrado) preenchem o contato da comunicação |
+| `GET /get_usuarios` | Gestor | — | `200`, lista de `{id, nome, gestor, email, telefone, nivelGestor}` dos usuários ativos; `gestor` indica permissão efetiva de validação; `nivelGestor` identifica roles de nível `Gestor` para acompanhamento, sem conceder direitos operacionais; `email` e `telefone` (`null` se não cadastrado) preenchem o contato da comunicação |
 | `GET /get_ambientes` | Sessão | — | `200`, lista fixa de ambientes afetados (texto) |
 | `POST /create_gmud` | Gestor | Formulário da GMUD e `gmudOrigemId` opcional (GMUD concluída corrigida por esta) | `201`, GUID da GMUD como string |
 | `PUT /update_gmud` | Gestor (solicitante) | Formulário da GMUD mais `id` | `200`, GUID da GMUD como string |
@@ -180,8 +180,9 @@ O endpoint `GET /app/v1/gmud/{id}/pdf` reutiliza a consulta de detalhe e exporta
   "responsavelTecnicoId": "44444444-4444-4444-8444-444444444444",
   "executorIds": ["55555555-5555-4555-8555-555555555555"],
   "validadorIds": ["22222222-2222-4222-8222-222222222222"],
+  "gestorIds": ["77777777-7777-4777-8777-777777777777"],
   "recursosNecessarios": "Roteador novo, cabos e console serial.",
-  "passosExecucao": [{"descricao": "Salvar a configuração atual", "responsavel": "Equipe de redes"}],
+  "passosExecucao": [{"descricao": "Salvar a configuração atual", "responsavel": "Equipe de redes", "responsavelUsuarioId": "88888888-8888-4888-8888-888888888888"}],
   "comunicacoes": [
     {"parte": "Clientes do site Centro", "contato": "Central de atendimento", "canal": "Email", "momento": "Antes", "usuarioId": null},
     {"parte": "Fulano de Tal", "contato": "(00) 00000-0000", "canal": "WhatsApp", "momento": "Inicio", "usuarioId": "66666666-6666-4666-8666-666666666666"}
@@ -189,7 +190,7 @@ O endpoint `GET /app/v1/gmud/{id}/pdf` reutiliza a consulta de detalhe e exporta
 }
 ```
 
-Valores aceitos: `tipo` `Normal` ou `Emergencial`; `prioridade` `Baixa`, `Media`, `Alta` ou `Critica`; `ambientesAfetados` só textos de `GET /get_ambientes` (repetidos são ignorados e a ordem segue a lista); `protocolosIxc` com até 50 caracteres cada (vazios e repetidos são ignorados); `documentacoes` com endereços absolutos `http` ou `https` de até 2048 caracteres cada (vazios e repetidos são ignorados); `usuarioId` da comunicação opcional, ligando a parte a um usuário ativo da wiki (o `contato` continua sendo o texto enviado); `risco` `Baixo`, `Medio` ou `Alto`; `duracaoIndisponibilidadeMinutos` em minutos, múltiplo de 30 para enviar; `canal` `Email`, `Telefone`, `WhatsApp` ou `Chamado`; `momento` `Antes`, `Inicio`, `Fim` ou `Rollback`. Só o título é obrigatório para salvar o rascunho; as demais exigências são as regras de envio. A criação e a edição recusam com `400` ambientes fora da lista, responsável técnico, executor ou usuário avisado na comunicação que não seja usuário ativo, link de documentação inválido e validador que não seja usuário ativo com perfil `Admin` ou `Editor`. Executores e validadores repetidos são guardados uma vez.
+Valores aceitos: `tipo` `Normal` ou `Emergencial`; `prioridade` `Baixa`, `Media`, `Alta` ou `Critica`; `ambientesAfetados` só textos de `GET /get_ambientes` (repetidos são ignorados e a ordem segue a lista); `protocolosIxc` com até 50 caracteres cada (vazios e repetidos são ignorados); `documentacoes` com endereços absolutos `http` ou `https` de até 2048 caracteres cada (vazios e repetidos são ignorados); `gestorIds` liga gestores ativos com role de nível `Gestor` para acompanhamento, sem atribuir autorização operacional ou a marca **Gerente** da aprovação emergencial; `responsavelUsuarioId` opcional liga explicitamente o passo a um usuário ativo, mantendo `responsavel` como texto livre para externos e dados legados; `usuarioId` da comunicação opcional, ligando a parte a um usuário ativo da wiki (o `contato` continua sendo o texto enviado); `risco` `Baixo`, `Medio` ou `Alto`; `duracaoIndisponibilidadeMinutos` em minutos, múltiplo de 30 para enviar; `canal` `Email`, `Telefone`, `WhatsApp` ou `Chamado`; `momento` `Antes`, `Inicio`, `Fim` ou `Rollback`. Só o título é obrigatório para salvar o rascunho; as demais exigências são as regras de envio. A criação e a edição recusam com `400` ambientes fora da lista, responsável técnico, executor, usuário avisado na comunicação ou responsável cadastrado do passo que não seja usuário ativo, gestor envolvido que não tenha nível `Gestor`, link de documentação inválido e validador sem permissão efetiva de validação. Executores, validadores e gestores envolvidos repetidos são guardados uma vez.
 
 ### Detalhe
 
@@ -201,10 +202,11 @@ O detalhe traz todos os campos do formulário, com `solicitante`, `responsavelTe
 | `gmudOrigem`, `correcoes[]` | `{id, codigo, titulo, status}` da GMUD corrigida e das GMUDs de correção |
 | `inicioReal`, `fimReal`, `resultado`, `observacoesEncerramento`, `concluidaEm`, `ocorrenciasAte` | Encerramento e fim do prazo para ocorrências |
 | `ocorrencias[]` | `id`, `tipo`, `descricao`, `departamento` (`{id, nome}` ou `null`), `registradaPor`, `registradaEm` |
+| `gestoresEnvolvidos[]` | `{id, nome}` dos usuários ativos com role de nível `Gestor`, sem alteração das permissões operacionais |
 | `validadores[]` | `id`, `usuario` (`{id, nome}`), `statusValidacao` (`Pendente`, `DeAcordo` ou `NaoDeAcordo`), `observacaoValidacao`, `validadoEm`, `statusAvaliacao` (`Pendente`, `SemRessalvas` ou `ComRessalvas`), `comentarioAvaliacao`, `avaliadoEm` |
-| `passosExecucao[]` | `id`, `ordem`, `descricao`, `responsavel`, `status`, `executadoEm`, `executadoPor` |
+| `passosExecucao[]` | `id`, `ordem`, `descricao`, `responsavel`, `responsavelUsuarioId`, `responsavelUsuario` (`{id, nome}` ou `null`), `status`, `executadoEm`, `executadoPor` |
 | `comunicacoes[]` | `id`, `ordem`, `parte`, `contato`, `canal`, `momento`, `usuarioId`, `enviada`, `enviadaEm`, `enviadaPor` |
-| `historico[]` | `id`, `acao`, `papel` (`Solicitante`, `Gerente`, `ResponsavelTecnico`, `Executor` ou `Validador`), `statusAnterior`, `statusNovo`, `comentario`, `data`, `usuario` |
+| `historico[]` | `id`, `acao` (inclui `AtribuicoesAlteradas` quando mudam atribuições), `papel` (`Solicitante`, `Gerente`, `ResponsavelTecnico`, `Executor` ou `Validador`), `statusAnterior`, `statusNovo`, `comentario`, `data`, `usuario` |
 | `regrasEnvio[]`, `regrasValidacao[]`, `regrasEncerramento[]`, `regrasConclusao[]` | `{codigo, etapa, descricao, situacao, mensagem}`; `situacao` é `Ok`, `Erro`, `Alerta` ou `NaoAplicavel`. As de validação (V01) vêm em `EmValidacao`; as de encerramento (F), em `EmExecucao`; as de conclusão (C01, C02), em `EmExecucao` e `ValidacaoExecucao` |
 | `acoes` | `podeEditar`, `podeExcluir`, `podeEnviar`, `podeCancelar`, `podeValidar`, `podeAprovarEmergencial`, `podeIniciarExecucao`, `podeRegistrarPassos`, `podeRegistrarComunicacoes`, `podeEncerrarExecucao`, `podeAvaliar`, `podeRegistrarOcorrencia` e `podeCriarCorrecao`, calculados para o usuário da sessão |
 

@@ -20,4 +20,9 @@ public interface IUsuarioRepository : IRepository<Usuario>
     /// Dos IDs informados, devolve os de usuários com login ativo e perfil Editor ou Admin.
     /// </summary>
     Task<IReadOnlyCollection<Guid>> GetIdsGestoresAtivosAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Dos IDs informados, devolve os de usuários ativos cuja role tem nível Gestor.
+    /// </summary>
+    Task<IReadOnlyCollection<Guid>> GetIdsNivelGestorAtivosAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
 }

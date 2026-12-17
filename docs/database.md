@@ -54,20 +54,21 @@ As associações de usuários, procedimentos publicados ou em rascunho inicial, 
 
 ## GMUD
 
-As tabelas da GMUD foram criadas pela migration `AddGmud`, que também acrescenta a coluna `Gerente` (booleano, padrão `false`) em `Usuarios`. A migration `GmudConcorrenciaENumeracao` adiciona a versão de concorrência em `Gmuds` e a tabela `GmudSequencias`, com a última sequência reservada por ano. A carga inicial usa o maior sufixo numérico já registrado em cada ano. A migration `GmudDocumentacoesEComunicacaoUsuario` adiciona a coluna `Gmuds.Documentacoes` (lista JSON de links, inicializada com `[]` nas GMUDs existentes) e a coluna opcional `GmudComunicacoes.UsuarioId`, com FK para `Usuarios`. O telefone do usuário usa a coluna `PhoneNumber` que o Identity já tem em `AspNetUsers`, sem migration. O processo e as regras estão em [GMUD](gmud.md).
+As tabelas da GMUD foram criadas pela migration `AddGmud`, que também acrescenta a coluna `Gerente` (booleano, padrão `false`) em `Usuarios`. A migration `GmudConcorrenciaENumeracao` adiciona a versão de concorrência em `Gmuds` e a tabela `GmudSequencias`, com a última sequência reservada por ano. A carga inicial usa o maior sufixo numérico já registrado em cada ano. A migration `GmudDocumentacoesEComunicacaoUsuario` adiciona a coluna `Gmuds.Documentacoes` (lista JSON de links, inicializada com `[]` nas GMUDs existentes) e a coluna opcional `GmudComunicacoes.UsuarioId`, com FK para `Usuarios`. `GmudParticipantes` cria os vínculos de gestores envolvidos e adiciona a FK opcional de responsável cadastrado em `GmudPassos`; as linhas antigas mantêm `ResponsavelUsuarioId = null`. O telefone do usuário usa a coluna `PhoneNumber` que o Identity já tem em `AspNetUsers`, sem migration. O processo e as regras estão em [GMUD](gmud.md).
 
 | Tabela | Dados e restrições |
 | --- | --- |
 | `Gmuds` | Código `GMUD-AAAA-NNNN` único e nulo até o envio, GMUD de origem (correção), título (até 120), tipo, prioridade, status, risco e resultado como inteiros, textos da descrição, dos riscos da execução e da não implementação e da observação sobre clientes, protocolos IXC e ambientes afetados como listas de texto em JSON (`longtext`), janela com data alternativa, backup de dados, indicadores de indisponibilidade e de clientes, aprovação do gerente (emergencial), encerramento e data de conclusão. Índices em `Status` e `InicioPrevisto`. |
 | `GmudExecutores` | Usuário executor. Índice único em `(GmudId, UsuarioId)` |
 | `GmudValidadores` | Usuário validador. Validação do plano: posição (De acordo ou Não de acordo), observação e data. Validação da execução: avaliação (Sem ressalvas ou Com ressalvas), comentário e data. Índice único em `(GmudId, UsuarioId)` |
-| `GmudPassos` | Ordem, descrição, responsável em texto (até 200), status, horário e usuário que registrou a execução |
+| `GmudGestoresEnvolvidos` | Vínculo entre GMUD e usuário de nível Gestor, com índice único `(GmudId, UsuarioId)`; acompanhamento não altera permissões operacionais |
+| `GmudPassos` | Ordem, descrição, responsável em texto (até 200), vínculo opcional ao usuário explicitamente selecionado (`ResponsavelUsuarioId`), status, horário e usuário que registrou a execução |
 | `GmudComunicacoes` | Ordem, parte e contato (até 200), canal, momento, indicador de envio, horário e usuário que registrou |
 | `GmudHistorico` | Usuário, papel do usuário na ação, ação, status anterior e novo, comentário e data. Índice em `(GmudId, Data)` |
 | `GmudOcorrencias` | Tipo, descrição, setor afetado opcional, quem registrou e quando |
 | `GmudSequencias` | Ano como chave primária e último número atribuído. A reserva é confirmada com a transição da GMUD. |
 
-As tabelas filhas são excluídas em cascata com a GMUD. As referências a `Usuarios` (solicitante, responsável técnico, aprovador, executor, validador, quem registrou passos, comunicações e ocorrências e autor do histórico), a `Departamentos` e à GMUD de origem usam `Restrict`: um departamento citado em ocorrência de GMUD não pode ser excluído, e o caso de uso responde `409` antes de chegar ao banco. Os IDs são gerados pelo domínio (`ValueGeneratedNever`), o que permite ao EF inserir as linhas filhas novas de uma GMUD já carregada. As colunas de data guardam UTC.
+As tabelas filhas são excluídas em cascata com a GMUD. As referências a `Usuarios` (solicitante, responsável técnico, aprovador, executor, validador, gestor envolvido, responsável cadastrado de passo, quem registrou passos, comunicações e ocorrências e autor do histórico), a `Departamentos` e à GMUD de origem usam `Restrict`: um departamento citado em ocorrência de GMUD não pode ser excluído, e o caso de uso responde `409` antes de chegar ao banco. Os IDs são gerados pelo domínio (`ValueGeneratedNever`), o que permite ao EF inserir as linhas filhas novas de uma GMUD já carregada. As colunas de data guardam UTC.
 
 ```mermaid
 erDiagram
@@ -78,7 +79,10 @@ erDiagram
     Usuarios ||--o{ GmudExecutores : "executor"
     Gmuds ||--o{ GmudValidadores : "validadores"
     Usuarios ||--o{ GmudValidadores : "validador"
+    Gmuds ||--o{ GmudGestoresEnvolvidos : "acompanhamento"
+    Usuarios ||--o{ GmudGestoresEnvolvidos : "gestor envolvido"
     Gmuds ||--o{ GmudPassos : "plano"
+    Usuarios |o--o{ GmudPassos : "responsável cadastrado"
     Gmuds ||--o{ GmudComunicacoes : "comunicacao"
     Gmuds ||--o{ GmudHistorico : "historico"
     Usuarios ||--o{ GmudHistorico : "autor"

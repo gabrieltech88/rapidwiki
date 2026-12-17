@@ -38,6 +38,7 @@ public record GmudFormulario : IValidatableObject
     public Guid? ResponsavelTecnicoId { get; init; }
     public List<Guid> ExecutorIds { get; init; } = [];
     public List<Guid> ValidadorIds { get; init; } = [];
+    public List<Guid> GestorIds { get; init; } = [];
     public string? RecursosNecessarios { get; init; }
     public List<DadosPasso> PassosExecucao { get; init; } = [];
     public List<DadosComunicacao> Comunicacoes { get; init; } = [];
@@ -85,5 +86,6 @@ public record GmudFormulario : IValidatableObject
         RecursosNecessarios,
         PassosExecucao ?? [],
         Comunicacoes ?? [],
-        Documentacoes ?? []);
+        Documentacoes ?? [],
+        GestorIds ?? []);
 }

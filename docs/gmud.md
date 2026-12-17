@@ -45,16 +45,17 @@ Decisões tomadas na implementação que ainda precisam de confirmação do prop
 | Validador | `Editor` ou `Admin` apontado na GMUD, que não seja o solicitante, o responsável técnico nem um executor | Dar **De acordo** ou **Não de acordo** com o plano e comentar a execução |
 | Responsável técnico | Usuário da wiki escolhido na GMUD, com qualquer perfil | Iniciar a execução, registrar passos e comunicações e encerrar a execução |
 | Executor | Usuário da wiki apontado na GMUD, com qualquer perfil: os envolvidos diretamente na manutenção | O mesmo que o responsável técnico |
-| Gerente | Usuário com a marca **Gerente** no cadastro (veja [Autenticação](authentication.md)) | Aprovar a GMUD emergencial depois da execução |
+| Gestor envolvido | Usuário ativo com uma role de nível **Gestor**, apontado para acompanhamento e ciência | Ser identificado como participante, sem receber autorização operacional por esse vínculo |
+| Gerente da emergencial | Usuário com a marca **Gerente** no cadastro (veja [Autenticação](authentication.md)); é uma marca independente do nível da role | Aprovar a GMUD emergencial depois da execução |
 | Qualquer usuário | Todo usuário autenticado | Consultar todas as GMUDs e registrar ocorrências até 10 dias após a conclusão |
 
 Os validadores são escolhidos pelo solicitante no formulário. Cada um responde por si: a GMUD só é aprovada quando todos dão De acordo e só é concluída quando todos comentam a execução. Enquanto a GMUD espera, a tela de detalhe mostra quem ainda não respondeu, para o solicitante cobrar fora da wiki.
 
-O solicitante não valida a própria GMUD: sem aprovação de gestor, isso seria aprovar o próprio pedido. Pela mesma razão, quem executa a mudança (responsável técnico e executores) não valida a GMUD que executa, mas pode validar outras.
+O solicitante não valida a própria GMUD: sem aprovação de gestor, isso seria aprovar o próprio pedido. Pela mesma razão, quem executa a mudança (responsável técnico e executores) não valida a GMUD que executa, mas pode validar outras. O vínculo como gestor envolvido é somente para acompanhamento e ciência; não adiciona a pessoa aos validadores, executores nem ao aprovador da GMUD emergencial. A role de nível Gestor não é a marca **Gerente** usada na aprovação emergencial.
 
 A auditoria deixa claro quem fez cada coisa: o histórico guarda o usuário e o **papel** (Solicitante, Validador, Responsável técnico, Executor ou Gerente) de cada ação, e cada passo, comunicação, validação e comentário guarda quem registrou e quando.
 
-O perfil de quem cria e edita GMUD (`Editor` ou `Admin`) é conferido pela API. Ao salvar, a aplicação confere se o responsável técnico e os executores são usuários ativos e se os validadores são usuários ativos com perfil `Editor` ou `Admin`. Ao validar, o domínio confere de novo o perfil da sessão e o vínculo com a GMUD, e responde `403` quando não conferem.
+O perfil de quem cria e edita GMUD (`Editor` ou `Admin`) é conferido pela API. Ao salvar, a aplicação confere se o responsável técnico, executores, responsáveis de passos ligados a contas e destinatários da comunicação são usuários ativos; os validadores precisam ter permissão efetiva de validação, e os gestores envolvidos precisam ser usuários ativos com role de nível `Gestor`. Ao validar, o domínio confere de novo o perfil da sessão e o vínculo com a GMUD, e responde `403` quando não conferem. O texto de responsável dos passos continua obrigatório e livre para equipes ou terceiros; somente a escolha explícita de uma conta cria a referência, sem inferência pelo nome.
 
 ## Fluxo de status
 
@@ -118,7 +119,7 @@ Quando um problema exige uma nova mudança planejada, um `Editor` ou `Admin` cri
 
 ### Histórico e código
 
-Toda transição, edição, validação e comentário fica no histórico com usuário, papel, data e hora, status anterior, status novo e comentário (motivo, posição ou parecer).
+Toda transição, edição, validação e comentário fica no histórico com usuário, papel, data e hora, status anterior, status novo e comentário (motivo, posição ou parecer). A criação e as edições também registram as atribuições alteradas de gestores envolvidos e responsáveis dos passos.
 
 O código segue o formato `GMUD-AAAA-NNNN`, sequencial dentro do ano no fuso `America/Sao_Paulo`, e só é atribuído no envio (ou no início da execução da emergencial). O MySQL serializa a reserva pelo ano em GmudSequencias. A reserva, a mudança de status e o histórico são confirmados na mesma transação. A migration inicializa cada ano pelo maior número já atribuído. O índice único do código continua protegendo a unicidade. Um rascunho que nunca foi enviado não consome número e pode ser excluído. Depois do primeiro envio, a GMUD só pode ser cancelada.
 
@@ -132,7 +133,8 @@ O código segue o formato `GMUD-AAAA-NNNN`, sequencial dentro do ano no fuso `Am
 | Equipe responsável | Responsável técnico (usuário da wiki) · **executores**: usuários da wiki envolvidos diretamente na manutenção · **validadores**: `Editor` ou `Admin` que validam o plano e comentam a execução · **recursos necessários para implementação**: o material necessário, em texto livre e opcional |
 | Risco | Nível (Baixo, Médio ou Alto) · **risco da execução da mudança** (o que se corre durante a mudança) · risco da não implementação |
 | Janela | Início previsto · fim previsto · deadline (limite para tudo estar de volta ao normal) · **data alternativa (backup)**: data já agendada e comunicada para o caso de a mudança não ocorrer no início previsto · backup de dados? com responsável e data/hora |
-| Plano de execução | Passos ordenados com descrição (texto longo, com quebras de linha) e responsável (texto livre, aceita terceiros). Na execução: status (Feito, Pulado, Falhou), horário e usuário que registrou |
+| Plano de execução | Passos ordenados com descrição (texto longo, com quebras de linha) e responsável em texto (aceita terceiros); opcionalmente, cada passo pode apontar explicitamente para uma conta ativa da wiki, sem inferência pelo nome. Na execução: status (Feito, Pulado, Falhou), horário e usuário que registrou |
+| Acompanhamento | Gestores envolvidos com nível da role `Gestor`, identificados separadamente dos validadores e da marca **Gerente** da GMUD emergencial |
 | Comunicação | Partes a comunicar: parte, contato, canal (E-mail, Telefone, WhatsApp, Chamado) e momento (Antes, Início, Fim, Rollback). A parte pode ser um **usuário da wiki**, escolhido por pesquisa: o contato vem do cadastro conforme o canal (e-mail no E-mail, telefone no Telefone e no WhatsApp) e fica gravado como texto, editável. Na execução: enviada, quando e por quem |
 | Validação | Por validador. Antes da execução: posição (De acordo, Não de acordo), observação e data. Depois: comentário (Sem ressalvas, Com ressalvas) e data |
 | Aprovação do gerente | Só na emergencial: gerente, data/hora e parecer |
@@ -177,7 +179,7 @@ Na página de detalhes, **Exportar PDF** baixa a GMUD em qualquer status, confor
 
 | Camada | Onde |
 | --- | --- |
-| Domain | [`Entities/Gmud.cs`](../RapidWiki.Backend/RapidWiki.Domain/Entities/Gmud.cs) e entidades filhas `GmudValidador`, `GmudExecutor`, `GmudPasso`, `GmudComunicacao`, `GmudHistorico` e `GmudOcorrencia`; marca `Gerente` em [`Usuario`](../RapidWiki.Backend/RapidWiki.Domain/Entities/Usuario.cs); enums em [`Enums/GmudEnums.cs`](../RapidWiki.Backend/RapidWiki.Domain/Enums/GmudEnums.cs); regras, ator, ambientes, ações por usuário, dados de entrada e exceções em [`Gmuds/`](../RapidWiki.Backend/RapidWiki.Domain/Gmuds/) |
+| Domain | [`Entities/Gmud.cs`](../RapidWiki.Backend/RapidWiki.Domain/Entities/Gmud.cs) e entidades filhas `GmudValidador`, `GmudExecutor`, `GmudGestorEnvolvido`, `GmudPasso`, `GmudComunicacao`, `GmudHistorico` e `GmudOcorrencia`; marca `Gerente` em [`Usuario`](../RapidWiki.Backend/RapidWiki.Domain/Entities/Usuario.cs); enums em [`Enums/GmudEnums.cs`](../RapidWiki.Backend/RapidWiki.Domain/Enums/GmudEnums.cs); regras, ator, ambientes, ações por usuário, dados de entrada e exceções em [`Gmuds/`](../RapidWiki.Backend/RapidWiki.Domain/Gmuds/) |
 | Application | Casos de uso em [`Gmud/`](../RapidWiki.Backend/RapidWiki.Application/Gmud/), contrato do formulário em `GmudFormulario`, detalhe em `GmudMapper`, montagem do ator e conferência das pessoas em `GmudSuporte` |
 | Api | [`GmudController`](../RapidWiki.Backend/RapidWiki.Api/Controllers/GmudController.cs) e [`GmudExceptionHandler`](../RapidWiki.Backend/RapidWiki.Api/ExceptionHandlers/GmudExceptionHandler.cs) |
 | Infrastructure | [`GmudRepository`](../RapidWiki.Backend/RapidWiki.Infrastructure/Persistence/Repositories/GmudRepository.cs), mapeamento em `ConfigurarGmud` no [`RapidWikiDbContext`](../RapidWiki.Backend/RapidWiki.Infrastructure/Persistence/RapidWikiDbContext.cs) e migration `AddGmud` |
