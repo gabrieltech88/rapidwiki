@@ -92,6 +92,8 @@ stateDiagram-v2
 
 Enquanto a GMUD está em validação, cada validador registra **De acordo** ou **Não de acordo** com o plano. Não há aprovação de gestor na GMUD normal: quando o último validador fica De acordo, a GMUD passa para Aprovada. Um validador pode mudar de posição enquanto a GMUD estiver em validação; vale o último registro.
 
+No primeiro **Enviar para validação** de uma GMUD normal, a RapidWiki registra um e-mail para cada validador designado. A mensagem informa o código, o título, o solicitante, a validação pendente e o início previsto em horário de Brasília, quando disponível. O link abre o detalhe da GMUD e retoma esse destino depois do login. A entrega confere a conta ativa, a permissão de consulta e a validação ainda pendente para o destinatário. O registro ocorre no primeiro encaminhamento explícito. Rascunhos, edições, reenvios e o fluxo emergencial ficam fora desse disparo.
+
 **Não de acordo** exige o motivo e devolve a GMUD para Rascunho, com o motivo no histórico. Todas as validações são zeradas, porque o plano vai mudar e os validadores precisam concordar de novo. Editar uma GMUD aprovada também a devolve para validação e zera as posições.
 
 ### Validação da execução

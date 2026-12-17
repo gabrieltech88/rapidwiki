@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using RapidWiki.Application.Communication;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Entities;
 using RapidWiki.Infrastructure.Communication;
 using RapidWiki.Infrastructure.Persistence;
+using RapidWiki.Infrastructure.Services.PasswordRecovery;
 using RapidWiki.Tests.Gmuds;
 
 namespace RapidWiki.Tests.Communication;
@@ -157,7 +159,8 @@ public sealed class CommunicationTests(GmudMySqlFixture fixture) : IClassFixture
         new(db, user, [access]);
 
     private static CommunicationProcessor Processor(RapidWikiDbContext db, User user, Access access, Email email) =>
-        new(db, Store(db, user, access), email, NullLogger<CommunicationProcessor>.Instance);
+        new(db, Store(db, user, access), email, NullLogger<CommunicationProcessor>.Instance,
+            Options.Create(new PasswordRecoveryOptions()));
 
     private sealed record User(Guid Id) : ICurrentUser
     {

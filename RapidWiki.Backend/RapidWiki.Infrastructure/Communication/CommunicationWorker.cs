@@ -4,9 +4,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using RapidWiki.Application.Communication;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Infrastructure.Persistence;
+using RapidWiki.Infrastructure.Services.PasswordRecovery;
 
 namespace RapidWiki.Infrastructure.Communication;
 
@@ -38,7 +40,8 @@ internal sealed class CommunicationWorker(IServiceScopeFactory scopes, ILogger<C
 }
 
 internal sealed class CommunicationProcessor(RapidWikiDbContext db, CommunicationStore store,
-    IEmailService email, ILogger<CommunicationProcessor> logger, INotificationSignal? signal = null)
+    IEmailService email, ILogger<CommunicationProcessor> logger, IOptions<PasswordRecoveryOptions> frontend,
+    INotificationSignal? signal = null)
 {
     public async Task<bool> ExpandAsync(CancellationToken ct)
     {
@@ -140,8 +143,19 @@ internal sealed class CommunicationProcessor(RapidWikiDbContext db, Communicatio
             if (!MimeKit.MailboxAddress.TryParse(recipient.Email, out var address))
                 return DeliveryStatus.Suppressed;
 
-            await email.SendAsync(new EmailMessage(address.Address, item.Subject, item.Text,
-                "<pre>" + HtmlEncoder.Default.Encode(item.Text) + "</pre>"), ct);
+            var text = item.Text;
+            var html = "<pre>" + HtmlEncoder.Default.Encode(text) + "</pre>";
+            if (store.EmailPath(item.ResourceKind, item.ResourceId) is { } path)
+            {
+                if (frontend.Value.FrontendUrl is not { } origin)
+                    throw new InvalidOperationException("A origem pública da RapidWiki ainda não foi configurada.");
+
+                var link = new Uri(new Uri(origin), path).AbsoluteUri;
+                text += $"\n\nAcessar na RapidWiki: {link}";
+                html += $"<p><a href=\"{HtmlEncoder.Default.Encode(link)}\">Acessar na RapidWiki</a></p>";
+            }
+
+            await email.SendAsync(new EmailMessage(address.Address, item.Subject, text, html), ct);
         }
 
         return DeliveryStatus.Delivered;

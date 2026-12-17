@@ -11,7 +11,7 @@ namespace RapidWiki.Application.Gmuds;
 /// </summary>
 internal static class GmudSuporte
 {
-    private const string FusoHorarioDaEmpresa = "America/Sao_Paulo";
+    internal const string FusoHorarioDaEmpresa = "America/Sao_Paulo";
 
     public static async Task<GmudEntity> CarregarAsync(IGmudRepository repository, Guid id, CancellationToken cancellationToken) =>
         await repository.GetCompletaAsync(id, cancellationToken) ?? throw new GmudNaoEncontradaException();
