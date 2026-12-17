@@ -20,11 +20,16 @@ public sealed class RoleAccess(RapidWikiDbContext db, IOptions<IdentityOptions> 
         if (stamp is null)
             return false;
 
+        return await AllowsUserAsync(id, permission, ct, stamp);
+    }
+
+    internal async Task<bool> AllowsUserAsync(Guid id, string permission, CancellationToken ct, string? stamp = null)
+    {
         var query = from user in db.Users
                     join membership in db.UserRoles on user.Id equals membership.UserId
                     join role in db.Roles on membership.RoleId equals role.Id
                     join claim in db.RoleClaims on role.Id equals claim.RoleId
-                    where user.Id == id && user.EmailConfirmed && user.SecurityStamp == stamp &&
+                    where user.Id == id && user.EmailConfirmed && (stamp == null || user.SecurityStamp == stamp) &&
                           claim.ClaimType == Permissions.Claim && claim.ClaimValue == permission
                     select role.NormalizedName;
 

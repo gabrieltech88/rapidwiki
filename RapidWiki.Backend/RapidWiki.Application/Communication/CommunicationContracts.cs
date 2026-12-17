@@ -28,6 +28,9 @@ public interface ICommunicationResourceAccess
     // The SPA route for this kind, built from trusted route segments and the resource ID.
     // Used only after the current user's access to the resource is checked.
     string? GetNotificationPath(Guid resourceId) => null;
+
+    // The SPA route to include in email for this kind, after the same access check.
+    string? GetEmailPath(Guid resourceId) => null;
 }
 
 public interface ICommunicationReader

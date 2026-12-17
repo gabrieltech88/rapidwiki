@@ -99,7 +99,7 @@ As opções abaixo são lidas pela API. Os valores públicos do transporte e do 
 
 | Variável | Valor ou condição |
 | --- | --- |
-| `PasswordRecovery__FrontendUrl` | Obrigatória para enviar links em produção. Informe a origem HTTPS oficial da SPA, sem caminho, query ou fragmento. O link é construído a partir dessa origem. |
+| `PasswordRecovery__FrontendUrl` | Obrigatória para enviar links de recuperação de senha e de validação de GMUD em produção. Informe a origem HTTPS oficial da SPA, sem caminho, query ou fragmento. |
 | `Smtp__Password` | Obrigatória para o envio. Forneça a senha da caixa postal pelo mecanismo de segredos do serviço. |
 | `Smtp__Host`, `Smtp__Port`, `Smtp__SecurityMode` | Padrões versionados `email-ssl.com.br`, `465`, `SslOnConnect`. A implementação exige TLS desde a conexão e valida o certificado. |
 | `Smtp__FromAddress`, `Smtp__FromName` | Identidade pública do remetente, conforme `appsettings.json`. |

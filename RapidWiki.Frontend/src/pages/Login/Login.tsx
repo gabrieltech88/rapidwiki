@@ -10,15 +10,18 @@ import {
     EyeOff,
 } from "lucide-react";
 
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 
 import { useAuth } from "@/hooks/useAuth";
+import { gmudLoginDestination } from "@/routes/gmudLoginDestination";
 
 import styles from "./Login.module.css";
 
 
 export function Login() {
     const navigate = useNavigate();
+    const { state } = useLocation();
+    const destination = gmudLoginDestination(state?.gmudDestination) ?? "/";
 
     const {
         login,
@@ -48,13 +51,14 @@ export function Login() {
             !isLoading &&
             isAuthenticated
         ) {
-            navigate("/", {
+            navigate(destination, {
                 replace: true,
             });
         }
     }, [
         isAuthenticated,
         isLoading,
+        destination,
         navigate,
     ]);
 
@@ -88,7 +92,7 @@ export function Login() {
                 password
             );
 
-            navigate("/", {
+            navigate(destination, {
                 replace: true,
             });
         } catch {

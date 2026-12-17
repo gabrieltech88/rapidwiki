@@ -82,13 +82,16 @@ internal sealed class CommunicationStore(RapidWikiDbContext db, ICurrentUser cur
     internal Task<bool> CanReadAsync(string kind, Guid resourceId, Guid userId, CancellationToken ct) =>
         FindPolicy(kind)?.CanReadAsync(userId, resourceId, ct) ?? Task.FromResult(false);
 
-    internal string? NotificationPath(string kind, Guid resourceId)
-    {
-        var path = FindPolicy(kind)?.GetNotificationPath(resourceId);
-        return path is { Length: > 1 } && path[0] == '/' && path[1] != '/' &&
+    internal string? NotificationPath(string kind, Guid resourceId) =>
+        TrustedPath(FindPolicy(kind)?.GetNotificationPath(resourceId));
+
+    internal string? EmailPath(string kind, Guid resourceId) =>
+        TrustedPath(FindPolicy(kind)?.GetEmailPath(resourceId));
+
+    private static string? TrustedPath(string? path) =>
+        path is { Length: > 1 } && path[0] == '/' && path[1] != '/' &&
             !path.Contains('\\') && !path.Any(char.IsControl) &&
             Uri.TryCreate(path, UriKind.Relative, out _) ? path : null;
-    }
 
     private ICommunicationResourceAccess? FindPolicy(string kind) =>
         policies.SingleOrDefault(policy => policy.ResourceKind == kind);
