@@ -899,6 +899,8 @@ function AdminContent() {
                 </button>
                 <button type="button" onClick={() => setIdentityOpen(true)}>Identidade e acesso</button>
                 {hasRole("Admin") && <Link to="/admin/saude-api">Saúde da API</Link>}
+                {(can("administracao.gerenciar-ambientes-gmud") || can("administracao.gerenciar-impactos-gmud")) &&
+                    <Link to="/admin/gmud">GMUD</Link>}
                 {canManageNoticeCategories && (
                     <button type="button" data-active={activeTab === "communication"}
                         aria-pressed={activeTab === "communication"}

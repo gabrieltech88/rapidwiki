@@ -32,6 +32,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.MapCommunication();
+        modelBuilder.MapGmudCatalog();
         modelBuilder.Entity<RevokedNotificationSession>(entity =>
         {
             entity.ToTable("NotificationSessionRevocations");

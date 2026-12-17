@@ -34,7 +34,7 @@ Decisões tomadas na implementação que ainda precisam de confirmação do prop
 - **Filtro da lista:** o filtro por setor virou filtro por ambiente afetado.
 - **Não de acordo** devolve a GMUD para Rascunho e zera a validação de todos os validadores.
 - **Prioridade** usa Baixa, Média, Alta e Crítica, com Média como padrão; não altera regras nem prazos.
-- Ambientes são uma lista fixa no código; "COMERCIAL - PAGEMENTOS" do pedido original foi grafado como "COMERCIAL - PAGAMENTOS".
+- O catálogo inicial preserva os ambientes usados nas GMUDs anteriores.
 - O status **Reprovada** não existe: sem gestor, não há quem reprove. Para desistir, o solicitante cancela.
 
 ## Papéis
@@ -128,7 +128,7 @@ O código segue o formato `GMUD-AAAA-NNNN`, sequencial dentro do ano no fuso `Am
 | Bloco | Campos |
 | --- | --- |
 | Identificação | Código, status e solicitante automáticos · título (até 120 caracteres) · tipo (Normal ou Emergencial) · prioridade (Baixa, Média, Alta, Crítica) · protocolos IXC (nenhum ou vários, até 50 caracteres cada) · GMUD de origem, quando for correção |
-| Descrição | O que será feito · justificativa · **ambientes afetados**, um ou mais da lista fixa abaixo · **documentação**: links `http` ou `https`, quantos forem necessários, opcional |
+| Descrição | O que será feito · justificativa · **ambientes afetados**, um ou mais do catálogo · **documentação**: links `http` ou `https`, quantos forem necessários, opcional |
 | Impacto | Haverá indisponibilidade? e duração estimada em horas, em blocos de 30 minutos (gravada em minutos) · **pode impactar clientes?**, quantidade estimada e observação |
 | Equipe responsável | Responsável técnico (usuário da wiki) · **executores**: usuários da wiki envolvidos diretamente na manutenção · **validadores**: `Editor` ou `Admin` que validam o plano e comentam a execução · **recursos necessários para implementação**: o material necessário, em texto livre e opcional |
 | Risco | Nível (Baixo, Médio ou Alto) · **risco da execução da mudança** (o que se corre durante a mudança) · risco da não implementação |
@@ -141,9 +141,17 @@ O código segue o formato `GMUD-AAAA-NNNN`, sequencial dentro do ano no fuso `Am
 | Encerramento | Início real (automático) · fim real · resultado (Sucesso, Sucesso com ressalvas, Revertida) · observações e lições aprendidas · data de conclusão (automática) |
 | Ocorrências | Tipo, descrição, setor afetado (opcional), quem registrou e quando |
 
-Os ambientes afetados ficam em [`AmbientesGmud`](../RapidWiki.Backend/RapidWiki.Domain/Gmuds/AmbientesGmud.cs) e são servidos ao formulário por `GET get_ambientes`. Incluir um ambiente exige alterar esse arquivo e publicar:
+Ambientes iniciais do catálogo:
 
 `COMERCIAL - PAGAMENTOS` · `INFRAESTRUTURA - BACKBONE` · `INFRAESTRUTURA - CLIENTES` · `INFRAESTRUTURA - POP` · `NOC - ATENDIMENTO` · `REDE INTERNA - BASE` · `REDE INTERNA - POP` · `RESIDENCIAL - CLIENTES` · `SERVIDORES` · `SISTEMA - IXC` · `SISTEMA - WEBCHAT` · `SISTEMA - TIQUETAQUE` · `SISTEMA - POWERBI` · `SISTEMA - TRELLO` · `SISTEMA - WIKI` · `SISTEMA - ZABBIX`
+
+## Catálogos de ambientes e impacto
+
+Em **Administração > GMUD**, o Admin gerencia os ambientes e as opções de impacto. É possível criar, editar, desativar, reativar e excluir opções sem referências. O formulário oferece opções ativas. Ao editar uma GMUD, as seleções históricas ainda podem ser mantidas ou removidas. Correções copiam apenas ambientes ativos.
+
+Uma opção de impacto preenche as escolhas de indisponibilidade e impacto aos clientes. O preenchimento manual continua disponível. Alterar um desses campos manualmente desvincula a opção. A duração em blocos de 30 minutos, a quantidade e a observação de clientes e as regras de comunicação continuam no fluxo existente. Os tipos Normal e Emergencial mantêm suas regras atuais.
+
+Os nomes registrados em cada GMUD são preservados quando o catálogo muda. A lista de GMUDs oferece também nomes históricos no filtro de ambiente.
 
 ## Notificações automáticas
 

@@ -13,6 +13,7 @@ using RapidWiki.Application.EnviarGmud;
 using RapidWiki.Application.Exceptions;
 using RapidWiki.Application.ExportarGmudPdf;
 using RapidWiki.Application.GetAmbientesGmud;
+using RapidWiki.Application.Gmuds;
 using RapidWiki.Application.GetGmudById;
 using RapidWiki.Application.GetGmuds;
 using RapidWiki.Application.GetUsuariosGmud;
@@ -86,10 +87,15 @@ public class GmudController : ControllerBase
 
     [Authorize(Permissions.Gmuds.ListarAmbientes)]
     [HttpGet("get_ambientes")]
-    public async Task<IActionResult> GetAmbientes()
+    public async Task<IActionResult> GetAmbientes([FromQuery] bool historico = false)
     {
-        return Ok(await _sender.Send(new GetAmbientesGmudRequest()));
+        return Ok(await _sender.Send(new GetAmbientesGmudRequest(historico)));
     }
+
+    [Authorize(Permissions.Gmuds.ListarAmbientes)]
+    [HttpGet("catalogos")]
+    public async Task<IActionResult> GetCatalogos(CancellationToken ct) =>
+        Ok(await _sender.Send(new ListarCatalogoGmudRequest(), ct));
 
     [Authorize(Permissions.Gmuds.Criar)]
     [HttpPost("create_gmud")]

@@ -132,3 +132,7 @@ A entidade Aviso chega com o mural da #55. A migration do mural deve adicionar a
 `20261217004209_AddNotificationCenter` adiciona `ReadAt` anulável e um índice por usuário, canal, status e data de leitura em `CommunicationDeliveries`. As entregas internas já concluídas começam como não lidas. A data registra a primeira leitura, independentemente de eventual ciência registrada pelo módulo produtor.
 
 A tabela `NotificationSessionRevocations` guarda identificadores dos tickets encerrados e o limite de validade da revogação. O logout elimina entradas expiradas. A tabela serve à revalidação das rotas da central e das conexões de seu hub.
+
+## Catálogos da GMUD
+
+A migration `AddGmudCatalog` semeia os ambientes existentes e quatro opções de impacto correspondentes às combinações de indisponibilidade e impacto aos clientes. As referências são preenchidas a partir dos nomes e flags gravados. Nomes de ambientes fora da lista original ficam catalogados como inativos. O JSON de ambientes e os campos estruturados das GMUDs existentes são preservados. As FKs restringem a exclusão de opções referenciadas, inclusive por GMUDs antigas. Cada referência conserva o nome selecionado para exibição histórica.

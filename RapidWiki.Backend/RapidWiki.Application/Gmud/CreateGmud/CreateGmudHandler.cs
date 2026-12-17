@@ -30,8 +30,7 @@ public class CreateGmudHandler : IRequestHandler<CreateGmudRequest, Guid>
 
         var gmud = new GmudEntity(_currentUser.Id, dados, origem);
 
-        await _gmudRepository.AddAsync(gmud, cancellationToken);
-        await _gmudRepository.SalvarAsync(cancellationToken);
+        await _gmudRepository.CriarComCatalogosAsync(gmud, request.ParaSelecaoCatalogo(), cancellationToken);
 
         return gmud.Id;
     }

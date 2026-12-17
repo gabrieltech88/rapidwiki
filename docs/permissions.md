@@ -131,6 +131,15 @@ A abertura exige as duas permissões HTTP. A conexão e a entrega do sinal exige
 | `gmuds.registrar-avaliacao` | `PUT /gmud/{id:guid}/avaliacao` | Sessão |
 | `gmuds.registrar-ocorrencia` | `POST /gmud/{id:guid}/ocorrencias` | Sessão |
 
+## Catálogos da GMUD
+
+| Chave | Recurso | Acesso |
+| --- | --- | --- |
+| `administracao.gerenciar-ambientes-gmud` | `/administracao/gmud/ambiente` | Admin |
+| `administracao.gerenciar-impactos-gmud` | `/administracao/gmud/impacto` | Admin |
+
+A consulta do formulário em `GET /gmud/catalogos` usa `gmuds.listar-ambientes`.
+
 ## Operações reservadas
 
 Estas chaves são de funcionalidades planejadas. As políticas negam o acesso a todos os perfis, inclusive `Admin`, e nenhuma rota usa essas chaves. Os respectivos trabalhos vão definir o acesso a operações e recursos.
@@ -146,9 +155,7 @@ Estas chaves são de funcionalidades planejadas. As políticas negam o acesso a 
 | `comunicacao.confirmar-ciencia` | [#59](https://github.com/gabrieltech88/rapidwiki/issues/59) |
 | `comunicacao.consultar-indicadores-ciencia` | [#59](https://github.com/gabrieltech88/rapidwiki/issues/59) |
 | `comunicacao.consultar-versoes-aviso` | [#59](https://github.com/gabrieltech88/rapidwiki/issues/59) |
-| `administracao.gerenciar-tipos-gmud` | [#52](https://github.com/gabrieltech88/rapidwiki/issues/52) |
-| `administracao.gerenciar-ambientes-gmud` | [#52](https://github.com/gabrieltech88/rapidwiki/issues/52) |
-| `administracao.gerenciar-impactos-gmud` | [#52](https://github.com/gabrieltech88/rapidwiki/issues/52) |
+| `administracao.gerenciar-tipos-gmud` | Tipos Normal e Emergencial fixos |
 | `administracao.consultar-auditoria` | [#57](https://github.com/gabrieltech88/rapidwiki/issues/57), se houver consulta de auditoria |
 
 O envio automático de avisos e notificações é trabalho interno das issues [#44](https://github.com/gabrieltech88/rapidwiki/issues/44), [#56](https://github.com/gabrieltech88/rapidwiki/issues/56) e [#61](https://github.com/gabrieltech88/rapidwiki/issues/61). A hierarquia e a concessão de permissões por role pertencem à [#47](https://github.com/gabrieltech88/rapidwiki/issues/47).

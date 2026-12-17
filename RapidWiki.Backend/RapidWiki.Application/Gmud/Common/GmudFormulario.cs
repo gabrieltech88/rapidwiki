@@ -18,6 +18,22 @@ public record GmudFormulario : IValidatableObject
     public string? Justificativa { get; init; }
     public List<string> ProtocolosIxc { get; init; } = [];
     public List<string> AmbientesAfetados { get; init; } = [];
+    public List<Guid>? AmbienteIds { get; init; }
+    private Guid? _impactoOpcaoId;
+    private bool _impactoInformado;
+    public Guid? ImpactoOpcaoId
+    {
+        get => _impactoOpcaoId;
+        init
+        {
+            _impactoOpcaoId = value;
+            _impactoInformado = true;
+        }
+    }
+
+    public GmudCatalogSelection ParaSelecaoCatalogo() =>
+        new(AmbienteIds, ImpactoOpcaoId, _impactoInformado, AmbientesAfetados ?? [],
+            HaveraIndisponibilidade, ImpactaClientes);
     public List<string> Documentacoes { get; init; } = [];
     public bool HaveraIndisponibilidade { get; init; }
     public int? DuracaoIndisponibilidadeMinutos { get; init; }

@@ -80,11 +80,6 @@ public class GmudFluxoTests
     }
 
     [Fact]
-    public void Ambiente_fora_da_lista_e_recusado() =>
-        Assert.Throws<GmudOperacaoInvalidaException>(() =>
-            Nova(DadosValidos() with { AmbientesAfetados = ["SISTEMA - INEXISTENTE"] }));
-
-    [Fact]
     public void Fluxo_normal_completo_ate_concluida()
     {
         var gmud = Concluida();

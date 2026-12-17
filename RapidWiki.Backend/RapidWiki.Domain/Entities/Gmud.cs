@@ -45,9 +45,27 @@ public class Gmud
     public List<string> ProtocolosIxc { get; private set; } = [];
 
     /// <summary>
-    /// Ambientes da lista fixa <see cref="AmbientesGmud.Todos"/>.
+    /// Nomes dos ambientes registrados na GMUD.
     /// </summary>
     public List<string> AmbientesAfetados { get; private set; } = [];
+    public ICollection<GmudEnvironmentSelection> AmbientesSelecionados { get; private set; } = [];
+    public Guid? ImpactoOpcaoId { get; private set; }
+    public string? ImpactoOpcaoNome { get; private set; }
+
+    public void RegistrarCatalogos(IReadOnlyList<(Guid Id, string Nome)> ambientes, Guid? impactoId, string? impactoNome)
+    {
+        var ids = ambientes.Select(item => item.Id).ToHashSet();
+        foreach (var removido in AmbientesSelecionados.Where(item => !ids.Contains(item.AmbienteId)).ToArray())
+            AmbientesSelecionados.Remove(removido);
+
+        var mantidos = AmbientesSelecionados.Select(item => item.AmbienteId).ToHashSet();
+        foreach (var item in ambientes.Where(item => !mantidos.Contains(item.Id)))
+            AmbientesSelecionados.Add(new GmudEnvironmentSelection(item.Id, item.Nome));
+
+        AmbientesAfetados = NormalizarAmbientes(ambientes.Select(item => item.Nome));
+        ImpactoOpcaoId = impactoId;
+        ImpactoOpcaoNome = impactoNome;
+    }
 
     /// <summary>
     /// Endereços (http ou https) da documentação da mudança.
@@ -783,20 +801,11 @@ public class Gmud
         return lista;
     }
 
-    /// <summary>
-    /// Aceita só ambientes da lista fixa e guarda na ordem da lista.
-    /// </summary>
     private static List<string> NormalizarAmbientes(IEnumerable<string>? ambientes)
     {
-        var escolhidos = (ambientes ?? []).Select(Normalizar).Where(a => a.Length > 0).ToHashSet();
-        var invalido = escolhidos.FirstOrDefault(a => !AmbientesGmud.Existe(a));
-
-        if (invalido is not null)
-        {
-            throw new GmudOperacaoInvalidaException($"Ambiente afetado desconhecido: {invalido}.");
-        }
-
-        return AmbientesGmud.Todos.Where(escolhidos.Contains).ToList();
+        var escolhidos = (ambientes ?? []).Select(Normalizar).Where(a => a.Length > 0).ToHashSet(StringComparer.Ordinal);
+        // The original options preserve their presentation order, followed by options added to the catalog.
+        return AmbientesGmud.Todos.Where(escolhidos.Remove).Concat(escolhidos.Order(StringComparer.Ordinal)).ToList();
     }
 
     private static string TextoCurto(string? texto, string campo)

@@ -82,6 +82,7 @@ public static class DependencyInjection
         services.AddScoped<IArquivoRepository, ArquivoRepository>();
         services.AddScoped<IMapaMentalRepository, MapaMentalRepository>();
         services.AddScoped<IGmudRepository, GmudRepository>();
+        services.AddScoped<RapidWiki.Application.Gmuds.IGmudCatalogRepository, GmudCatalogRepository>();
         services.AddScoped<ICategoriaAvisoRepository, CategoriaAvisoRepository>();
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();

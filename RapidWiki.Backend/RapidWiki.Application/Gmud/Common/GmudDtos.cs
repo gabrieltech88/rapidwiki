@@ -39,6 +39,9 @@ public record GmudDetalheDto
     required public string Justificativa { get; init; }
     required public IReadOnlyList<string> ProtocolosIxc { get; init; }
     required public IReadOnlyList<string> AmbientesAfetados { get; init; }
+    public IReadOnlyList<GmudEnvironmentDto> AmbientesSelecionados { get; init; } = [];
+    public Guid? ImpactoOpcaoId { get; init; }
+    public string? ImpactoOpcaoNome { get; init; }
     required public IReadOnlyList<string> Documentacoes { get; init; }
 
     required public bool HaveraIndisponibilidade { get; init; }

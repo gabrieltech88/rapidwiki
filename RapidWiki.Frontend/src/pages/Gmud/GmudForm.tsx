@@ -1,3 +1,5 @@
+import { getGmudCatalog } from "@/services/gmudCatalogService";
+import type { GmudCatalog } from "@/types/GmudCatalog";
 import { DateTimePicker } from "@/components/DateTimePicker/DateTimePicker";
 import { Dialog } from "@base-ui/react/dialog";
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, Search, Trash2, X } from "lucide-react";
@@ -7,7 +9,7 @@ import { Link, Navigate, useBlocker, useNavigate, useParams, useSearchParams } f
 import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
 import { CANAL, deInputLocal, formatarDuracao, MOMENTO, opcoes, paraInputLocal, PRIORIDADE, RISCO, TIPO_GMUD } from "@/lib/gmud";
-import { createGmud, getAmbientesGmud, getGmud, getUsuariosGmud, GmudApiError, updateGmud } from "@/services/gmudService";
+import { createGmud, getGmud, getUsuariosGmud, GmudApiError, updateGmud } from "@/services/gmudService";
 import type {
     CanalComunicacao,
     GmudDetalhe,
@@ -60,7 +62,8 @@ interface FormState {
     oQueSeraFeito: string;
     justificativa: string;
     protocolosIxc: string[];
-    ambientesAfetados: string[];
+    ambienteIds: string[];
+    impactoOpcaoId: string;
     documentacoes: string[];
     haveraIndisponibilidade: boolean;
     duracaoIndisponibilidadeMinutos: string;
@@ -93,7 +96,8 @@ const VAZIO: FormState = {
     oQueSeraFeito: "",
     justificativa: "",
     protocolosIxc: [],
-    ambientesAfetados: [],
+    ambienteIds: [],
+    impactoOpcaoId: "",
     documentacoes: [],
     haveraIndisponibilidade: false,
     duracaoIndisponibilidadeMinutos: "",
@@ -159,7 +163,8 @@ function deDetalhe(gmud: GmudDetalhe): FormState {
         oQueSeraFeito: gmud.oQueSeraFeito,
         justificativa: gmud.justificativa,
         protocolosIxc: gmud.protocolosIxc,
-        ambientesAfetados: gmud.ambientesAfetados,
+        ambienteIds: gmud.ambientesSelecionados.map(item => item.id),
+        impactoOpcaoId: gmud.impactoOpcaoId ?? "",
         documentacoes: gmud.documentacoes,
         haveraIndisponibilidade: gmud.haveraIndisponibilidade,
         duracaoIndisponibilidadeMinutos: texto(gmud.duracaoIndisponibilidadeMinutos),
@@ -194,7 +199,7 @@ function deOrigem(origem: GmudDetalhe): FormState {
         titulo: `Correção: ${origem.titulo}`.slice(0, TITULO_MAXIMO),
         prioridade: origem.prioridade,
         protocolosIxc: origem.protocolosIxc,
-        ambientesAfetados: origem.ambientesAfetados,
+        ambienteIds: origem.ambientesSelecionados.map(item => item.id),
         haveraIndisponibilidade: origem.haveraIndisponibilidade,
         duracaoIndisponibilidadeMinutos: texto(origem.duracaoIndisponibilidadeMinutos),
         impactaClientes: origem.impactaClientes,
@@ -214,7 +219,9 @@ function paraFormulario(form: FormState): GmudFormulario {
         oQueSeraFeito: form.oQueSeraFeito,
         justificativa: form.justificativa,
         protocolosIxc: form.protocolosIxc,
-        ambientesAfetados: form.ambientesAfetados,
+        ambientesAfetados: [],
+        ambienteIds: form.ambienteIds,
+        impactoOpcaoId: form.impactoOpcaoId || null,
         documentacoes: form.documentacoes,
         haveraIndisponibilidade: form.haveraIndisponibilidade,
         duracaoIndisponibilidadeMinutos: form.haveraIndisponibilidade ? numero(form.duracaoIndisponibilidadeMinutos) : null,
@@ -637,7 +644,7 @@ export function GmudForm() {
     const chaveCarga = `${gmudId ?? "nova"}|${origemId ?? ""}`;
     const [carga, setCarga] = useState<{ chave: string; resultado: Carga }>();
     const [usuarios, setUsuarios] = useState<UsuarioGmud[]>([]);
-    const [ambientes, setAmbientes] = useState<string[]>([]);
+    const [catalogo, setCatalogo] = useState<GmudCatalog>({ ambientes: [], impactos: [] });
     const [form, setForm] = useState<FormState>(VAZIO);
     const [salvo, setSalvo] = useState<string>("");
     const [salvando, setSalvando] = useState(false);
@@ -678,15 +685,15 @@ export function GmudForm() {
         const controller = new AbortController();
 
         async function carregar(): Promise<Carga> {
-            const [listaUsuarios, listaAmbientes, detalhe, detalheOrigem] = await Promise.all([
+            const [listaUsuarios, opcoes, detalhe, detalheOrigem] = await Promise.all([
                 getUsuariosGmud(controller.signal),
-                getAmbientesGmud(controller.signal),
+                getGmudCatalog(controller.signal),
                 gmudId ? getGmud(gmudId, controller.signal) : Promise.resolve(undefined),
                 origemId ? getGmud(origemId, controller.signal) : Promise.resolve(undefined),
             ]);
 
             setUsuarios(listaUsuarios);
-            setAmbientes(listaAmbientes);
+            if (!controller.signal.aborted) setCatalogo(opcoes);
 
             // Usuário avisado que deixou de estar ativo vira parte digitada: a API só aceita usuários ativos.
             const ativos = new Set(listaUsuarios.map((usuario) => usuario.id));
@@ -707,7 +714,11 @@ export function GmudForm() {
 
                 return {
                     tipo: "pronto",
-                    form: comAvisadosAtivos(deOrigem(detalheOrigem)),
+                    form: comAvisadosAtivos({
+                        ...deOrigem(detalheOrigem),
+                        ambienteIds: detalheOrigem.ambientesSelecionados
+                            .map(item => item.id).filter(id => opcoes.ambientes.some(item => item.id === id)),
+                    }),
                     origem: { id: detalheOrigem.id, codigo: detalheOrigem.codigo, titulo: detalheOrigem.titulo, status: detalheOrigem.status },
                 };
             }
@@ -970,36 +981,59 @@ export function GmudForm() {
                     <fieldset className={styles.fieldset}>
                         <legend className={styles.fieldLabel}>Ambientes afetados</legend>
                         <div className={styles.checkGrid}>
-                            {ambientes.map((ambiente) => (
-                                <label key={ambiente} className={styles.check}>
-                                    <input
-                                        type="checkbox"
-                                        checked={form.ambientesAfetados.includes(ambiente)}
-                                        onChange={(event) =>
-                                            alterar(
-                                                "ambientesAfetados",
-                                                event.target.checked
-                                                    ? ambientes.filter((item) => item === ambiente || form.ambientesAfetados.includes(item))
-                                                    : form.ambientesAfetados.filter((item) => item !== ambiente),
-                                            )
-                                        }
-                                    />
-                                    {ambiente}
-                                </label>
-                            ))}
+                            {[...catalogo.ambientes.map(item => ({
+                                ...item,
+                                nome: gmud?.ambientesSelecionados.find(saved => saved.id === item.id)?.nome ?? item.nome,
+                            })), ...(gmud?.ambientesSelecionados ?? [])
+                                .filter(item => !catalogo.ambientes.some(option => option.id === item.id))
+                                .map(item => ({ ...item, ativa: false }))]
+                                .filter(item => item.ativa || form.ambienteIds.includes(item.id))
+                                .map(item => (
+                                    <label key={item.id} className={styles.check}>
+                                        <input type="checkbox" checked={form.ambienteIds.includes(item.id)}
+                                            onChange={event => alterar("ambienteIds", event.target.checked
+                                                ? [...form.ambienteIds, item.id] : form.ambienteIds.filter(id => id !== item.id))} />
+                                        {item.nome}{!item.ativa && " (inativo)"}
+                                    </label>
+                                ))}
                         </div>
                         <span className={styles.fieldHint}>Marque pelo menos um.</span>
                     </fieldset>
                 </Secao>
 
                 <Secao titulo="Impacto">
+                    <div className={styles.field}>
+                        <label htmlFor="impactoOpcao">Opção de impacto</label>
+                        <select id="impactoOpcao" value={form.impactoOpcaoId} onChange={event => {
+                            const id = event.target.value;
+                            const opcao = catalogo.impactos.find(item => item.id === id);
+                            alterar("impactoOpcaoId", id);
+                            if (opcao) {
+                                alterar("haveraIndisponibilidade", opcao.haveraIndisponibilidade);
+                                alterar("impactaClientes", opcao.impactaClientes);
+                            }
+                        }}>
+                            <option value="">Preenchimento manual</option>
+                            {form.impactoOpcaoId && !catalogo.impactos.some(item => item.id === form.impactoOpcaoId) &&
+                                <option value={form.impactoOpcaoId}>{gmud?.impactoOpcaoNome} (inativa)</option>}
+                            {catalogo.impactos.map(item => (
+                                <option key={item.id} value={item.id}>
+                                    {gmud?.impactoOpcaoId === item.id
+                                        ? gmud.impactoOpcaoNome ?? item.nome : item.nome}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
                     <div className={styles.grid2}>
                         <div className={styles.field}>
                             <label className={styles.check}>
                                 <input
                                     type="checkbox"
                                     checked={form.haveraIndisponibilidade}
-                                    onChange={(event) => alterar("haveraIndisponibilidade", event.target.checked)}
+                                    onChange={event => {
+                                        alterar("impactoOpcaoId", "");
+                                        alterar("haveraIndisponibilidade", event.target.checked);
+                                    }}
                                 />
                                 Haverá indisponibilidade
                             </label>
@@ -1025,7 +1059,10 @@ export function GmudForm() {
                                 <input
                                     type="checkbox"
                                     checked={form.impactaClientes}
-                                    onChange={(event) => alterar("impactaClientes", event.target.checked)}
+                                    onChange={event => {
+                                        alterar("impactoOpcaoId", "");
+                                        alterar("impactaClientes", event.target.checked);
+                                    }}
                                 />
                                 Pode impactar clientes
                             </label>
