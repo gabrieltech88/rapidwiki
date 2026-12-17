@@ -3,7 +3,7 @@ import { Bell } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { notificationPermissions, useNotifications } from "@/contexts/NotificationsContext";
+import { notificationPermissions } from "@/contexts/NotificationsContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotificationPage } from "@/hooks/useNotificationPage";
 
@@ -13,19 +13,15 @@ import styles from "./Notifications.module.css";
 export function NotificationBell() {
     const { can } = useAuth();
     const enabled = can(notificationPermissions.view);
-    const { refresh } = useNotifications();
-    const { data, error } = useNotificationPage(1, 5, enabled);
     const [open, setOpen] = useState(false);
+    const { data, error } = useNotificationPage(1, open ? 5 : 0, enabled);
     if (!enabled) return null;
 
     const count = data?.unreadCount;
     const label = count ? `Notificações (${count} não lidas)` : "Notificações";
 
     return (
-        <Popover.Root open={open} onOpenChange={(value) => {
-            setOpen(value);
-            if (value) refresh();
-        }}>
+        <Popover.Root open={open} onOpenChange={setOpen}>
             <Popover.Trigger className={styles.bell} aria-label={label}>
                 <Bell size={20} aria-hidden="true" />
                 {!!count && <span className={styles.badge} aria-hidden="true">{count > 99 ? "99+" : count}</span>}

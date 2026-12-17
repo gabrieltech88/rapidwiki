@@ -323,6 +323,30 @@ namespace RapidWiki.Infrastructure.Persistence.Migrations
                     b.ToTable("Arquivos");
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.CategoriaAviso", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("Ativa")
+                        .IsConcurrencyToken()
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Nome")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .UseCollation("utf8mb4_unicode_ci");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Nome")
+                        .IsUnique();
+
+                    b.ToTable("CategoriasAvisos");
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.Departamento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -994,7 +1018,7 @@ namespace RapidWiki.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status", "NextAttemptAt");
 
-                    b.HasIndex("UserId", "Channel", "Status");
+                    b.HasIndex("UserId", "Channel", "Status", "ReadAt");
 
                     b.ToTable("CommunicationDeliveries", (string)null);
                 });

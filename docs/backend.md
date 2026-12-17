@@ -21,7 +21,7 @@ A exclusão de departamento recusa com `ConflictException` (`409`) um departamen
 
 ## Testes
 
-O projeto `RapidWiki.Tests` usa xUnit para testar o domínio e as operações da GMUD. Os testes de integração exigem `RAPIDWIKI_GMUD_TEST_MYSQL` com uma conexão de loopback e permissão para criar e excluir um schema de teste. Cada execução cria um schema exclusivo com prefixo `rapidwiki_gmud_test_` e aplica nele as migrations. Sem essa variável, somente os testes de integração são ignorados. Execute `dotnet test ./RapidWiki.Backend/RapidWiki.sln` na raiz do monorepo.
+O projeto `RapidWiki.Tests` usa xUnit para testes de domínio e integração, incluindo GMUD, autorização e categorias de avisos. Os testes de integração exigem `RAPIDWIKI_GMUD_TEST_MYSQL` com uma conexão de loopback e permissão para criar e excluir um schema de teste. Cada execução cria um schema exclusivo com prefixo `rapidwiki_gmud_test_` e aplica nele as migrations. Sem essa variável, somente os testes de integração são ignorados. Execute `dotnet test ./RapidWiki.Backend/RapidWiki.sln` na raiz do monorepo.
 
 ## Validação e erros
 
@@ -97,5 +97,7 @@ Registre uma implementação de `ICommunicationResourceAccess` para cada tipo de
 O canal SMTP reaproveita o serviço e a configuração TLS de recuperação de senha. Use as configurações de ambiente e segredos da API para credenciais. A falha de envio não afeta a transação de negócio. O worker registra o tipo da falha, o evento, o canal e a tentativa. Ele repete a entrega com espera exponencial e encerra após oito tentativas. A entrega SMTP tem semântica de pelo menos uma vez, não de exatamente uma vez: a deduplicação evita múltiplas linhas para o mesmo evento, usuário e canal, mas não torna o envio externo idempotente. Se o servidor aceitar a mensagem e o processo falhar, a conexão cair ou a confirmação MySQL falhar antes de persistir o status `Delivered`, a linha permanece pendente e uma retentativa pode enviar outra cópia.
 
 A central consulta o canal interno concluído e revalida o público e a política do recurso antes de listar, contar, marcar como lido ou devolver a rota. O worker tenta sinalizar a conexão após confirmar a entrega no MySQL. A falha de SignalR mantém o registro concluído. A SPA recupera entregas perdidas durante desconexões consultando a API. A central exibe os eventos registrados pelos respectivos produtores da outbox.
+
+O contador filtra entregas não lidas pelo índice e agrupa o total por tipo e ID de recurso. Cada consulta valida a política uma vez por recurso. O histórico varre lotes ordenados pela data e pelo ID até completar a página e encontrar a próxima entrega visível. A busca de assunto e prévia usa apenas os IDs autorizados daquela página.
 
 Os testes da comunicação reutilizam o MySQL local descartável configurado por `RAPIDWIKI_GMUD_TEST_MYSQL`, com schemas exclusivos e SMTP simulado.

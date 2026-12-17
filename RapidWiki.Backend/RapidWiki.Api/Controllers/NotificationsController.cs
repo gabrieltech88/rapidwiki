@@ -14,7 +14,7 @@ public sealed class NotificationsController(INotificationCenter center) : Contro
     [HttpGet]
     public async Task<ActionResult<NotificationPage>> List(int page = 1, int size = 20, CancellationToken ct = default)
     {
-        if (page < 1 || size is < 1 or > 50)
+        if (page < 1 || size is < 0 or > 50 || (size == 0 && page != 1))
             return BadRequest();
 
         return Ok(await center.ListAsync(page, size, ct));

@@ -31,9 +31,9 @@ namespace RapidWiki.Infrastructure.Persistence.Migrations
                 .Annotation("MySql:CharSet", "utf8mb4");
 
             migrationBuilder.CreateIndex(
-                name: "IX_CommunicationDeliveries_UserId_Channel_Status",
+                name: "IX_CommunicationDeliveries_UserId_Channel_Status_ReadAt",
                 table: "CommunicationDeliveries",
-                columns: new[] { "UserId", "Channel", "Status" });
+                columns: new[] { "UserId", "Channel", "Status", "ReadAt" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_NotificationSessionRevocations_ExpiresAt",
@@ -65,7 +65,7 @@ namespace RapidWiki.Infrastructure.Persistence.Migrations
                 name: "NotificationSessionRevocations");
 
             migrationBuilder.DropIndex(
-                name: "IX_CommunicationDeliveries_UserId_Channel_Status",
+                name: "IX_CommunicationDeliveries_UserId_Channel_Status_ReadAt",
                 table: "CommunicationDeliveries");
 
             migrationBuilder.DropColumn(

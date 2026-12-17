@@ -10,29 +10,78 @@ internal sealed class NotificationCenter(RapidWikiDbContext db, CommunicationSto
 {
     public async Task<NotificationPage> ListAsync(int page, int size, CancellationToken ct)
     {
-        var skip = ((long)page - 1) * size;
-        var pageRows = new List<Candidate>(size);
-        var candidates = await Candidates(currentUser.Id).OrderByDescending(row => row.CreatedAt)
-            .ThenByDescending(row => row.Id).ToListAsync(ct);
-        var visible = 0;
-        var unread = 0;
+        var userId = currentUser.Id;
+        var candidates = Candidates(userId);
         var resourceAccess = new Dictionary<(string Kind, Guid ResourceId), bool>();
-        foreach (var row in candidates)
+
+        async Task<bool> IsAllowedAsync(string kind, Guid resourceId)
         {
-            var resource = (row.Kind, row.ResourceId);
+            var resource = (kind, resourceId);
             if (!resourceAccess.TryGetValue(resource, out var allowed))
             {
-                allowed = await CanReadAsync(row, currentUser.Id, ct);
+                allowed = await store.CanReadAsync(kind, resourceId, userId, ct);
                 resourceAccess.Add(resource, allowed);
             }
-            if (!allowed)
-                continue;
 
-            if (row.ReadAt is null)
-                unread++;
-            if (visible++ >= skip && pageRows.Count < size)
-                pageRows.Add(row);
+            return allowed;
         }
+
+        var unreadByResource = await candidates.Where(row => row.ReadAt == null)
+            // Match resource kinds exactly, as CommunicationStore does in .NET.
+            .GroupBy(row => new { Kind = EF.Functions.Collate(row.Kind, "utf8mb4_0900_bin"), row.ResourceId })
+            .Select(group => new { group.Key.Kind, group.Key.ResourceId, Count = group.Count() })
+            .ToListAsync(ct);
+        var unread = 0;
+        foreach (var resource in unreadByResource)
+        {
+            if (await IsAllowedAsync(resource.Kind, resource.ResourceId))
+                unread += resource.Count;
+        }
+
+        if (size == 0)
+            return new([], unread, false);
+
+        var skip = ((long)page - 1) * size;
+        var pageRows = new List<Candidate>(size);
+        var sorted = candidates.OrderByDescending(row => row.CreatedAt).ThenByDescending(row => row.Id);
+        Candidate? cursor = null;
+        var hasNext = false;
+        // Policies can query the same DbContext. Finish each batch before invoking them.
+        const int batchSize = 64;
+        while (!hasNext)
+        {
+            var batch = await (cursor is null ? sorted : sorted.Where(row =>
+                    row.CreatedAt < cursor.CreatedAt ||
+                    (row.CreatedAt == cursor.CreatedAt && row.Id.CompareTo(cursor.Id) < 0)))
+                .Take(batchSize).ToListAsync(ct);
+            foreach (var row in batch)
+            {
+                if (!await IsAllowedAsync(row.Kind, row.ResourceId))
+                    continue;
+
+                if (skip > 0)
+                {
+                    skip--;
+                    continue;
+                }
+
+                if (pageRows.Count == size)
+                {
+                    hasNext = true;
+                    break;
+                }
+
+                pageRows.Add(row);
+            }
+
+            if (batch.Count < batchSize)
+                break;
+
+            cursor = batch[^1];
+        }
+
+        if (pageRows.Count == 0)
+            return new([], unread, false);
 
         // Load content only for resources authorized on this page.
         var ids = pageRows.Select(row => row.Id).ToArray();
@@ -44,7 +93,7 @@ internal sealed class NotificationCenter(RapidWikiDbContext db, CommunicationSto
             contents[row.Id].Preview, row.ReadAt is not null, store.NotificationPath(row.Kind, row.ResourceId) is not null))
             .ToArray();
 
-        return new(items, unread, visible > skip + size);
+        return new(items, unread, hasNext);
     }
 
     public async Task<bool> MarkReadAsync(Guid eventId, CancellationToken ct)

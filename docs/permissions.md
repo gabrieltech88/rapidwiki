@@ -40,6 +40,7 @@ A abertura exige as duas permissões HTTP. A conexão e a entrega do sinal exige
 | `administracao.consultar-politica-senha` | `GET /auth/password_policy` | Admin |
 | `administracao.atualizar-usuario` | `PUT /auth/update_user` | Admin |
 | `administracao.alterar-status-usuario` | `PUT /auth/update_user_status` | Admin |
+| `administracao.gerenciar-categorias-avisos` | `GET` e `POST /administracao/categorias-avisos`, `GET`, `PUT` e `DELETE /administracao/categorias-avisos/{id}` e `PUT /administracao/categorias-avisos/{id}/status` | Admin |
 | `administracao.listar-usuarios` | `GET /auth/get_users` | Admin |
 
 ## Departamentos
@@ -145,7 +146,6 @@ Estas chaves são de funcionalidades planejadas. As políticas negam o acesso a 
 | `comunicacao.confirmar-ciencia` | [#59](https://github.com/gabrieltech88/rapidwiki/issues/59) |
 | `comunicacao.consultar-indicadores-ciencia` | [#59](https://github.com/gabrieltech88/rapidwiki/issues/59) |
 | `comunicacao.consultar-versoes-aviso` | [#59](https://github.com/gabrieltech88/rapidwiki/issues/59) |
-| `administracao.gerenciar-categorias-avisos` | [#51](https://github.com/gabrieltech88/rapidwiki/issues/51) |
 | `administracao.gerenciar-tipos-gmud` | [#52](https://github.com/gabrieltech88/rapidwiki/issues/52) |
 | `administracao.gerenciar-ambientes-gmud` | [#52](https://github.com/gabrieltech88/rapidwiki/issues/52) |
 | `administracao.gerenciar-impactos-gmud` | [#52](https://github.com/gabrieltech88/rapidwiki/issues/52) |

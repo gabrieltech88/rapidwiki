@@ -57,6 +57,10 @@ O catálogo usa `useToast` para informar o sucesso ou a falha ao favoritar ou de
 
 [api.ts](../RapidWiki.Frontend/src/api/api.ts) cria uma instância Axios com `VITE_API_URL` e `withCredentials: true`. Os serviços conhecem os nomes dos campos da API e os adaptam para os modelos da interface, como `titulo` para `title` e `deveAlterarSenha` para `mustChangePassword`. Listagens paginadas interpretam `items`, `page`, `pageSize` e `totalItems`. Formulários de arquivos enviam `FormData` e downloads usam resposta binária. Confira as [rotas e contratos](api.md) ao alterar serviços.
 
+## Categorias de avisos
+
+Em **Gerenciamento > Administração > Comunicação**, a seção **Categorias de avisos** aparece para sessões com a permissão administrativa correspondente. A lista inclui categorias ativas e inativas. O administrador pode criar, renomear, desativar e reativar categorias. A exclusão pede confirmação e, se o banco bloquear a operação por uma referência, a interface orienta a desativação. [Contrato da API](api.md#categorias-de-avisos)
+
 ## GMUD
 
 As telas ficam em `src/pages/Gmud/`: `GmudList`, `GmudForm` e `GmudDetail`, com estilos compartilhados em `Gmud.module.css` e peças comuns (selos de status e lista de regras) em `GmudParts.tsx`. O serviço é [`gmudService.ts`](../RapidWiki.Frontend/src/services/gmudService.ts), os tipos estão em `src/types/Gmud.ts` e os rótulos e conversões de data em `src/lib/gmud.ts`. Os tipos mantêm os nomes de campo da API, porque o módulo inteiro usa o vocabulário do processo. O fluxo e as regras estão no [guia de GMUD](gmud.md).
@@ -95,7 +99,7 @@ O menu **Exportar** aparece na leitura e na edição. O frontend usa o cliente A
 
 O sino do layout autenticado mostra o contador e uma prévia de cinco entregas. **Ver histórico** abre `/notifications`, com páginas de 20 itens. Uma entrega pode ser marcada individualmente ou pela ação **Marcar todas como lidas**. Para abrir o recurso, a SPA solicita a rota autorizada no momento do clique e navega somente após o servidor concluir a leitura.
 
-`NotificationsProvider` mantém a conexão SignalR e atualiza a consulta ao receber o evento, ao conectar ou reconectar, ao voltar ao aplicativo e a cada 30 segundos enquanto a aba está visível. O estado vem da API. A leitura da central é independente da confirmação de ciência. [Contrato da API](api.md#central-de-notificações)
+`NotificationsProvider` mantém a conexão SignalR e atualiza a consulta ao receber o evento, ao conectar ou reconectar, ao voltar ao aplicativo e a cada 30 segundos enquanto a aba está visível. Com o sino fechado, a API consulta somente o contador. A prévia é carregada ao abrir o sino. O estado vem da API. A leitura da central é independente da confirmação de ciência. [Contrato da API](api.md#central-de-notificações)
 
 ## Notificações
 

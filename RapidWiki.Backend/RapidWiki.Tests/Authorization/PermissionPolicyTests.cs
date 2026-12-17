@@ -15,7 +15,7 @@ namespace RapidWiki.Tests.Authorization;
 public sealed class PermissionPolicyTests
 {
     // Matriz de acesso observada antes da introdução do catálogo.
-    private static readonly (string Verbo, string Rota, string Acesso, string? Chave)[] LegacyEndpoints =
+    private static readonly (string Verbo, string Rota, string Acesso, string? Chave)[] ExpectedEndpoints =
     [
         ("POST", "app/v1/arquivo/upload_image", "Sessao", "arquivos.enviar-imagem"),
         ("GET", "app/v1/arquivo/image/{fileName}", "Sessao", "arquivos.consultar-imagem"),
@@ -37,6 +37,12 @@ public sealed class PermissionPolicyTests
         ("PUT", "app/v1/auth/update_user", "Admin", "administracao.atualizar-usuario"),
         ("PUT", "app/v1/auth/update_user_status", "Admin", "administracao.alterar-status-usuario"),
         ("GET", "app/v1/auth/get_users", "Admin", "administracao.listar-usuarios"),
+        ("GET", "app/v1/administracao/categorias-avisos", "Admin", Permissions.Administracao.GerenciarCategoriasAvisos),
+        ("GET", "app/v1/administracao/categorias-avisos/{id:guid}", "Admin", Permissions.Administracao.GerenciarCategoriasAvisos),
+        ("POST", "app/v1/administracao/categorias-avisos", "Admin", Permissions.Administracao.GerenciarCategoriasAvisos),
+        ("PUT", "app/v1/administracao/categorias-avisos/{id:guid}", "Admin", Permissions.Administracao.GerenciarCategoriasAvisos),
+        ("PUT", "app/v1/administracao/categorias-avisos/{id:guid}/status", "Admin", Permissions.Administracao.GerenciarCategoriasAvisos),
+        ("DELETE", "app/v1/administracao/categorias-avisos/{id:guid}", "Admin", Permissions.Administracao.GerenciarCategoriasAvisos),
         ("POST", "app/v1/departamento/create_departamento", "Admin", "departamentos.criar"),
         ("GET", "app/v1/departamento/get_all_departamentos", "Sessao", "departamentos.listar"),
         ("GET", "app/v1/departamento/favoritos", "Sessao", "departamentos.listar-favoritos"),
@@ -101,7 +107,7 @@ public sealed class PermissionPolicyTests
     ];
 
     [Fact]
-    public async Task PoliticasDeEndpointsPreservamMatrizLegada()
+    public async Task PoliticasDeEndpointsPreservamMatrizDeAcesso()
     {
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddControllers().AddApplicationPart(typeof(AuthController).Assembly);
@@ -120,11 +126,11 @@ public sealed class PermissionPolicyTests
                 return (verbo, endpoint.RoutePattern.RawText!.TrimStart('/'));
             });
 
-        Assert.Equal(LegacyEndpoints.Length + NotificationEndpoints.Length, endpoints.Count);
+        Assert.Equal(ExpectedEndpoints.Length + NotificationEndpoints.Length, endpoints.Count);
         var provider = app.Services.GetRequiredService<IAuthorizationPolicyProvider>();
         using var scope = app.Services.CreateScope();
         var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
-        foreach (var (verbo, rota, acesso, chave) in LegacyEndpoints)
+        foreach (var (verbo, rota, acesso, chave) in ExpectedEndpoints)
         {
             var endpoint = endpoints[(verbo, rota)];
             var metadata = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>();
@@ -174,7 +180,6 @@ public sealed class PermissionPolicyTests
             Permissions.Comunicacao.ConfirmarCiencia,
             Permissions.Comunicacao.ConsultarIndicadoresCiencia,
             Permissions.Comunicacao.ConsultarVersoesAviso,
-            Permissions.Administracao.GerenciarCategoriasAvisos,
             Permissions.Administracao.GerenciarTiposGmud,
             Permissions.Administracao.GerenciarAmbientesGmud,
             Permissions.Administracao.GerenciarImpactosGmud,

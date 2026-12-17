@@ -21,6 +21,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
     public DbSet<ProcedimentoRascunho> ProcedimentosRascunhos { get; set; }
     public DbSet<Arquivo> Arquivos { get; set; }
     public DbSet<Gmud> Gmuds { get; set; }
+    public DbSet<CategoriaAviso> CategoriasAvisos { get; set; }
 
     public DbSet<MapaMental> MapasMentais { get; set; }
     public DbSet<MapaMentalRascunho> MapasMentaisRascunhos { get; set; }
@@ -92,6 +93,15 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
             .HasMany(a => a.Departamentos)
             .WithMany(d => d.Arquivos)
             .UsingEntity(j => j.ToTable("ArquivosDepartamentos"));
+
+        modelBuilder.Entity<CategoriaAviso>(categoria =>
+        {
+            categoria.Property(c => c.Id).ValueGeneratedNever();
+            categoria.Property(c => c.Nome).HasMaxLength(CategoriaAviso.TamanhoMaximoNome)
+                .UseCollation("utf8mb4_unicode_ci").IsConcurrencyToken();
+            categoria.Property(c => c.Ativa).IsConcurrencyToken();
+            categoria.HasIndex(c => c.Nome).IsUnique();
+        });
 
         ConfigurarGmud(modelBuilder);
     }

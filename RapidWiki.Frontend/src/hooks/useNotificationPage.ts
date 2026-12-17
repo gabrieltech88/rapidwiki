@@ -9,14 +9,14 @@ type Result = { data: NotificationPage; error?: never } | { data?: never; error:
 
 export function useNotificationPage(page: number, size: number, enabled = true) {
     const { revision } = useNotifications();
-    const [snapshot, setSnapshot] = useState<{ page: number; revision: number; result: Result }>();
+    const [snapshot, setSnapshot] = useState<{ page: number; size: number; revision: number; result: Result }>();
 
     useEffect(() => {
         if (!enabled) return;
         const controller = new AbortController();
         void listNotifications(page, size, controller.signal).then(
             (data) => {
-                if (!controller.signal.aborted) setSnapshot({ page, revision, result: { data } });
+                if (!controller.signal.aborted) setSnapshot({ page, size, revision, result: { data } });
             },
             (error: unknown) => {
                 if (controller.signal.aborted) return;
@@ -24,12 +24,12 @@ export function useNotificationPage(page: number, size: number, enabled = true) 
                 const message = status === 401 || status === 403
                     ? "A sessão não tem acesso à central de notificações."
                     : "Não foi possível carregar as notificações.";
-                setSnapshot({ page, revision, result: { error: message } });
+                setSnapshot({ page, size, revision, result: { error: message } });
             },
         );
         return () => controller.abort();
     }, [enabled, page, size, revision]);
 
-    const current = enabled && snapshot?.page === page && snapshot.revision === revision ? snapshot : undefined;
+    const current = enabled && snapshot?.page === page && snapshot.size === size && snapshot.revision === revision ? snapshot : undefined;
     return { data: current?.result.data, error: current?.result.error };
 }

@@ -126,6 +126,72 @@ public sealed class NotificationCenterTests(GmudMySqlFixture fixture) : IClassFi
     }
 
     [MySqlGmudFact]
+    public async Task CounterAndHistoryRevalidateOnlyRelevantResourcesInALargeInbox()
+    {
+        var setup = await SeedAsync();
+        var now = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        var read = Enumerable.Range(0, 256)
+            .Select(_ => new Queued(Guid.NewGuid(), Guid.NewGuid()))
+            .OrderByDescending(row => row.Id).ToArray();
+        var allowedUnread = Guid.NewGuid();
+        var deniedUnread = Guid.NewGuid();
+        setup.Policy.Hidden.TryAdd(deniedUnread, 0);
+
+        await using (var db = fixture.AbrirContexto())
+        {
+            foreach (var row in read.Take(80))
+                setup.Policy.Hidden.TryAdd(row.Resource, 0);
+            foreach (var row in read)
+                AddDelivery(db, row.Id, row.Resource, now, "test", setup.Reader, readAt: now);
+
+            for (var i = 0; i < 3; i++)
+                AddDelivery(db, Guid.NewGuid(), allowedUnread, now.AddMinutes(-1), "test", setup.Reader);
+            for (var i = 0; i < 2; i++)
+                AddDelivery(db, Guid.NewGuid(), deniedUnread, now.AddMinutes(-1), "test", setup.Reader);
+            AddDelivery(db, Guid.NewGuid(), allowedUnread, now.AddMinutes(-1), "TEST", setup.Reader);
+            AddDelivery(db, Guid.NewGuid(), allowedUnread, now.AddMinutes(-1), "test", setup.Other);
+            await db.SaveChangesAsync();
+        }
+
+        await using var app = await StartAsync(setup.Policy);
+        using var reader = await LoginAsync(app, setup.Reader);
+        using var anonymous = Client(app, new CookieContainer());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(Route + "?size=0")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await reader.GetAsync(Route + "?page=2&size=0")).StatusCode);
+
+        var badge = await ListAsync(reader, "?size=0");
+        Assert.Empty(badge.Items);
+        Assert.False(badge.HasNext);
+        Assert.Equal(3, badge.UnreadCount);
+        Assert.Equal(2, setup.Policy.Checks);
+
+        var page = await ListAsync(reader, "?page=2&size=5");
+        Assert.Equal(read.Skip(85).Take(5).Select(row => row.Id), page.Items.Select(row => row.Id));
+        Assert.True(page.HasNext);
+        Assert.Equal(3, page.UnreadCount);
+        Assert.Equal(2 + 2 + 91, setup.Policy.Checks);
+
+        setup.Policy.Hidden.TryAdd(allowedUnread, 0);
+        Assert.Equal(0, (await ListAsync(reader, "?size=0")).UnreadCount);
+
+        void AddDelivery(RapidWikiDbContext db, Guid eventId, Guid resourceId, DateTime date,
+            string kind, Guid audience, DateTime? readAt = null)
+        {
+            db.Add(new OutboxEvent
+            {
+                Id = eventId, CreatedAt = date, Expanded = true, ResourceKind = kind,
+                ResourceId = resourceId, UserId = audience, Internal = true,
+                Subject = Content.Subject, Text = Content.Text
+            });
+            db.Add(new CommunicationDelivery
+            {
+                EventId = eventId, UserId = setup.Reader, Channel = CommunicationChannel.Internal,
+                Status = DeliveryStatus.Delivered, NextAttemptAt = date, ReadAt = readAt
+            });
+        }
+    }
+
+    [MySqlGmudFact]
     public async Task HubSignalsAfterCommitAndRechecksConnectionAccessIncludingSignOutAndStamp()
     {
         var setup = await SeedAsync();
@@ -480,10 +546,15 @@ public sealed class NotificationCenterTests(GmudMySqlFixture fixture) : IClassFi
 
     private sealed class ResourcePolicy(string kind) : ICommunicationResourceAccess
     {
+        private int _checks;
+        public int Checks => Volatile.Read(ref _checks);
         public ConcurrentDictionary<Guid, byte> Hidden { get; } = new();
         public string ResourceKind => kind;
-        public Task<bool> CanReadAsync(Guid userId, Guid resourceId, CancellationToken cancellationToken) =>
-            Task.FromResult(!Hidden.ContainsKey(resourceId));
+        public Task<bool> CanReadAsync(Guid userId, Guid resourceId, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _checks);
+            return Task.FromResult(!Hidden.ContainsKey(resourceId));
+        }
         public string GetNotificationPath(Guid resourceId) =>
             kind == "unsafe" ? "//example.test" : $"/test-resource/{resourceId}";
     }

@@ -56,7 +56,7 @@ internal static class CommunicationPersistence
             entity.ToTable("CommunicationDeliveries");
             entity.HasKey(item => new { item.EventId, item.UserId, item.Channel });
             entity.HasIndex(item => new { item.Status, item.NextAttemptAt });
-            entity.HasIndex(item => new { item.UserId, item.Channel, item.Status });
+            entity.HasIndex(item => new { item.UserId, item.Channel, item.Status, item.ReadAt });
             entity.HasOne<OutboxEvent>().WithMany().HasForeignKey(item => item.EventId);
         });
     }

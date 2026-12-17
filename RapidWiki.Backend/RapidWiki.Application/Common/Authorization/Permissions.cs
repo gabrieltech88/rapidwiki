@@ -134,6 +134,7 @@ public static class Permissions
         Administracao.ListarRoles, Administracao.EditarRole, Arquivos.Excluir,
                 Administracao.CriarRole, Administracao.CriarUsuario, Administracao.ConsultarPoliticaSenha,
                 Administracao.AtualizarUsuario, Administracao.AlterarStatusUsuario, Administracao.ListarUsuarios,
+                Administracao.GerenciarCategoriasAvisos,
                 Departamentos.Criar, Departamentos.Atualizar, Departamentos.Excluir
     ];
 
@@ -150,7 +151,7 @@ public static class Permissions
 
     public static IReadOnlyList<string> Reservadas { get; } =
     [
-        Administracao.GerenciarCategoriasAvisos, Administracao.GerenciarTiposGmud,
+        Administracao.GerenciarTiposGmud,
                 Administracao.GerenciarAmbientesGmud, Administracao.GerenciarImpactosGmud, Administracao.ConsultarAuditoria,
                 Comunicacao.ConsultarAvisos, Comunicacao.CriarAviso, Comunicacao.AtualizarAviso, Comunicacao.PublicarAviso,
                 Comunicacao.AgendarAviso, Comunicacao.FixarAviso, Comunicacao.ConfirmarCiencia,
