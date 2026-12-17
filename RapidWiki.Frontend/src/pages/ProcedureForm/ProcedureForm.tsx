@@ -91,6 +91,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
 
     const [nivelMinimo, setNivelMinimo] = useState(0);
     const [initialDepartments, setInitialDepartments] = useState<Department[]>([]);
+    const [approvalOnly, setApprovalOnly] = useState(false);
     const [version, setVersion] = useState<number>();
     const [refresh, setRefresh] = useState(0);
     const reload = () => setRefresh(value => value + 1);
@@ -222,6 +223,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                     }
 
                     setVersion(procedure.version);
+                    setApprovalOnly(procedure.approvalOnly === true);
                     setInitialDepartments(procedure.departments);
                     const content = parseTiptapJson(procedure.content);
                     initialForm = {
@@ -511,7 +513,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
             disabled={isDirty || saving} onVersion={setVersion} reload={reload} />
     );
 
-    if (!canManageProcedure) {
+    if (!canManageProcedure || approvalOnly) {
         return <div className={styles.page}>
             <Link to="/procedures/drafts">Voltar aos rascunhos</Link>
             <h1>{form.title}</h1>

@@ -21,8 +21,13 @@ internal abstract class ProcedimentoNotificationAccess(IProcedimentoAprovacaoRep
             return (await procedimentos.GetByIdByUserAsync(resourceId, perfil, ct))?.Status == StatusProcedimento.Publicado;
 
         var procedimento = await procedimentos.GetByIdForUpdateAsync(resourceId, perfil, ct);
-        return procedimento is not null &&
-            (procedimento.Rascunho is null || await rascunhos.GetByProcedimentoIdByUserAsync(resourceId, perfil, ct) is not null);
+        if (procedimento is not null &&
+            (procedimento.Rascunho is null || await rascunhos.GetByProcedimentoIdByUserAsync(resourceId, perfil, ct) is not null))
+            return true;
+
+        return perfil.Nivel == ContentAccess.Gestor &&
+            await acesso.AcessoAsync(userId, Permissions.Procedimentos.Aprovar, ct) == perfil &&
+            await rascunhos.ObterParaAprovacaoAsync(resourceId, perfil, ct) is not null;
     }
 
     public string GetNotificationPath(Guid resourceId) =>

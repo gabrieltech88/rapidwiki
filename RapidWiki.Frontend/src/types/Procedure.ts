@@ -30,6 +30,7 @@ export interface Procedure {
 
 export interface ProcedureDetails extends Procedure {
     version?: number;
+    approvalOnly?: boolean;
     departments: Department[];
 
     createdAt: string;

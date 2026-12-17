@@ -118,28 +118,38 @@ public sealed class ProcedimentoAprovacaoHandler(ICurrentUser usuario, IProcedim
         if (permissao is not null && await aprovacoes.AcessoAsync(acesso.Id, permissao, ct) != acesso)
             throw new UnauthorizedAccessException("A permissão atual não permite operar esta revisão.");
 
-        var procedimento = await procedimentos.GetByIdForUpdateAsync(id, acesso, ct)
-            ?? throw new KeyNotFoundException("Procedimento não encontrado.");
-        var rascunho = procedimento.Rascunho;
-        if (rascunho is not null && await rascunhos.GetByProcedimentoIdByUserAsync(id, acesso, ct) is null)
-            throw new KeyNotFoundException("Rascunho não encontrado.");
+        var procedimento = await procedimentos.GetByIdForUpdateAsync(id, acesso, ct);
+        var rascunho = procedimento?.Rascunho;
+        var somenteAprovacao = procedimento is null ||
+            rascunho is not null && await rascunhos.GetByProcedimentoIdByUserAsync(id, acesso, ct) is null;
+        if (somenteAprovacao)
+        {
+            if (permissao == Permissions.Procedimentos.Atualizar ||
+                !usuario.HasPermission(Permissions.Procedimentos.Aprovar) ||
+                !usuario.HasPermission(Permissions.Procedimentos.ConsultarEdicao) ||
+                await rascunhos.ObterParaAprovacaoAsync(id, acesso, ct) is not { } revisao)
+                throw new KeyNotFoundException("Procedimento ou revisão indisponível.");
+
+            rascunho = revisao;
+            procedimento = revisao.Procedimento;
+        }
+        if (procedimento is null)
+            throw new KeyNotFoundException("Procedimento não encontrado.");
 
         var temRascunho = rascunho is not null || procedimento.Status == StatusProcedimento.Rascunho;
         var departamentosDaRevisao = temRascunho ? (rascunho?.Departamentos ?? procedimento.Departamentos).ToArray() : [];
         if (!temRascunho)
-            return new(procedimento, rascunho, departamentosDaRevisao, null, new Dictionary<Guid, GestorDaRevisao>(), false);
+            return new(procedimento, rascunho, departamentosDaRevisao, null, new Dictionary<Guid, GestorDaRevisao>(), false, false);
 
         var escopo = acesso.Global ? null : (await departamentos.GetByUserAsync(acesso.Id, false, ct))
             .Select(d => d.Id).ToHashSet();
         var ids = departamentosDaRevisao.Select(d => d.Id).ToHashSet();
-        var oficiais = procedimento.Departamentos.Select(d => d.Id).ToHashSet();
-        var gestores = (await aprovacoes.GestoresAsync(ids.Union(oficiais).ToArray(), ct))
-            .Where(g => g.Departamentos.Overlaps(ids) && g.Departamentos.Overlaps(oficiais) &&
-                new ContentAccess(g.UsuarioId, ContentAccess.Gestor).PodeEditarConteudo(procedimento))
+        var gestores = (await aprovacoes.GestoresAsync(ids, ct))
+            .Where(g => new ContentAccess(g.UsuarioId, ContentAccess.Gestor).PodeEditarConteudo(procedimento))
             .ToDictionary(g => g.UsuarioId);
         return new(procedimento, rascunho, departamentosDaRevisao,
             await aprovacoes.ObterAsync(id, procedimento.Versao, ct), gestores,
-            acesso.PodeAlterarDepartamentos(escopo, procedimento.Departamentos, ids));
+            !somenteAprovacao && acesso.PodeAlterarDepartamentos(escopo, procedimento.Departamentos, ids), somenteAprovacao);
     }
 
     private EstadoAprovacaoProcedimento Projetar(Estado estado)
@@ -157,7 +167,7 @@ public sealed class ProcedimentoAprovacaoHandler(ICurrentUser usuario, IProcedim
             _ => SituacaoAprovacaoProcedimento.EmAprovacao
         };
 
-        var podeAtualizar = usuario.HasPermission(Permissions.Procedimentos.Atualizar);
+        var podeAtualizar = !estado.SomenteAprovacao && usuario.HasPermission(Permissions.Procedimentos.Atualizar);
         return new(estado.Procedimento.Versao, situacao, estado.Submissao?.Parecer, departamentos,
             podeAtualizar && situacao is SituacaoAprovacaoProcedimento.Rascunho or SituacaoAprovacaoProcedimento.Reprovada,
             situacao == SituacaoAprovacaoProcedimento.EmAprovacao && estado.Gestores.TryGetValue(usuario.Id, out var gestor) &&
@@ -181,5 +191,5 @@ public sealed class ProcedimentoAprovacaoHandler(ICurrentUser usuario, IProcedim
 
     private sealed record Estado(Procedimento Procedimento, ProcedimentoRascunho? Rascunho,
         Departamento[] Departamentos, ProcedimentoAprovacao? Submissao,
-        IReadOnlyDictionary<Guid, GestorDaRevisao> Gestores, bool PodeMudarDepartamentos);
+        IReadOnlyDictionary<Guid, GestorDaRevisao> Gestores, bool PodeMudarDepartamentos, bool SomenteAprovacao);
 }

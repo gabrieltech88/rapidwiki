@@ -47,6 +47,7 @@ interface GetProceduresResponse {
 
 
 interface GetProcedureByIdResponse {
+    somenteAprovacao?: boolean;
     versao?: number;
     id: string;
 
@@ -233,6 +234,7 @@ function mapProcedureDetails(
     return {
         id: procedure.id,
         version: procedure.versao,
+        approvalOnly: procedure.somenteAprovacao,
 
         title:
             procedure.titulo,

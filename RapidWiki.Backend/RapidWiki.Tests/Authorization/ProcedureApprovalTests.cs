@@ -126,10 +126,10 @@ public sealed class ProcedureApprovalTests(GmudMySqlFixture mysql) : IClassFixtu
         autor.Departamentos.Add(b);
         var gestorA = ContentAccessTests.AdicionarPerfil(db, "Autor da revisão", "gestor", a);
         var gestorB = ContentAccessTests.AdicionarPerfil(db, "Gestor da revisão B", "gestor", b);
-        var leitor = ContentAccessTests.AdicionarPerfil(db, "Leitura da versão vigente", "leitor", b);
+        var leitor = ContentAccessTests.AdicionarPerfil(db, "Leitura da versão vigente", "leitor", a);
         var admin = ContentAccessTests.AdicionarPerfil(db, "Admin", "admin");
         var procedimento = new Procedimento("Versão vigente", autor.Id, autor, StatusProcedimento.Publicado,
-            "Descrição", [a, b], "Corpo vigente") { NivelAutor = ContentAccess.Editor };
+            "Descrição", [a], "Corpo vigente") { NivelAutor = ContentAccess.Editor };
         db.Add(procedimento);
         await db.SaveChangesAsync();
 
@@ -147,6 +147,9 @@ public sealed class ProcedureApprovalTests(GmudMySqlFixture mysql) : IClassFixtu
                 id, titulo = "Revisão do gestor", descricao = "Descrição",
                 departamentosIds = new[] { a.Id, b.Id }, conteudo = "Corpo revisado", status = 0
             };
+            Identificar(client, autor);
+            using var adicionou = await client.PutAsJsonAsync(atualizar, edicao with { conteudo = "Departamento B adicionado" });
+            Assert.Equal(HttpStatusCode.OK, adicionou.StatusCode);
             Identificar(client, gestorA);
             using var publicacaoDireta = await client.PutAsJsonAsync(atualizar, edicao with { status = 1 });
             Assert.Equal(HttpStatusCode.Forbidden, publicacaoDireta.StatusCode);
@@ -157,7 +160,36 @@ public sealed class ProcedureApprovalTests(GmudMySqlFixture mysql) : IClassFixtu
             Assert.False(enviado.PodePublicar);
 
             Identificar(client, gestorB);
-            var aprovado = await Decidir(client, url, enviado, true);
+            using var originalBloqueado = await client.GetAsync(publicado);
+            Assert.Equal(HttpStatusCode.NotFound, originalBloqueado.StatusCode);
+            using var pdfBloqueado = await client.GetAsync($"/app/v1/procedimento/{id}/pdf");
+            Assert.Equal(HttpStatusCode.NotFound, pdfBloqueado.StatusCode);
+            var visibilidade = $"/app/v1/conteudo/procedimentos/{id}/visibilidade";
+            Identificar(client, admin);
+            using var restringiu = await client.PutAsJsonAsync(visibilidade, new { nivelMinimo = ContentAccess.Admin });
+            Assert.Equal(HttpStatusCode.OK, restringiu.StatusCode);
+            Identificar(client, gestorB);
+            using var revisaoRestrita = await client.GetAsync($"/app/v1/procedimento/get_procedimento_for_edit/{id}");
+            Assert.Equal(HttpStatusCode.NotFound, revisaoRestrita.StatusCode);
+            using var decisaoRestrita = await client.PostAsJsonAsync(url + "/decisao", new { enviado.Versao, aprovar = true });
+            Assert.Equal(HttpStatusCode.NotFound, decisaoRestrita.StatusCode);
+
+            Identificar(client, admin);
+            using var restaurou = await client.PutAsJsonAsync(visibilidade, new { nivelMinimo = ContentAccess.Leitor });
+            Assert.Equal(HttpStatusCode.OK, restaurou.StatusCode);
+            Identificar(client, gestorB);
+            var revisao = await client.GetFromJsonAsync<RapidWiki.Application.GetProcedimentoById.GetProcedimentoByIdResult>(
+                $"/app/v1/procedimento/get_procedimento_for_edit/{id}", Json);
+            Assert.NotNull(revisao);
+            Assert.True(revisao.SomenteAprovacao);
+            Assert.Equal(edicao.conteudo, revisao.Conteudo);
+            using var editarBloqueado = await client.PutAsJsonAsync(atualizar, edicao);
+            Assert.Equal(HttpStatusCode.NotFound, editarBloqueado.StatusCode);
+
+            var estadoGestorB = await Consultar(client, url);
+            Assert.True(estadoGestorB.PodeDecidir);
+            Assert.False(estadoGestorB.PodePublicar);
+            var aprovado = await Decidir(client, url, estadoGestorB, true);
             Assert.Equal(SituacaoAprovacaoProcedimento.Aprovada, aprovado.Situacao);
 
             Identificar(client, gestorA);
@@ -165,6 +197,7 @@ public sealed class ProcedureApprovalTests(GmudMySqlFixture mysql) : IClassFixtu
             Assert.Equal(HttpStatusCode.OK, alterada.StatusCode);
             var atual = await Consultar(client, url);
             Assert.Equal(SituacaoAprovacaoProcedimento.Rascunho, atual.Situacao);
+            Identificar(client, autor);
             using var tentativa = await client.PostAsJsonAsync(url + "/publicar", new { atual.Versao });
             Assert.Equal(HttpStatusCode.Conflict, tentativa.StatusCode);
             Identificar(client, leitor);
