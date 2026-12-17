@@ -22,6 +22,10 @@ export interface TrafficPoint {
     requests: number;
     clientErrors: number;
     serverErrors: number;
+    averageCpuPercent: number | null;
+    averageMemoryMiB: number | null;
+    averageMs: number | null;
+    p95Ms: number | null;
 }
 
 export interface ApiHealthSnapshot {

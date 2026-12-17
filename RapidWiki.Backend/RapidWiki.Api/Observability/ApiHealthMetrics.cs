@@ -81,34 +81,36 @@ public sealed class ApiHealthMetrics(TimeProvider clock)
 
             for (var number = first; number <= last; number++)
             {
-                var requests = 0L;
-                var clientErrors = 0L;
-                var serverErrors = 0L;
-
-                if (_buckets[number % BucketCount] is { } bucket && bucket.Number == number)
+                var at = DateTimeOffset.FromUnixTimeSeconds(number * BucketSeconds);
+                if (_buckets[number % BucketCount] is not { } bucket || bucket.Number != number)
                 {
-                    foreach (var (key, counts) in bucket.Endpoints)
-                    {
-                        if (!endpoints.TryGetValue(key, out var aggregate))
-                            endpoints.Add(key, aggregate = new EndpointCounters());
-
-                        aggregate.Timing.Merge(counts.Timing);
-                        foreach (var (status, count) in counts.StatusCodes)
-                            aggregate.AddStatus(status, count);
-
-                        requests += counts.Timing.Requests;
-                        clientErrors += counts.Timing.ClientErrors;
-                        serverErrors += counts.Timing.ServerErrors;
-                    }
-
-                    cpuTotal += bucket.CpuTotal;
-                    cpuSamples += bucket.CpuSamples;
-                    memoryTotal += bucket.MemoryTotal;
-                    memorySamples += bucket.MemorySamples;
+                    history.Add(new TrafficPoint(at, 0, 0, 0, null, null, null, null));
+                    continue;
                 }
 
-                history.Add(new TrafficPoint(DateTimeOffset.FromUnixTimeSeconds(number * BucketSeconds),
-                    requests, clientErrors, serverErrors));
+                var interval = new RequestCounters();
+
+                foreach (var (key, counts) in bucket.Endpoints)
+                {
+                    if (!endpoints.TryGetValue(key, out var aggregate))
+                        endpoints.Add(key, aggregate = new EndpointCounters());
+
+                    aggregate.Timing.Merge(counts.Timing);
+                    foreach (var (status, count) in counts.StatusCodes)
+                        aggregate.AddStatus(status, count);
+
+                    interval.Merge(counts.Timing);
+                }
+
+                cpuTotal += bucket.CpuTotal;
+                cpuSamples += bucket.CpuSamples;
+                memoryTotal += bucket.MemoryTotal;
+                memorySamples += bucket.MemorySamples;
+
+                var summary = interval.Summarize();
+                history.Add(new TrafficPoint(at, summary.Requests, summary.ClientErrors, summary.ServerErrors,
+                    Average(bucket.CpuTotal, bucket.CpuSamples), Average(bucket.MemoryTotal, bucket.MemorySamples),
+                    summary.AverageMs, summary.P95Ms));
             }
 
             latest = _latest;

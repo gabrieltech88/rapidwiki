@@ -17,4 +17,6 @@ public sealed record RequestSummary(long Requests, long ClientErrors, long Serve
 public sealed record EndpointHealth(
     string Method, string Route, RequestSummary Summary, IReadOnlyDictionary<int, long> StatusCodes);
 
-public sealed record TrafficPoint(DateTimeOffset From, long Requests, long ClientErrors, long ServerErrors);
+public sealed record TrafficPoint(
+    DateTimeOffset From, long Requests, long ClientErrors, long ServerErrors,
+    double? AverageCpuPercent, double? AverageMemoryMiB, double? AverageMs, double? P95Ms);

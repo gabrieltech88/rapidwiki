@@ -147,3 +147,17 @@
 .statusCode { display: inline-block; white-space: nowrap; margin-right: 8px; }
 
 .errorNotice { border-inline-start: 3px solid var(--color-danger); }
+
+.metricColumns { gap: 0; }
+
+.metricColumn {
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+    min-width: 0;
+}
+
+.metricColumn span { flex: 1; }
+.metricBar { background: var(--color-special); }
+.metricPrimary { color: var(--color-primary); }
+.metricSecondary { color: var(--color-special); }
