@@ -53,6 +53,22 @@ Os perfis de lançamento são usados no desenvolvimento com `dotnet run`. Em pro
 
 Consulte [Desenvolvimento](development.md#configurar-a-api) para o significado das chaves e [Backend](backend.md#imagens-e-arquivos) para a relação entre arquivos e metadados.
 
+## Logs diários da API e dos workers
+
+O Serilog grava um objeto JSON por linha em `/var/lib/rapidwiki/logs/rapidwiki-AAAA-MM-DD.log` e mantém a saída no console, coletada pelo journal do systemd. A data no nome usa o fuso horário local do serviço. A primeira entrada de cada data cria o arquivo correspondente e as entradas seguintes são acrescentadas ao mesmo arquivo. A aplicação preserva os arquivos de todas as datas e o mantenedor é responsável pela limpeza após 30 dias.
+
+Antes de uma publicação autorizada, confira `User=` e `Group=` na unidade `rapidwiki.service`. O exemplo usa `www-data` como usuário e grupo. Garanta também a travessia dos diretórios pai pela conta do serviço e a escrita no caminho caso a unidade restrinja o sistema de arquivos.
+
+```sh
+sudo install -d -m 0700 -o www-data -g www-data /var/lib/rapidwiki/logs
+```
+
+A API cria os arquivos com modo `0600` em Linux. Para diretórios e arquivos já existentes, confira o proprietário e as permissões em disco. Se precisar configurar outro diretório, defina `Logging__Directory` no arquivo de ambiente do serviço. Use um caminho persistente fora de `publish`.
+
+Os eventos de requisição incluem método, template de rota, código HTTP, duração e identificador de correlação da API. As falhas incluem o tipo da exceção. Preserve o uso de templates e propriedades seguros nos logs de aplicação. Mantenha senhas, tokens, cookies, corpos, query strings, dados pessoais e segredos fora dos eventos.
+
+Use `journalctl -u rapidwiki.service` para investigar falhas de gravação. A API e os workers continuam atendendo com logs no console. A gravação em arquivo é tentada novamente após um minuto, quando chega outro evento.
+
 ## Atualização e rollback
 
 O repositório documenta a geração dos artefatos. A instalação no servidor, os passos associados ao `rapidwiki.service` e o rollback dependem de confirmação com o responsável pela operação. Antes de uma atualização autorizada, confirme a versão, os artefatos dos dois projetos e o impacto de migrations no MySQL. Um retorno dos binários à versão anterior não reverte automaticamente as migrations aplicadas no início da execução.

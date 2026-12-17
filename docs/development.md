@@ -14,6 +14,7 @@ A partir da raiz do monorepo, copie o [modelo](../RapidWiki.Backend/RapidWiki.Ap
 | Chave da API | Variável equivalente | Valor esperado |
 | --- | --- | --- |
 | `ConnectionStrings:DefaultConnection` | `ConnectionStrings__DefaultConnection` | Conexão da instância MySQL dedicada a desenvolvimento |
+| `Logging:Directory` | `Logging__Directory` | Diretório dos logs diários. Em `Development`, o padrão é `logs` na raiz de conteúdo da API. Caminhos relativos usam essa mesma base. |
 | `Storage:ImagesPath` | `Storage__ImagesPath` | Diretório gravável para imagens do editor |
 | `Storage:FilesPath` | `Storage__FilesPath` | Diretório gravável para arquivos de departamentos |
 | `Seed:AdminName` | `Seed__AdminName` | Nome fictício do administrador local |
