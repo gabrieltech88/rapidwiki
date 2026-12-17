@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RapidWiki.Application.Communication;
 using RapidWiki.Application.Interfaces;
+using RapidWiki.Application.Gmuds;
 using RapidWiki.Infrastructure.Persistence;
 
 namespace RapidWiki.Infrastructure.Communication;
@@ -57,7 +58,9 @@ internal sealed class CommunicationStore(RapidWikiDbContext db, ICurrentUser cur
                    ((channel == CommunicationChannel.Internal &&
                        db.UserRoles.Any(link => link.UserId == user.Id &&
                            db.Roles.Any(role => role.Id == link.RoleId && role.NormalizedName == "ADMIN"))) ||
-                    ((item.UserId == null || user.Id == item.UserId) &&
+                    (item.ExplicitAudience
+                        ? item.Targets.Any(target => target.UserId == user.Id)
+                        : (item.UserId == null || user.Id == item.UserId) &&
                      (item.DepartmentId == null || user.Departamentos.Any(d => d.Id == item.DepartmentId)) &&
                      ((item.RoleId == null && item.RoleLevel == null) ||
                       (from link in db.UserRoles
@@ -75,6 +78,33 @@ internal sealed class CommunicationStore(RapidWikiDbContext db, ICurrentUser cur
                        select role.Id).Any())))
                select new Recipient { EventId = item.Id, Id = user.Id, Email = account.Email };
     }
+
+    internal static void EnqueueExplicit(RapidWikiDbContext db, CommunicationResource resource,
+        CommunicationContent content, IEnumerable<Guid> targets, DateTime createdAt,
+        DateTime? availableAt = null, DateTime? expiresAt = null)
+    {
+        db.Set<OutboxEvent>().Add(new OutboxEvent
+        {
+            Id = Guid.NewGuid(),
+            CreatedAt = createdAt,
+            AvailableAt = availableAt,
+            ExpiresAt = expiresAt,
+            ResourceKind = resource.Kind,
+            ResourceId = resource.Id,
+            Subject = content.Subject,
+            Text = content.Text,
+            ExplicitAudience = true,
+            Internal = true,
+            Email = true,
+            Targets = targets.Distinct().Select(id => new CommunicationTarget { UserId = id }).ToList()
+        });
+    }
+
+    internal Task<bool> CanDeliverAsync(OutboxEvent item, Guid userId, CommunicationChannel channel, CancellationToken ct) =>
+        (item.Cancelled && (item.ResourceKind != GmudCommunication.ValidationKind || channel == CommunicationChannel.Email)) ||
+            item.ExpiresAt <= DateTime.UtcNow
+            ? Task.FromResult(false)
+            : FindPolicy(item.ResourceKind)?.CanDeliverAsync(userId, item.ResourceId, channel, ct) ?? Task.FromResult(false);
 
     internal Task<bool> CanReadAsync(OutboxEvent item, Guid userId, CancellationToken ct) =>
         CanReadAsync(item.ResourceKind, item.ResourceId, userId, ct);

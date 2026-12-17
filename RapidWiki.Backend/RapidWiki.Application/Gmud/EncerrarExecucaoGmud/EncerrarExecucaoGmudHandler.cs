@@ -25,13 +25,10 @@ public class EncerrarExecucaoGmudHandler : IRequestHandler<EncerrarExecucaoGmudR
 
     public async Task<Guid> Handle(EncerrarExecucaoGmudRequest request, CancellationToken cancellationToken)
     {
-        var gmud = await GmudSuporte.CarregarAsync(_gmudRepository, request.Id, cancellationToken);
-        var ator = await GmudSuporte.AtorAsync(_currentUser, _usuarioRepository);
-
-        gmud.EncerrarExecucao(ator, request.FimReal, request.Resultado, request.Observacoes);
-
-        await _gmudRepository.SalvarAsync(cancellationToken);
-
-        return gmud.Id;
+        return await _gmudRepository.ConfirmarTransicaoAsync(request.Id, async gmud =>
+        {
+            var ator = await GmudSuporte.AtorAsync(_currentUser, _usuarioRepository);
+            gmud.EncerrarExecucao(ator, request.FimReal, request.Resultado, request.Observacoes);
+        }, cancellationToken);
     }
 }

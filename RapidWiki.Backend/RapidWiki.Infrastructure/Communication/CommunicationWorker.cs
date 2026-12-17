@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RapidWiki.Application.Communication;
 using RapidWiki.Application.Interfaces;
+using RapidWiki.Application.Gmuds;
 using RapidWiki.Infrastructure.Persistence;
 using RapidWiki.Infrastructure.Services.PasswordRecovery;
 
@@ -46,8 +47,12 @@ internal sealed class CommunicationProcessor(RapidWikiDbContext db, Communicatio
     public async Task<bool> ExpandAsync(CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        var rows = await db.Set<OutboxEvent>().FromSqlRaw("""
-            SELECT * FROM CommunicationOutbox WHERE Expanded = FALSE
+        var now = DateTime.UtcNow;
+        var rows = await db.Set<OutboxEvent>().FromSqlInterpolated($"""
+            SELECT * FROM CommunicationOutbox
+            WHERE Expanded = FALSE AND (Cancelled = FALSE OR ResourceKind = {GmudCommunication.ValidationKind})
+              AND (AvailableAt IS NULL OR AvailableAt <= {now})
+              AND (ExpiresAt IS NULL OR ExpiresAt > {now})
             ORDER BY CreatedAt, Id LIMIT 1 FOR UPDATE SKIP LOCKED
             """).ToListAsync(ct);
 
@@ -94,7 +99,10 @@ internal sealed class CommunicationProcessor(RapidWikiDbContext db, Communicatio
         if (rows.SingleOrDefault() is not { } delivery)
             return false;
 
-        var item = await db.Set<OutboxEvent>().SingleAsync(message => message.Id == delivery.EventId, ct);
+        // Serialize cancellation with delivery while allowing different recipients of the same event.
+        var events = await db.Set<OutboxEvent>().FromSqlInterpolated(
+            $"SELECT * FROM CommunicationOutbox WHERE Id = {delivery.EventId} FOR SHARE").AsNoTracking().ToListAsync(ct);
+        var item = events.Single();
         delivery.Attempts++;
         try
         {
@@ -131,7 +139,7 @@ internal sealed class CommunicationProcessor(RapidWikiDbContext db, Communicatio
 
     private async Task<DeliveryStatus> DeliverAsync(OutboxEvent item, CommunicationDelivery delivery, CancellationToken ct)
     {
-        if (!await store.CanReadAsync(item, delivery.UserId, ct))
+        if (!await store.CanDeliverAsync(item, delivery.UserId, delivery.Channel, ct))
             return DeliveryStatus.Suppressed;
 
         var recipient = await store.Recipients(store.Events(item.Id), delivery.Channel, delivery.UserId).SingleOrDefaultAsync(ct);

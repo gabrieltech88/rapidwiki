@@ -173,7 +173,7 @@ public sealed class GmudConcorrenciaTests(GmudMySqlFixture banco) : IClassFixtur
     private static Task<Guid> EnviarAsync(RapidWikiDbContext db, Guid id)
     {
         var sessao = new AtorDaSessao(Solicitante);
-        return new EnviarGmudHandler(sessao, new GmudRepository(db), new CommunicationStore(db, sessao, []))
+        return new EnviarGmudHandler(sessao, new GmudRepository(db))
             .Handle(new(id), CancellationToken.None);
     }
 

@@ -1046,11 +1046,30 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("CommunicationDeliveries", (string)null);
                 });
 
+            modelBuilder.Entity("RapidWiki.Infrastructure.Communication.CommunicationTarget", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("EventId", "UserId");
+
+                    b.ToTable("CommunicationTargets", (string)null);
+                });
+
             modelBuilder.Entity("RapidWiki.Infrastructure.Communication.OutboxEvent", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("AvailableAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("Cancelled")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -1062,6 +1081,12 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasColumnType("tinyint(1)");
 
                     b.Property<bool>("Expanded")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("ExplicitAudience")
                         .HasColumnType("tinyint(1)");
 
                     b.Property<bool>("Internal")
@@ -1096,7 +1121,9 @@ namespace RapidWiki.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Expanded", "CreatedAt");
+                    b.HasIndex("ResourceKind", "ResourceId");
+
+                    b.HasIndex("Expanded", "Cancelled", "AvailableAt");
 
                     b.ToTable("CommunicationOutbox", (string)null);
                 });
@@ -1528,6 +1555,15 @@ namespace RapidWiki.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RapidWiki.Infrastructure.Communication.CommunicationTarget", b =>
+                {
+                    b.HasOne("RapidWiki.Infrastructure.Communication.OutboxEvent", null)
+                        .WithMany("Targets")
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.Gmud", b =>
                 {
                     b.Navigation("Comunicacoes");
@@ -1565,6 +1601,11 @@ namespace RapidWiki.Infrastructure.Migrations
             modelBuilder.Entity("RapidWiki.Domain.Entities.Usuario", b =>
                 {
                     b.Navigation("Procedimentos");
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Communication.OutboxEvent", b =>
+                {
+                    b.Navigation("Targets");
                 });
 #pragma warning restore 612, 618
         }
