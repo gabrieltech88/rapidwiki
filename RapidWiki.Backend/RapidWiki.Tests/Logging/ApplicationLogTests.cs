@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using RapidWiki.Api.Logging;
+using RapidWiki.Api.Observability;
 using Serilog;
 using Serilog.Events;
 using Serilog.Formatting.Json;
@@ -25,6 +26,7 @@ public sealed class ApplicationLogTests : IDisposable
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddSerilog(log);
+        builder.Services.AddSingleton(new ApiHealthMetrics(TimeProvider.System));
         builder.Services.AddHostedService<FailingWorker>();
         builder.Services.Configure<HostOptions>(options =>
             options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);

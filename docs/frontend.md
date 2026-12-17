@@ -61,6 +61,10 @@ O catálogo usa `useToast` para informar o sucesso ou a falha ao favoritar ou de
 
 Em **Gerenciamento > Administração > Comunicação**, a seção **Categorias de avisos** aparece para sessões com a permissão administrativa correspondente. A lista inclui categorias ativas e inativas. O administrador pode criar, renomear, desativar e reativar categorias. A exclusão pede confirmação e, se o banco bloquear a operação por uma referência, a interface orienta a desativação. [Contrato da API](api.md#categorias-de-avisos)
 
+## Saúde da API
+
+Em **Administração > Saúde da API**, a role `Admin` pode alternar entre 1h e 24h, consultar CPU, RAM, uptime e MySQL e ordenar os endpoints por volume, p95, 4xx ou 5xx. Os gráficos mostram requisições e erros. O painel destaca p95 a partir de 1 s e sinaliza indisponibilidade da API após erro de comunicação. O polling a cada 30 segundos é cancelado ao sair da tela ou trocar de janela e não prolonga a sessão por renovação deslizante. A [API](api.md#saúde-da-api) valida a autorização e mantém os agregados em memória até o próximo restart.
+
 ## GMUD
 
 As telas ficam em `src/pages/Gmud/`: `GmudList`, `GmudForm` e `GmudDetail`, com estilos compartilhados em `Gmud.module.css` e peças comuns (selos de status e lista de regras) em `GmudParts.tsx`. O serviço é [`gmudService.ts`](../RapidWiki.Frontend/src/services/gmudService.ts), os tipos estão em `src/types/Gmud.ts` e os rótulos e conversões de data em `src/lib/gmud.ts`. Os tipos mantêm os nomes de campo da API, porque o módulo inteiro usa o vocabulário do processo. O fluxo e as regras estão no [guia de GMUD](gmud.md).

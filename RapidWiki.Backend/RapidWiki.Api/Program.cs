@@ -5,6 +5,7 @@ using RapidWiki.Api.Collaboration;
 using RapidWiki.Api.ExceptionHandlers;
 using RapidWiki.Api.Logging;
 using RapidWiki.Api.Notifications;
+using RapidWiki.Api.Observability;
 using RapidWiki.Application.CreateUsuario;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Infrastructure;
@@ -36,6 +37,9 @@ static async Task RunApiAsync(WebApplicationBuilder builder)
     var trustRecoveryProxy = builder.AddPasswordRecoveryConfiguration();
     builder.Services.AddInfrastructure(builder.Configuration);
     builder.Services.AddPermissionPolicies();
+    builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddSingleton(new ApiHealthMetrics(TimeProvider.System));
+    builder.Services.AddHostedService<ApiHealthSampler>();
     NotificationSession.Register(builder.Services);
     builder.Services.AddAutoMapper( cfg => { }, AppDomain.CurrentDomain.GetAssemblies());
 

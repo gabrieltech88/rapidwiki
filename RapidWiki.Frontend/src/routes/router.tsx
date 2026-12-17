@@ -57,6 +57,11 @@ export const router = createBrowserRouter([
                         element: <Admin />,
                     },
 
+                    {
+                        path: "admin/saude-api",
+                        lazy: async () => ({ Component: (await import("@/pages/Admin/ApiHealth")).ApiHealth }),
+                    },
+
                     { path: "notifications", element: <Notifications /> },
 
                     {

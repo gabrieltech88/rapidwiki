@@ -1,0 +1,149 @@
+.header, .sectionHeader {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.header label, .sectionHeader label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+}
+
+.header select, .sectionHeader select {
+    padding: 7px 8px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-primary);
+    background: var(--color-background-secondary);
+    font: inherit;
+}
+
+.cards, .charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+    gap: 12px;
+    margin: 0 0 12px;
+}
+
+.cards > div, .panel, .errorNotice {
+    padding: 16px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--radius-md);
+    background: var(--color-background-secondary);
+}
+
+.cards dt, .cards small, .muted, .chartData, .legend, .axis, .times {
+    color: var(--color-text-secondary);
+    font-size: 0.85rem;
+}
+
+.cards dd {
+    margin: 4px 0;
+    color: var(--color-text-primary);
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.cards .healthy, .client, .server {
+    font-weight: 600;
+}
+
+.cards .healthy { color: var(--color-text-primary); }
+
+.client, .server, .cards .server {
+    color: var(--color-text-primary);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+}
+
+.client { text-decoration-line: underline; text-decoration-color: var(--color-warning); }
+.server, .cards .server { text-decoration-line: underline; text-decoration-color: var(--color-danger); }
+
+.charts {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+
+.panel { min-width: 0; }
+
+.panel h2 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.chart {
+    display: flex;
+    gap: 8px;
+    height: 136px;
+    margin-top: 10px;
+}
+
+.axis, .times {
+    display: flex;
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+}
+
+.axis { flex-direction: column; align-items: end; }
+.times { margin-top: 6px; }
+
+.columns {
+    display: flex;
+    flex: 1;
+    align-items: stretch;
+    gap: 2px;
+    border-bottom: 1px solid var(--color-border-primary);
+    background: var(--color-background-tertiary);
+}
+
+.column {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column-reverse;
+}
+
+.volumeBar { background: var(--color-primary); }
+.clientBar { background: var(--color-warning); }
+.serverBar { background: var(--color-danger); }
+
+.legend {
+    display: flex;
+    gap: 12px;
+    margin-top: 6px;
+}
+
+.chartData { margin-top: 12px; }
+.chartData summary { cursor: pointer; }
+
+.tableScroll {
+    overflow-x: auto;
+    margin-top: 10px;
+}
+
+.tableScroll table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.85rem;
+}
+
+.tableScroll th, .tableScroll td {
+    padding: 9px 8px;
+    vertical-align: top;
+    border-bottom: 1px solid var(--color-border-primary);
+}
+
+.tableScroll thead th { white-space: nowrap; }
+.tableScroll th[scope="row"] { min-width: 145px; font-weight: 500; }
+.tableScroll code { display: block; overflow-wrap: anywhere; }
+.cellDetail { display: block; white-space: nowrap; }
+.statusCode { display: inline-block; white-space: nowrap; margin-right: 8px; }
+
+.errorNotice { border-inline-start: 3px solid var(--color-danger); }

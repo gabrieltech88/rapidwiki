@@ -86,6 +86,7 @@ public static class DependencyInjection
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<DatabaseSeeder>();
+        services.AddSingleton<MySqlConnectivity>();
 
         return services;
     }
