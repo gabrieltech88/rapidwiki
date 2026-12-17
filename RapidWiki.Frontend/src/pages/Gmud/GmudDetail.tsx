@@ -691,6 +691,7 @@ export function GmudDetail() {
                 </Secao>
 
                 <Secao titulo="Impacto e equipe responsável">
+                    {gmud.impactoOpcaoNome && <Item rotulo="Opção de impacto">{gmud.impactoOpcaoNome}</Item>}
                     <dl className={styles.details}>
                         <Item rotulo="Indisponibilidade">
                             {gmud.haveraIndisponibilidade ? `Sim, ${formatarDuracao(gmud.duracaoIndisponibilidadeMinutos)}` : "Não"}

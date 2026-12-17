@@ -62,6 +62,11 @@ export const router = createBrowserRouter([
                         lazy: async () => ({ Component: (await import("@/pages/Admin/ApiHealth")).ApiHealth }),
                     },
 
+                    {
+                        path: "admin/gmud",
+                        lazy: async () => ({ Component: (await import("@/pages/Admin/GmudCatalogAdmin")).GmudCatalogAdmin }),
+                    },
+
                     { path: "notifications", element: <Notifications /> },
 
                     {

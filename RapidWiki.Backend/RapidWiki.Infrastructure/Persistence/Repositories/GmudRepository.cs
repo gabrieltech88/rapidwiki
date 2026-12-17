@@ -27,9 +27,29 @@ public class GmudRepository : IGmudRepository
         await _context.Gmuds.AddAsync(gmud, cancellationToken);
     }
 
+    public async Task CriarComCatalogosAsync(Gmud gmud, GmudCatalogSelection selecao, CancellationToken ct)
+    {
+        try
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync(ct);
+            await AplicarCatalogosAsync(gmud, selecao, ct);
+            await AddAsync(gmud, ct);
+            await SalvarAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        catch (MySqlException exception) when (BloqueioMySql(exception))
+        {
+            throw Conflito();
+        }
+    }
+
+    public Task AplicarCatalogosAsync(Gmud gmud, GmudCatalogSelection selecao, CancellationToken ct) =>
+        GmudCatalogRepository.AplicarAsync(_context, gmud, selecao, ct);
+
     public Task<Gmud?> GetCompletaAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return _context.Gmuds
+            .Include(g => g.AmbientesSelecionados)
             .Include(g => g.Solicitante)
             .Include(g => g.ResponsavelTecnico)
             .Include(g => g.Aprovador)

@@ -127,7 +127,7 @@ Prefixo `/app/v1/gmud`. O processo, os papéis e as regras estão em [GMUD](gmud
 | `GET /get_gmud_by_id/{id}` | Sessão | GUID na rota | `200`, detalhe com regras e ações do usuário |
 | `GET /{id}/pdf` | Sessão com acesso ao detalhe | GUID na rota, qualquer status | `200`, PDF para download |
 | `GET /get_usuarios` | Gestor | — | `200`, lista de `{id, nome, gestor, email, telefone, nivelGestor}` dos usuários ativos; `gestor` indica permissão efetiva de validação; `nivelGestor` identifica roles de nível `Gestor` para acompanhamento, sem conceder direitos operacionais; `email` e `telefone` (`null` se não cadastrado) preenchem o contato da comunicação |
-| `GET /get_ambientes` | Sessão | — | `200`, lista fixa de ambientes afetados (texto) |
+| `GET /get_ambientes` | Sessão | — | `200`, lista de ambientes ativos (texto) |
 | `POST /create_gmud` | Gestor | Formulário da GMUD e `gmudOrigemId` opcional (GMUD concluída corrigida por esta) | `201`, GUID da GMUD como string |
 | `PUT /update_gmud` | Gestor (solicitante) | Formulário da GMUD mais `id` | `200`, GUID da GMUD como string |
 | `DELETE /delete_gmud/{id}` | Gestor (solicitante) | GUID na rota | `204`; somente rascunho nunca enviado |
@@ -145,6 +145,12 @@ Prefixo `/app/v1/gmud`. O processo, os papéis e as regras estão em [GMUD](gmud
 - O setor afetado da ocorrência usa `GET /app/v1/departamento/get_departamentos_para_procedimento` para gestores e `get_all_departamentos` para os demais usuários.
 - O período da lista seleciona janelas previstas que se sobrepõem a `de`–`ate`. GMUDs sem data prevista ficam fora quando o filtro é usado. A lista é ordenada pela última atualização e tem oito itens por página.
 - Datas são enviadas e devolvidas em ISO 8601 UTC (sufixo `Z`). Enums trafegam como texto.
+
+### Catálogo de ambientes e impacto
+
+`GET /app/v1/gmud/catalogos` retorna as opções ativas em `ambientes` e `impactos`. `GET /app/v1/gmud/get_ambientes` mantém a lista de nomes e aceita `historico=true` para o filtro de registros existentes. Na gravação, `ambienteIds` tem precedência sobre `ambientesAfetados`, que continua aceito para clientes anteriores. `impactoOpcaoId` é opcional e deve corresponder aos campos `haveraIndisponibilidade` e `impactaClientes`. O detalhe inclui `ambientesSelecionados` e a referência com o nome registrado em `impactoOpcaoNome`.
+
+Em `/app/v1/administracao/gmud/{tipo}`, com `tipo` igual a `ambiente` ou `impacto`, o Admin lista e cria opções com `GET` e `POST`. Use `PUT /{id}` para editar, `PUT /{id}/status` para definir `ativa` e `DELETE /{id}` para excluir. A API responde `409` para nome duplicado no catálogo ou exclusão de uma opção em uso.
 
 ### Baixar PDF da GMUD
 

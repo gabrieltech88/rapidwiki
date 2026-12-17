@@ -23,7 +23,8 @@ public class UpdateGmudHandler : IRequestHandler<UpdateGmudRequest, Guid>
         {
             var dados = request.ParaDados();
             await GmudSuporte.ValidarReferenciasAsync(dados, _usuarioRepository, cancellationToken);
-            gmud.Atualizar(_currentUser.Id, dados);
+            await _gmudRepository.AplicarCatalogosAsync(gmud, request.ParaSelecaoCatalogo(), cancellationToken);
+            gmud.Atualizar(_currentUser.Id, dados with { AmbientesAfetados = gmud.AmbientesAfetados });
         }, cancellationToken);
     }
 }

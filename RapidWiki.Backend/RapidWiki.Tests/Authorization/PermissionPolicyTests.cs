@@ -14,7 +14,7 @@ namespace RapidWiki.Tests.Authorization;
 
 public sealed class PermissionPolicyTests
 {
-    // Matriz de acesso observada antes da introdução do catálogo.
+    // Matriz de acesso por permissões de aplicação.
     private static readonly (string Verbo, string Rota, string Acesso, string? Chave)[] ExpectedEndpoints =
     [
         ("POST", "app/v1/arquivo/upload_image", "Sessao", "arquivos.enviar-imagem"),
@@ -56,6 +56,7 @@ public sealed class PermissionPolicyTests
         ("GET", "app/v1/gmud/{id:guid}/pdf", "Sessao", "gmuds.exportar-pdf"),
         ("GET", "app/v1/gmud/get_usuarios", "Editor", "gmuds.listar-participantes"),
         ("GET", "app/v1/gmud/get_ambientes", "Sessao", "gmuds.listar-ambientes"),
+        ("GET", "app/v1/gmud/catalogos", "Sessao", "gmuds.listar-ambientes"),
         ("POST", "app/v1/gmud/create_gmud", "Editor", "gmuds.criar"),
         ("PUT", "app/v1/gmud/update_gmud", "Editor", "gmuds.atualizar"),
         ("DELETE", "app/v1/gmud/delete_gmud/{id:guid}", "Editor", "gmuds.excluir"),
@@ -93,6 +94,16 @@ public sealed class PermissionPolicyTests
         ("HUB", "app/v1/hubs/mind-maps/negotiate", "Editor", "mapas-mentais.colaborar"),
     ];
 
+    private static readonly (string Verbo, string Rota)[] AdminRoleEndpoints =
+    [
+        ("GET", "app/v1/administracao/saude-api"),
+        ("GET", "app/v1/administracao/gmud/{tipo}"),
+        ("POST", "app/v1/administracao/gmud/{tipo}"),
+        ("PUT", "app/v1/administracao/gmud/{tipo}/{id:guid}"),
+        ("PUT", "app/v1/administracao/gmud/{tipo}/{id:guid}/status"),
+        ("DELETE", "app/v1/administracao/gmud/{tipo}/{id:guid}")
+    ];
+
     private static readonly (string Verbo, string Rota, string[] Chaves)[] NotificationEndpoints =
     [
         ("GET", "app/v1/notifications", [Permissions.Comunicacao.ConsultarNotificacoes]),
@@ -126,7 +137,7 @@ public sealed class PermissionPolicyTests
                 return (verbo, endpoint.RoutePattern.RawText!.TrimStart('/'));
             });
 
-        Assert.Equal(ExpectedEndpoints.Length + NotificationEndpoints.Length, endpoints.Count);
+        Assert.Equal(ExpectedEndpoints.Length + NotificationEndpoints.Length + AdminRoleEndpoints.Length, endpoints.Count);
         var provider = app.Services.GetRequiredService<IAuthorizationPolicyProvider>();
         using var scope = app.Services.CreateScope();
         var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
@@ -150,6 +161,17 @@ public sealed class PermissionPolicyTests
             Assert.Contains(chave!, Permissions.Padrao("admin"));
             Assert.Equal(acesso == "Sessao", Permissions.Padrao("leitor").Contains(chave!));
             Assert.Equal(acesso != "Admin", Permissions.Padrao("editor").Contains(chave!));
+        }
+
+        foreach (var (verbo, rota) in AdminRoleEndpoints)
+        {
+            var endpoint = endpoints[(verbo, rota)];
+            var metadata = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>();
+            Assert.Equal("Admin", Assert.Single(metadata).Roles);
+            Assert.Null(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
+            var policy = Assert.IsType<AuthorizationPolicy>(await AuthorizationPolicy.CombineAsync(provider, metadata));
+            Assert.True((await authorization.AuthorizeAsync(Principal("Admin", true), null, policy)).Succeeded);
+            Assert.False((await authorization.AuthorizeAsync(Principal("Editor", true), null, policy)).Succeeded);
         }
 
         foreach (var (verbo, rota, chaves) in NotificationEndpoints)
@@ -181,8 +203,6 @@ public sealed class PermissionPolicyTests
             Permissions.Comunicacao.ConsultarIndicadoresCiencia,
             Permissions.Comunicacao.ConsultarVersoesAviso,
             Permissions.Administracao.GerenciarTiposGmud,
-            Permissions.Administracao.GerenciarAmbientesGmud,
-            Permissions.Administracao.GerenciarImpactosGmud,
             Permissions.Administracao.ConsultarAuditoria,
         };
 

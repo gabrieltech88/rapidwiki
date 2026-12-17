@@ -449,6 +449,13 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<bool>("ImpactaClientes")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<Guid?>("ImpactoOpcaoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ImpactoOpcaoNome")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
                     b.Property<DateTime?>("InicioPrevisto")
                         .HasColumnType("datetime(6)");
 
@@ -535,6 +542,8 @@ namespace RapidWiki.Infrastructure.Migrations
 
                     b.HasIndex("GmudOrigemId");
 
+                    b.HasIndex("ImpactoOpcaoId");
+
                     b.HasIndex("InicioPrevisto");
 
                     b.HasIndex("ResponsavelTecnicoId");
@@ -544,6 +553,219 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("Gmuds");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudCatalogOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("Ativa")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("HaveraIndisponibilidade")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("ImpactaClientes")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Tipo", "Nome")
+                        .IsUnique();
+
+                    b.ToTable("GmudCatalogOptions", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000001"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "COMERCIAL - PAGAMENTOS",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000002"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "INFRAESTRUTURA - BACKBONE",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000003"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "INFRAESTRUTURA - CLIENTES",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000004"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "INFRAESTRUTURA - POP",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000005"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "NOC - ATENDIMENTO",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000006"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "REDE INTERNA - BASE",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000007"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "REDE INTERNA - POP",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000008"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "RESIDENCIAL - CLIENTES",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000009"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SERVIDORES",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000010"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SISTEMA - IXC",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000011"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SISTEMA - WEBCHAT",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000012"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SISTEMA - TIQUETAQUE",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000013"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SISTEMA - POWERBI",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000014"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SISTEMA - TRELLO",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000015"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SISTEMA - WIKI",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000016"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SISTEMA - ZABBIX",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b923-000000000001"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "Sem impacto",
+                            Tipo = 2
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b923-000000000002"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = true,
+                            ImpactaClientes = false,
+                            Nome = "Indisponibilidade",
+                            Tipo = 2
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b923-000000000003"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = true,
+                            Nome = "Impacto aos clientes",
+                            Tipo = 2
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b923-000000000004"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = true,
+                            ImpactaClientes = true,
+                            Nome = "Indisponibilidade e impacto aos clientes",
+                            Tipo = 2
+                        });
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudComunicacao", b =>
@@ -594,6 +816,26 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasIndex("UsuarioId");
 
                     b.ToTable("GmudComunicacoes", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudEnvironmentSelection", b =>
+                {
+                    b.Property<Guid>("GmudId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AmbienteId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.HasKey("GmudId", "AmbienteId");
+
+                    b.HasIndex("AmbienteId");
+
+                    b.ToTable("GmudEnvironmentSelections", (string)null);
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudExecutor", b =>
@@ -1317,6 +1559,11 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasForeignKey("GmudOrigemId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("RapidWiki.Domain.Entities.GmudCatalogOption", null)
+                        .WithMany()
+                        .HasForeignKey("ImpactoOpcaoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("RapidWiki.Domain.Entities.Usuario", "ResponsavelTecnico")
                         .WithMany()
                         .HasForeignKey("ResponsavelTecnicoId")
@@ -1358,6 +1605,21 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Navigation("EnviadaPor");
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudEnvironmentSelection", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.GmudCatalogOption", null)
+                        .WithMany()
+                        .HasForeignKey("AmbienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RapidWiki.Domain.Entities.Gmud", null)
+                        .WithMany("AmbientesSelecionados")
+                        .HasForeignKey("GmudId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudExecutor", b =>
@@ -1566,6 +1828,8 @@ namespace RapidWiki.Infrastructure.Migrations
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.Gmud", b =>
                 {
+                    b.Navigation("AmbientesSelecionados");
+
                     b.Navigation("Comunicacoes");
 
                     b.Navigation("Correcoes");

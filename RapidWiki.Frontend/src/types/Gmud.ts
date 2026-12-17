@@ -195,6 +195,9 @@ export interface GmudDetalhe {
     justificativa: string;
     protocolosIxc: string[];
     ambientesAfetados: string[];
+    ambientesSelecionados: { id: string; nome: string }[];
+    impactoOpcaoId: string | null;
+    impactoOpcaoNome: string | null;
     documentacoes: string[];
     haveraIndisponibilidade: boolean;
     duracaoIndisponibilidadeMinutos: number | null;
@@ -264,6 +267,8 @@ export interface GmudFormulario {
     justificativa: string;
     protocolosIxc: string[];
     ambientesAfetados: string[];
+    ambienteIds?: string[];
+    impactoOpcaoId?: string | null;
     documentacoes: string[];
     haveraIndisponibilidade: boolean;
     duracaoIndisponibilidadeMinutos: number | null;

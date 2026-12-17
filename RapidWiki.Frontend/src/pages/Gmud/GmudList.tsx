@@ -92,7 +92,7 @@ export function GmudList() {
     useEffect(() => {
         const controller = new AbortController();
 
-        getAmbientesGmud(controller.signal)
+        getAmbientesGmud(controller.signal, true)
             .then(setAmbientes)
             .catch(() => {
                 if (!controller.signal.aborted) {
