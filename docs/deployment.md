@@ -80,6 +80,17 @@ Em versões anteriores, use `mod_proxy_wstunnel` apenas para requisições de up
 
 As sessões, cursores e bloqueios são efêmeros em uma única instância da API. O MySQL conserva o rascunho e recibos após reinício. O protocolo depende de uma instância para serialização e entrega de eventos. Para escalar, será necessário projetar coordenação compartilhada.
 
+## SignalR para a central de notificações
+
+Encaminhe também a negociação e o upgrade WebSocket da central, com as mesmas condições de TLS, origem e cookies do hub de mapas mentais.
+
+```apache
+ProxyPass        "/app/v1/hubs/notifications" "http://127.0.0.1:8018/app/v1/hubs/notifications" upgrade=websocket timeout=120
+ProxyPassReverse "/app/v1/hubs/notifications" "http://127.0.0.1:8018/app/v1/hubs/notifications"
+```
+
+A inicialização aplica `20261217004209_AddNotificationCenter`. Após uma publicação autorizada, confira a negociação autenticada, o upgrade e a atualização do contador com um evento de teste. A entrega imediata a todas as conexões pressupõe uma instância da API. Em instalações com várias instâncias, a consulta periódica continua atualizando o estado persistido caso o worker processe a entrega em outra instância.
+
 ## Recuperação de senha em produção
 
 ### Variáveis de ambiente

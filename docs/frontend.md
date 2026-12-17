@@ -91,6 +91,12 @@ O catálogo e a criação usam os padrões da SPA e o cliente Axios existente. O
 
 O menu **Exportar** aparece na leitura e na edição. O frontend usa o cliente Axios autenticado para receber o PDF ou o SVG da versão esperada. O PNG é produzido em Canvas API com o tamanho de saída limitado antes da decodificação do SVG. O menu informa a escala compatível quando o tamanho solicitado excede o limite e impede downloads simultâneos. No editor, a exportação aguarda o envio pendente do SignalR.
 
+## Central de notificações
+
+O sino do layout autenticado mostra o contador e uma prévia de cinco entregas. **Ver histórico** abre `/notifications`, com páginas de 20 itens. Uma entrega pode ser marcada individualmente ou pela ação **Marcar todas como lidas**. Para abrir o recurso, a SPA solicita a rota autorizada no momento do clique e navega somente após o servidor concluir a leitura.
+
+`NotificationsProvider` mantém a conexão SignalR e atualiza a consulta ao receber o evento, ao conectar ou reconectar, ao voltar ao aplicativo e a cada 30 segundos enquanto a aba está visível. O estado vem da API. A leitura da central é independente da confirmação de ciência. [Contrato da API](api.md#central-de-notificações)
+
 ## Notificações
 
 Use `useToast()` nas ações iniciadas pelo usuário. O `ToastProvider` envolve o roteador em `main.tsx`, mantém as notificações durante a navegação interna e suprime mensagens idênticas do mesmo tipo enquanto estiverem visíveis.

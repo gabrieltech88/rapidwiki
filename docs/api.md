@@ -284,6 +284,21 @@ A API responde com `201 Created` e o identificador como string JSON.
 "33333333-3333-4333-8333-333333333333"
 ```
 
+## Central de notificações
+
+Rotas autenticadas sob `/app/v1/notifications`. As respostas da central usam `Cache-Control: no-store`.
+
+| Método e caminho | Resultado |
+| --- | --- |
+| `GET /notifications?page=1&size=20` | `200` com `items`, `unreadCount` e `hasNext`. A prévia usa `size=5`. A página começa em 1, a capacidade aceita 1 a 50 e parâmetros inválidos retornam `400`. |
+| `PUT /notifications/{id}/read` | `204` após marcar uma entrega visível como lida. Repetir a ação preserva a data da primeira leitura. |
+| `PUT /notifications/read-all` | `204` após marcar as entregas internas, visíveis e ainda não lidas, inclusive as de outras páginas. |
+| `PUT /notifications/{id}/open` | `200` com `{ "path": "/rota-interna/..." }` após revalidar o recurso e marcar a entrega como lida. A rota de destino aplica sua própria autorização. |
+
+Cada item tem `id` do evento, `createdAt` em UTC, `subject`, `preview` de até 240 caracteres, `isRead` e `canOpen`. A ordem é da mais recente para a mais antiga, com desempate pelo ID. O contador representa todo o histórico acessível no momento da consulta. Entregas alheias, suprimidas, pendentes ou fora do escopo atual retornam `404` nas operações individuais. Abrir uma entrega que não oferece rota também retorna `404`. Falhas de sessão e permissão retornam `401` ou `403`. Consulte a [matriz de permissões](permissions.md#central-de-notificações).
+
+O hub autenticado em `/app/v1/hubs/notifications` é separado do hub de mapas mentais. Seu evento `NotificationsChanged` tem zero argumentos. Ao conectar ou reconectar, recupere o estado via GET.
+
 ## OpenAPI
 
 A API referencia `Microsoft.AspNetCore.OpenApi` e chama `AddOpenApi()`. O [pipeline atual](../RapidWiki.Backend/RapidWiki.Api/Program.cs) não mapeia `MapOpenApi()` nem configura Swagger UI. Use os [controllers](../RapidWiki.Backend/RapidWiki.Api/Controllers/) e os [requests e DTOs da Application](../RapidWiki.Backend/RapidWiki.Application/) como referência para conferir contratos.

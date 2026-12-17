@@ -3,6 +3,9 @@ import { Menu } from "lucide-react";
 import { Outlet } from "react-router";
 import clsx from "clsx";
 
+import { NotificationBell } from "@/components/Notifications/NotificationBell";
+import { notificationPermissions } from "@/contexts/NotificationsContext";
+import { NotificationsProvider } from "@/contexts/NotificationsProvider";
 import { Sidebar } from "@/components/Sidebar/Sidebar";
 import { DepartmentFavoritesProvider } from "@/contexts/DepartmentFavoritesProvider";
 import { useAuth } from "@/hooks/useAuth";
@@ -58,6 +61,7 @@ function MobileNavigation() {
                     <Menu size={20} aria-hidden="true" />
                 </button>
                 <span className={styles.mobileBrand}>RapidWiki</span>
+                <NotificationBell />
             </header>
 
             <dialog
@@ -79,6 +83,7 @@ function MobileNavigation() {
 }
 
 function NavigationLayout() {
+    const { can } = useAuth();
     const [collapsed, setCollapsed] = useState(false);
     const isMobile = useSyncExternalStore(subscribeToMobileLayout, isMobileLayout);
 
@@ -91,6 +96,9 @@ function NavigationLayout() {
             )}
 
             <main className={styles.content}>
+                {!isMobile && can(notificationPermissions.view) && (
+                    <div className={styles.notificationBar}><NotificationBell /></div>
+                )}
                 <Outlet />
             </main>
         </div>
@@ -102,7 +110,9 @@ export function AppLayout() {
 
     return (
         <DepartmentFavoritesProvider key={user?.id}>
-            <NavigationLayout />
+            <NotificationsProvider>
+                <NavigationLayout />
+            </NotificationsProvider>
         </DepartmentFavoritesProvider>
     );
 }

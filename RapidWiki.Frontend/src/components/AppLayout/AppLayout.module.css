@@ -50,7 +50,14 @@
     outline-offset: 2px;
 }
 
+.notificationBar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--spacing-sm);
+}
+
 .mobileBrand {
+    flex: 1;
     font-size: 0.9rem;
     font-weight: 600;
     letter-spacing: -0.02em;

@@ -17,6 +17,16 @@ A matriz indica as concessões iniciais. **Sessão** corresponde às permissões
 | `sessao.redefinir-senha` | `POST /auth/reset-password` | Público |
 | `sessao.sair` | `POST /auth/sign_out` | Sessão |
 
+## Central de notificações
+
+| Chave | Rota | Concessão inicial |
+| --- | --- | --- |
+| `comunicacao.consultar-notificacoes` | `GET /notifications`, `PUT /notifications/{id}/open` e SignalR `/hubs/notifications` | Sessão |
+| `comunicacao.marcar-notificacoes-lidas` | `PUT /notifications/{id}/read`, `PUT /notifications/read-all` e `PUT /notifications/{id}/open` | Sessão |
+| `comunicacao.receber-notificacoes` | SignalR `/hubs/notifications` | Sessão |
+
+A abertura exige as duas permissões HTTP. A conexão e a entrega do sinal exigem consulta e recebimento vigentes. Conteúdo e ações são limitados às entregas próprias, com audiência e recurso revalidados. Admin entra automaticamente no público do canal interno, sujeito à regra de acesso do recurso. A migração habilita as três chaves nas roles nativas existentes. Roles personalizadas existentes podem receber as chaves por concessão administrativa.
+
 ## Administração
 
 `CreateRole`, `CreateUsuario`, `UpdateUsuario`, `UpdateUsuarioStatus` e `GetUsuarios` continuam usando os fluxos existentes do Identity. A política de senha lê a configuração do Identity diretamente.
@@ -135,9 +145,6 @@ Estas chaves são de funcionalidades planejadas. As políticas negam o acesso a 
 | `comunicacao.confirmar-ciencia` | [#59](https://github.com/gabrieltech88/rapidwiki/issues/59) |
 | `comunicacao.consultar-indicadores-ciencia` | [#59](https://github.com/gabrieltech88/rapidwiki/issues/59) |
 | `comunicacao.consultar-versoes-aviso` | [#59](https://github.com/gabrieltech88/rapidwiki/issues/59) |
-| `comunicacao.consultar-notificacoes` | [#50](https://github.com/gabrieltech88/rapidwiki/issues/50) |
-| `comunicacao.marcar-notificacoes-lidas` | [#50](https://github.com/gabrieltech88/rapidwiki/issues/50) |
-| `comunicacao.receber-notificacoes` | [#50](https://github.com/gabrieltech88/rapidwiki/issues/50) |
 | `administracao.gerenciar-categorias-avisos` | [#51](https://github.com/gabrieltech88/rapidwiki/issues/51) |
 | `administracao.gerenciar-tipos-gmud` | [#52](https://github.com/gabrieltech88/rapidwiki/issues/52) |
 | `administracao.gerenciar-ambientes-gmud` | [#52](https://github.com/gabrieltech88/rapidwiki/issues/52) |

@@ -981,12 +981,17 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<DateTime>("NextAttemptAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
                     b.HasKey("EventId", "UserId", "Channel");
 
                     b.HasIndex("Status", "NextAttemptAt");
+
+                    b.HasIndex("UserId", "Channel", "Status");
 
                     b.ToTable("CommunicationDeliveries", (string)null);
                 });
@@ -1057,6 +1062,22 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasKey("Ano");
 
                     b.ToTable("GmudSequencias", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Services.RevokedNotificationSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("NotificationSessionRevocations", (string)null);
                 });
 
             modelBuilder.Entity("ArquivoDepartamento", b =>

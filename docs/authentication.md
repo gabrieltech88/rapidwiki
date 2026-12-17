@@ -28,6 +28,8 @@ sequenceDiagram
 
 No login e na restauração da sessão, o serviço valida os campos de `GET /auth/me` antes de repassar o perfil ao contexto. O mapeamento usa `nome` como `name` e `deveAlterarSenha` como `mustChangePassword`. Durante a restauração, a guarda exibe a tela de carregamento. Se a consulta falhar ou o corpo vier fora do contrato, o contexto fica sem usuário.
 
+A central de notificações associa um identificador à sessão do cookie. O logout revoga esse identificador no banco. Antes de enviar um sinal, o hub verifica a validade do ticket e a revogação, além da conta, do selo de segurança, das permissões vigentes e do acesso ao recurso. Sessões emitidas antes dessa versão recebem o identificador na próxima validação do cookie. As consultas e reconexões automáticas da central preservam a expiração do ticket. [Central de notificações](permissions.md#central-de-notificações)
+
 ## Acesso a mapas mentais
 
 A edição exige acesso a todos os departamentos oficiais e da revisão, com acesso global para Admin. A leitura publicada exige ao menos um departamento em comum. Veja [autorização do módulo](mind-maps.md#autorização-e-revisão).

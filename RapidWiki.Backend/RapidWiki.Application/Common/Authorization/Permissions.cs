@@ -125,7 +125,8 @@ public static class Permissions
                 Gmuds.IniciarExecucao, Gmuds.RegistrarPasso, Gmuds.RegistrarComunicacao, Gmuds.RegistrarValidacao,
                 Gmuds.EncerrarExecucao, Gmuds.RegistrarAvaliacao, Gmuds.RegistrarOcorrencia,
                 MapasMentais.Listar, MapasMentais.Consultar, MapasMentais.ExportarPdf, MapasMentais.ExportarSvg,
-                Procedimentos.Listar, Procedimentos.Consultar, Procedimentos.ExportarPdf
+                Procedimentos.Listar, Procedimentos.Consultar, Procedimentos.ExportarPdf,
+                Comunicacao.ConsultarNotificacoes, Comunicacao.MarcarNotificacoesLidas, Comunicacao.ReceberNotificacoes
     ];
 
     public static IReadOnlyList<string> Admin { get; } =
@@ -153,8 +154,7 @@ public static class Permissions
                 Administracao.GerenciarAmbientesGmud, Administracao.GerenciarImpactosGmud, Administracao.ConsultarAuditoria,
                 Comunicacao.ConsultarAvisos, Comunicacao.CriarAviso, Comunicacao.AtualizarAviso, Comunicacao.PublicarAviso,
                 Comunicacao.AgendarAviso, Comunicacao.FixarAviso, Comunicacao.ConfirmarCiencia,
-                Comunicacao.ConsultarIndicadoresCiencia, Comunicacao.ConsultarVersoesAviso,
-                Comunicacao.ConsultarNotificacoes, Comunicacao.MarcarNotificacoesLidas, Comunicacao.ReceberNotificacoes
+                Comunicacao.ConsultarIndicadoresCiencia, Comunicacao.ConsultarVersoesAviso
     ];
 
     public const string Claim = "rapidwiki:permission";

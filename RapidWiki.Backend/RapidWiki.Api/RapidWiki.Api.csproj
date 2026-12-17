@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="RapidWiki.Tests" />
     <Content Update="appsettings.Development.json;appsettings.Local.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
 

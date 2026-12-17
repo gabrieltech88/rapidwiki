@@ -113,3 +113,7 @@ Ao mudar o modelo com autorização, revise juntos entidade, mapeamento, migrati
 ## Roles hierárquicas
 
 A migration `HierarchicalRoles` preenche as claims de nível e permissões das roles existentes e cria o índice único de `AspNetUserRoles.UserId`. Para vínculos legados múltiplos, preserva Admin antes de Editor e usa o ID da role para desempatar vínculos de igual prioridade. Contas sem vínculo recebem `User` quando a role legada está presente. Uma role personalizada preexistente com o nome `Gestor` mantém seu ID e vínculos sob um nome legado, para liberar o nome da nova role nativa. A reversão do índice não restaura os vínculos múltiplos anteriores.
+
+`20261217004209_AddNotificationCenter` adiciona `ReadAt` anulável e um índice por usuário, canal e status em `CommunicationDeliveries`. As entregas internas já concluídas começam como não lidas. A data registra a primeira leitura, independentemente de eventual ciência registrada pelo módulo produtor.
+
+A tabela `NotificationSessionRevocations` guarda identificadores dos tickets encerrados e o limite de validade da revogação. O logout elimina entradas expiradas. A tabela serve à revalidação das rotas da central e das conexões de seu hub.
