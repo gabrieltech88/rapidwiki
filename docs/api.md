@@ -320,7 +320,7 @@ O hub autenticado em `/app/v1/hubs/notifications` é separado do hub de mapas me
 
 `GET /app/v1/administracao/saude-api?hours=1` retorna métricas agregadas da instância da API. A janela aceita `1` (padrão) ou `24` horas. A API exige a role `Admin`, retorna `401` para sessão ausente, `403` para outros perfis e `400` para janela inválida. A resposta usa `Cache-Control: no-store`.
 
-O JSON inclui `from` e `to` em UTC, `uptimeSeconds`, `process`, `traffic`, `endpoints` e `history`. Cada endpoint tem método, template de rota, contagem por código HTTP e resumo de volume, latência média, p95 aproximado, contagem e taxa percentual de 4xx e 5xx. O código `0` indica outros códigos agrupados por limite de armazenamento. O valor `null` indica latência ou amostra de processo indisponível. Uma resposta válida sinaliza que a API responde, e `process.mySqlAvailable` informa o resultado da última sondagem do MySQL. Veja os [limites da coleta](backend.md#observabilidade-da-api).
+O JSON inclui `from` e `to` em UTC, `uptimeSeconds`, `process`, `traffic`, `endpoints` e `history`. Cada endpoint tem método, template de rota, contagem por código HTTP e resumo de volume, latência média, p95 aproximado, contagem e taxa percentual de 4xx e 5xx. O código `0` indica outros códigos agrupados por limite de armazenamento. O valor `null` indica latência ou amostra de processo indisponível. Cada ponto de `history` cobre um bloco de cinco minutos e inclui `averageCpuPercent`, `averageMemoryMiB`, `averageMs` e `p95Ms`. Campos sem amostras no bloco ficam em `null`. Uma resposta válida sinaliza que a API responde, e `process.mySqlAvailable` informa o resultado da última sondagem do MySQL. Veja os [limites da coleta](backend.md#observabilidade-da-api).
 
 ## OpenAPI
 

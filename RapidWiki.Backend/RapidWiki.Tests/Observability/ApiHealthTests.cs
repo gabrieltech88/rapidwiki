@@ -69,6 +69,41 @@ public sealed class ApiHealthTests
     }
 
     [Fact]
+    public void HistoryCombinesHistogramsAndLeavesGapsForMissingSamples()
+    {
+        var clock = new ManualClock();
+        var metrics = new ApiHealthMetrics(clock);
+        metrics.RecordProcess(null, 100, true);
+        metrics.RecordProcess(0, 140, true);
+        metrics.RecordProcess(40, 180, true);
+        for (var index = 0; index < 19; index++)
+            metrics.RecordRequest("GET", "fast", 200, 20);
+
+        metrics.RecordRequest("GET", "slow", 200, 400);
+        metrics.RecordRequest("GET", "hub", 101, null);
+
+        clock.Advance(TimeSpan.FromMinutes(10));
+        metrics.RecordRequest("GET", "hub", 101, null);
+
+        foreach (var hours in new[] { 1, 24 })
+        {
+            var history = metrics.Read(hours).History;
+            Assert.Equal(3, history.Length);
+            Assert.Equal(20, history[0].AverageCpuPercent);
+            Assert.Equal(140, history[0].AverageMemoryMiB);
+            Assert.Equal(39, history[0].AverageMs);
+            Assert.Equal(20, history[0].P95Ms);
+            Assert.Equal(21, history[0].Requests);
+            Assert.Equal(0, history[1].Requests);
+            Assert.Null(history[1].AverageCpuPercent);
+            Assert.Null(history[1].AverageMemoryMiB);
+            Assert.Equal(1, history[2].Requests);
+            Assert.Null(history[2].AverageMs);
+            Assert.Null(history[2].P95Ms);
+        }
+    }
+
+    [Fact]
     public void LimitsCardinalityAndPreservesTotalsWhenOverflowing()
     {
         var clock = new ManualClock();

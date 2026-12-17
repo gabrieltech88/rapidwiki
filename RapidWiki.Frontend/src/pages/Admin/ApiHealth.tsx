@@ -135,6 +135,68 @@ function TrafficChart({ points, errors = false }: { points: TrafficPoint[]; erro
     );
 }
 
+type MetricSeries = { label: string; field: "averageCpuPercent" | "averageMemoryMiB" | "averageMs" | "p95Ms" };
+
+function MetricChart({ points, title, unit, series }: {
+    points: TrafficPoint[];
+    title: string;
+    unit: string;
+    series: MetricSeries[];
+}) {
+    const values = points.flatMap(point => series.map(item => point[item.field])).filter(value => value != null);
+    const peak = Math.max(1, ...values);
+    return (
+        <section className={styles.panel}>
+            <h2>{title}</h2>
+            {values.length === 0 ? <p className={styles.muted}>Sem amostras no período.</p> : (
+                <>
+                    <div className={styles.legend}>{series.map((item, index) => (
+                        <span key={item.field} className={index === 0 ? styles.metricPrimary : styles.metricSecondary}>
+                            ● {item.label}
+                        </span>
+                    ))}</div>
+                    <div className={styles.chart} aria-hidden="true">
+                        <div className={styles.axis}><span>{measure(peak, unit)}</span><span>0</span></div>
+                        <div className={`${styles.columns} ${styles.metricColumns}`}>
+                            {points.map(point => (
+                                <div key={point.from} className={styles.metricColumn}
+                                    title={`${formatDate.format(new Date(point.from))} · ${series.map(item =>
+                                        `${item.label} ${measure(point[item.field] ?? null, unit)}`).join(" · ")}`}>
+                                    {series.map((item, index) => {
+                                        const value = point[item.field];
+                                        return <span key={item.field}
+                                            className={index === 0 ? styles.volumeBar : styles.metricBar}
+                                            style={{ height: value == null ? 0 : `max(1px, ${100 * value / peak}%)` }} />;
+                                    })}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                    <div className={styles.times} aria-hidden="true">
+                        <time>{formatTime.format(new Date(points[0].from))}</time>
+                        <time>{formatTime.format(new Date(points[points.length - 1].from))}</time>
+                    </div>
+                    <details className={styles.chartData}>
+                        <summary>Ver dados do gráfico</summary>
+                        <div className={styles.tableScroll}>
+                            <table>
+                                <thead><tr><th scope="col">Início</th>{series.map(item =>
+                                    <th scope="col" key={item.field}>{item.label}</th>)}</tr></thead>
+                                <tbody>{points.map(point => (
+                                    <tr key={point.from}>
+                                        <th scope="row">{formatDate.format(new Date(point.from))}</th>
+                                        {series.map(item => <td key={item.field}>{measure(point[item.field] ?? null, unit)}</td>)}
+                                    </tr>
+                                ))}</tbody>
+                            </table>
+                        </div>
+                    </details>
+                </>
+            )}
+        </section>
+    );
+}
+
 const sortOptions = {
     requests: "Volume",
     p95Ms: "Latência p95",
@@ -232,6 +294,14 @@ function HealthSummary({ data, hours }: { data: ApiHealthSnapshot; hours: Health
             <div className={styles.charts}>
                 <TrafficChart points={points} />
                 <TrafficChart points={points} errors />
+            </div>
+            <div className={styles.charts}>
+                <MetricChart points={data.history} title="CPU ao longo do tempo" unit="%"
+                    series={[{ label: "CPU média", field: "averageCpuPercent" }]} />
+                <MetricChart points={data.history} title="RAM ao longo do tempo" unit=" MiB"
+                    series={[{ label: "RAM média", field: "averageMemoryMiB" }]} />
+                <MetricChart points={data.history} title="Latência ao longo do tempo" unit=" ms"
+                    series={[{ label: "Média", field: "averageMs" }, { label: "p95 estimado", field: "p95Ms" }]} />
             </div>
             <Endpoints endpoints={data.endpoints} />
         </>
