@@ -10,6 +10,8 @@ public class GmudPasso
     public int Ordem { get; private set; }
     public string Descricao { get; private set; } = string.Empty;
     public string Responsavel { get; private set; } = string.Empty;
+    public Guid? ResponsavelUsuarioId { get; private set; }
+    public Usuario? ResponsavelUsuario { get; private set; }
 
     public StatusPassoGmud Status { get; private set; }
     public DateTime? ExecutadoEm { get; private set; }
@@ -20,12 +22,13 @@ public class GmudPasso
     {
     }
 
-    internal GmudPasso(int ordem, string descricao, string responsavel)
+    internal GmudPasso(int ordem, string descricao, string responsavel, Guid? responsavelUsuarioId)
     {
         Id = Guid.NewGuid();
         Ordem = ordem;
         Descricao = descricao;
         Responsavel = responsavel;
+        ResponsavelUsuarioId = responsavelUsuarioId;
         Status = StatusPassoGmud.Pendente;
     }
 

@@ -108,6 +108,7 @@ export const ACAO: Record<AcaoGmud, string> = {
     ExecucaoEncerrada: "Encerrou a execução",
     AvaliacaoRegistrada: "Comentou a execução",
     Concluida: "Concluiu",
+    AtribuicoesAlteradas: "Alterou as atribuições",
 };
 
 /** Duração em horas e minutos, como 1h30 ou 0h30. */

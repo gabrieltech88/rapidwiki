@@ -173,7 +173,12 @@ function TabelaPassos({ passos, podeRegistrar, ocupado, onRegistrar }: {
                         <tr key={passo.id}>
                             <td className={styles.muted}>{passo.ordem}</td>
                             <td className={styles.preWrap}>{passo.descricao}</td>
-                            <td>{passo.responsavel}</td>
+                            <td>
+                                {passo.responsavel}
+                                {passo.responsavelUsuario && (
+                                    <div className={styles.muted}>Conta da wiki: {passo.responsavelUsuario.nome}</div>
+                                )}
+                            </td>
                             <td>
                                 {podeRegistrar ? (
                                     <select
@@ -697,7 +702,17 @@ export function GmudDetail() {
                         <Item rotulo="Executores">
                             {gmud.executores.length > 0 ? gmud.executores.map((executor) => executor.nome).join(", ") : "—"}
                         </Item>
+                        <Item rotulo="Gestores envolvidos (nível Gestor)">
+                            {gmud.gestoresEnvolvidos.length > 0
+                                ? gmud.gestoresEnvolvidos.map((gestor) => gestor.nome).join(", ")
+                                : "—"}
+                        </Item>
                     </dl>
+                    {gmud.gestoresEnvolvidos.length > 0 && (
+                        <p className={styles.sectionHint}>
+                            Identificados para acompanhamento e ciência; o vínculo não concede permissões para validar, aprovar ou executar.
+                        </p>
+                    )}
                     {gmud.impactaClientes && <Texto titulo="Observação sobre os clientes" valor={gmud.observacaoClientes} />}
                     <Texto titulo="Recursos necessários para implementação" valor={gmud.recursosNecessarios} />
                 </Secao>

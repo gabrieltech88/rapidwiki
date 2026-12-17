@@ -36,18 +36,20 @@ export type AcaoGmud =
     | "ExecucaoIniciada"
     | "ExecucaoEncerrada"
     | "AvaliacaoRegistrada"
-    | "Concluida";
+    | "Concluida"
+    | "AtribuicoesAlteradas";
 
 export interface UsuarioResumo {
     id: string;
     nome: string;
 }
 
-/** Usuário ativo para os seletores do formulário. `gestor`: Editor ou Admin, pode ser validador. */
+/** Usuário ativo para seletores. `gestor` indica permissão efetiva de validação; `nivelGestor` é o nível da role. */
 export interface UsuarioGmud extends UsuarioResumo {
     gestor: boolean;
     email: string;
     telefone: string | null;
+    nivelGestor: boolean;
 }
 
 export interface DepartamentoResumo {
@@ -117,6 +119,8 @@ export interface GmudPasso {
     ordem: number;
     descricao: string;
     responsavel: string;
+    responsavelUsuarioId: string | null;
+    responsavelUsuario: UsuarioResumo | null;
     status: StatusPassoGmud;
     executadoEm: string | null;
     executadoPor: UsuarioResumo | null;
@@ -225,6 +229,7 @@ export interface GmudDetalhe {
     criadoEm: string;
     atualizadoEm: string;
     validadores: GmudValidador[];
+    gestoresEnvolvidos: UsuarioResumo[];
     passosExecucao: GmudPasso[];
     comunicacoes: GmudComunicacao[];
     historico: GmudHistorico[];
@@ -239,6 +244,7 @@ export interface GmudDetalhe {
 export interface DadosPasso {
     descricao: string;
     responsavel: string;
+    responsavelUsuarioId: string | null;
 }
 
 export interface DadosComunicacao {
@@ -277,6 +283,7 @@ export interface GmudFormulario {
     responsavelTecnicoId: string | null;
     executorIds: string[];
     validadorIds: string[];
+    gestorIds: string[];
     recursosNecessarios: string;
     passosExecucao: DadosPasso[];
     comunicacoes: DadosComunicacao[];

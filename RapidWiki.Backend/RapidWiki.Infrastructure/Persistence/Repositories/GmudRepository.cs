@@ -34,6 +34,8 @@ public class GmudRepository : IGmudRepository
             .Include(g => g.Aprovador)
             .Include(g => g.Executores).ThenInclude(e => e.Usuario)
             .Include(g => g.Validadores).ThenInclude(v => v.Usuario)
+            .Include(g => g.GestoresEnvolvidos).ThenInclude(g => g.Usuario)
+            .Include(g => g.Passos).ThenInclude(p => p.ResponsavelUsuario)
             .Include(g => g.Passos).ThenInclude(p => p.ExecutadoPor)
             .Include(g => g.Comunicacoes).ThenInclude(c => c.EnviadaPor)
             .Include(g => g.Historico).ThenInclude(h => h.Usuario)

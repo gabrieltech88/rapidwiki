@@ -39,6 +39,7 @@ interface PassoForm {
     chave: string;
     descricao: string;
     responsavel: string;
+    responsavelUsuarioId: string;
 }
 
 interface ComunicacaoForm {
@@ -79,6 +80,7 @@ interface FormState {
     responsavelTecnicoId: string;
     executorIds: string[];
     validadorIds: string[];
+    gestorIds: string[];
     recursosNecessarios: string;
     passosExecucao: PassoForm[];
     comunicacoes: ComunicacaoForm[];
@@ -111,6 +113,7 @@ const VAZIO: FormState = {
     responsavelTecnicoId: "",
     executorIds: [],
     validadorIds: [],
+    gestorIds: [],
     recursosNecessarios: "",
     passosExecucao: [],
     comunicacoes: [],
@@ -132,6 +135,7 @@ function pessoasDe(gmud: GmudDetalhe) {
         responsavelTecnicoId: gmud.responsavelTecnico?.id ?? "",
         executorIds: gmud.executores.map((executor) => executor.id),
         validadorIds: gmud.validadores.map((validador) => validador.usuario.id),
+        gestorIds: gmud.gestoresEnvolvidos.map((gestor) => gestor.id),
         recursosNecessarios: gmud.recursosNecessarios,
     };
 }
@@ -173,7 +177,12 @@ function deDetalhe(gmud: GmudDetalhe): FormState {
         backupResponsavel: gmud.backupResponsavel,
         backupEm: paraInputLocal(gmud.backupEm),
         ...pessoasDe(gmud),
-        passosExecucao: gmud.passosExecucao.map((passo) => ({ chave: novaChave(), descricao: passo.descricao, responsavel: passo.responsavel })),
+        passosExecucao: gmud.passosExecucao.map((passo) => ({
+            chave: novaChave(),
+            descricao: passo.descricao,
+            responsavel: passo.responsavel,
+            responsavelUsuarioId: passo.responsavelUsuarioId ?? "",
+        })),
         comunicacoes: comunicacoesDe(gmud),
     };
 }
@@ -225,8 +234,13 @@ function paraFormulario(form: FormState): GmudFormulario {
         responsavelTecnicoId: form.responsavelTecnicoId || null,
         executorIds: form.executorIds,
         validadorIds: form.validadorIds,
+        gestorIds: form.gestorIds,
         recursosNecessarios: form.recursosNecessarios,
-        passosExecucao: form.passosExecucao.map(({ descricao, responsavel }) => ({ descricao, responsavel })),
+        passosExecucao: form.passosExecucao.map(({ descricao, responsavel, responsavelUsuarioId }) => ({
+            descricao,
+            responsavel,
+            responsavelUsuarioId: responsavelUsuarioId || null,
+        })),
         comunicacoes: form.comunicacoes.map(({ usuarioId, parte, contato, canal, momento }) => ({
             parte,
             contato,
@@ -542,14 +556,18 @@ function SeletorUsuarios({ id, rotulo, dica, usuarios, valores, onChange }: {
     );
 }
 
-function Passos({ itens, onChange }: { itens: PassoForm[]; onChange: (itens: PassoForm[]) => void }) {
+function Passos({ itens, usuarios, onChange }: {
+    itens: PassoForm[];
+    usuarios: UsuarioGmud[];
+    onChange: (itens: PassoForm[]) => void;
+}) {
     return (
         <ListaRepetivel
             itens={itens}
             rotulo="passo"
             vazio="Nenhum passo incluído."
             onChange={onChange}
-            criar={() => ({ chave: novaChave(), descricao: "", responsavel: "" })}
+            criar={() => ({ chave: novaChave(), descricao: "", responsavel: "", responsavelUsuarioId: "" })}
             renderizar={(passo, alterar, indice) => (
                 <>
                     <div className={styles.field}>
@@ -571,6 +589,30 @@ function Passos({ itens, onChange }: { itens: PassoForm[]; onChange: (itens: Pas
                             onChange={(event) => alterar({ responsavel: event.target.value })}
                             placeholder="Pessoa, equipe ou terceiro"
                         />
+                    </div>
+                    <div className={`${styles.field} ${styles.narrow}`}>
+                        <label htmlFor={`${passo.chave}-responsavel-usuario`}>Conta cadastrada (opcional)</label>
+                        <select
+                            id={`${passo.chave}-responsavel-usuario`}
+                            value={passo.responsavelUsuarioId}
+                            onChange={(event) => {
+                                const id = event.target.value;
+                                const usuario = usuarios.find((item) => item.id === id);
+                                alterar({
+                                    responsavelUsuarioId: id,
+                                    responsavel: usuario?.nome ?? passo.responsavel,
+                                });
+                            }}
+                        >
+                            <option value="">Responsável externo ou texto livre</option>
+                            {passo.responsavelUsuarioId && !usuarios.some((usuario) => usuario.id === passo.responsavelUsuarioId) && (
+                                <option value={passo.responsavelUsuarioId}>Conta indisponível — selecione outra ou remova</option>
+                            )}
+                            {usuarios.map((usuario) => (
+                                <option key={usuario.id} value={usuario.id}>{usuario.nome}</option>
+                            ))}
+                        </select>
+                        <span className={styles.fieldHint}>A seleção liga explicitamente o passo a uma conta ativa; não altera quem pode executar a GMUD.</span>
                     </div>
                 </>
             )}
@@ -1041,6 +1083,14 @@ export function GmudForm() {
                             onChange={(valores) => alterar("validadorIds", valores)}
                         />
                     </div>
+                    <SeletorUsuarios
+                        id="gestoresEnvolvidos"
+                        rotulo="Gestores envolvidos (nível Gestor)"
+                        dica="Opcional. São identificados para acompanhamento e ciência; a participação não concede autorização para validar, aprovar ou executar."
+                        usuarios={usuarios.filter((usuario) => usuario.nivelGestor)}
+                        valores={form.gestorIds}
+                        onChange={(valores) => alterar("gestorIds", valores)}
+                    />
                     <div className={styles.field}>
                         <label htmlFor="recursosNecessarios">Recursos necessários para implementação</label>
                         <textarea
@@ -1132,7 +1182,7 @@ export function GmudForm() {
                 </Secao>
 
                 <Secao titulo="Plano de execução" dica="Passos na ordem em que serão executados.">
-                    <Passos itens={form.passosExecucao} onChange={(passos) => alterar("passosExecucao", passos)} />
+                    <Passos itens={form.passosExecucao} usuarios={usuarios} onChange={(passos) => alterar("passosExecucao", passos)} />
                 </Secao>
 
                 <Secao titulo="Comunicação" dica="Quem precisa ser avisado e quando. Se a mudança pode impactar clientes, inclua pelo menos uma comunicação.">

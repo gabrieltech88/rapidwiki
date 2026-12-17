@@ -86,6 +86,7 @@ public class UsuarioRepository : IUsuarioRepository
     public async Task<IReadOnlyList<UsuarioGmudDto>> GetAtivosGmudAsync(CancellationToken cancellationToken = default)
     {
         var gestores = IdsGestores();
+        var nivelGestor = IdsNivelGestor();
 
         return await UsuariosAtivos()
             .Join(_context.Users, usuario => usuario.Id, conta => conta.Id, (usuario, conta) => new { usuario, conta })
@@ -95,7 +96,8 @@ public class UsuarioRepository : IUsuarioRepository
                 item.usuario.Nome,
                 gestores.Contains(item.usuario.Id),
                 item.conta.Email ?? string.Empty,
-                item.conta.PhoneNumber))
+                item.conta.PhoneNumber,
+                nivelGestor.Contains(item.usuario.Id)))
             .ToListAsync(cancellationToken);
     }
 
@@ -105,6 +107,16 @@ public class UsuarioRepository : IUsuarioRepository
 
         return await UsuariosAtivos()
             .Where(usuario => ids.Contains(usuario.Id) && gestores.Contains(usuario.Id))
+            .Select(usuario => usuario.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> GetIdsNivelGestorAtivosAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        var nivelGestor = IdsNivelGestor();
+
+        return await UsuariosAtivos()
+            .Where(usuario => ids.Contains(usuario.Id) && nivelGestor.Contains(usuario.Id))
             .Select(usuario => usuario.Id)
             .ToListAsync(cancellationToken);
     }
@@ -126,6 +138,13 @@ public class UsuarioRepository : IUsuarioRepository
               (perfil.NormalizedName == "ADMIN" || nivel.ClaimValue == "editor" || nivel.ClaimValue == "gestor") &&
               _context.RoleClaims.Any(permissao => permissao.RoleId == perfil.Id &&
                   permissao.ClaimType == Permissions.Claim && permissao.ClaimValue == Permissions.Gmuds.RegistrarValidacao)
+        select vinculo.UserId;
+
+    private IQueryable<Guid> IdsNivelGestor() =>
+        from vinculo in _context.UserRoles
+        join perfil in _context.Roles on vinculo.RoleId equals perfil.Id
+        join nivel in _context.RoleClaims on perfil.Id equals nivel.RoleId
+        where nivel.ClaimType == Permissions.LevelClaim && nivel.ClaimValue == "gestor"
         select vinculo.UserId;
 
     // O login ativo é representado por EmailConfirmed na conta Identity, como em AuthenticationService.

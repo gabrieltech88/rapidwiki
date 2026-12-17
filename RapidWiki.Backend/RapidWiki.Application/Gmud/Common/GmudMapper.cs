@@ -40,6 +40,7 @@ internal static class GmudMapper
         ResponsavelTecnico = ResumoOpcional(gmud.ResponsavelTecnico),
         RecursosNecessarios = gmud.RecursosNecessarios,
         Executores = gmud.Executores.Select(e => Resumo(e.Usuario)).OrderBy(u => u.Nome).ToList(),
+        GestoresEnvolvidos = gmud.GestoresEnvolvidos.Select(g => Resumo(g.Usuario)).OrderBy(u => u.Nome).ToList(),
         Aprovador = ResumoOpcional(gmud.Aprovador),
         AprovadoEm = gmud.AprovadoEm,
         ParecerAprovacao = gmud.ParecerAprovacao,
@@ -101,7 +102,8 @@ internal static class GmudMapper
     private static GmudReferenciaDto Referencia(GmudEntity gmud) => new(gmud.Id, gmud.Codigo, gmud.Titulo, gmud.Status);
 
     private static GmudPassoDto Passo(GmudPasso passo) =>
-        new(passo.Id, passo.Ordem, passo.Descricao, passo.Responsavel, passo.Status, passo.ExecutadoEm, ResumoOpcional(passo.ExecutadoPor));
+        new(passo.Id, passo.Ordem, passo.Descricao, passo.Responsavel, passo.ResponsavelUsuarioId,
+            ResumoOpcional(passo.ResponsavelUsuario), passo.Status, passo.ExecutadoEm, ResumoOpcional(passo.ExecutadoPor));
 
     private static UsuarioResumoDto Resumo(Usuario usuario) => new(usuario.Id, usuario.Nome);
 

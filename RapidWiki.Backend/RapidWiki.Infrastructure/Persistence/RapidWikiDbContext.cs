@@ -130,6 +130,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
 
             gmud.HasMany(g => g.Executores).WithOne().HasForeignKey(e => e.GmudId).OnDelete(DeleteBehavior.Cascade);
             gmud.HasMany(g => g.Validadores).WithOne().HasForeignKey(v => v.GmudId).OnDelete(DeleteBehavior.Cascade);
+            gmud.HasMany(g => g.GestoresEnvolvidos).WithOne().HasForeignKey(g => g.GmudId).OnDelete(DeleteBehavior.Cascade);
             gmud.HasMany(g => g.Passos).WithOne().HasForeignKey(p => p.GmudId).OnDelete(DeleteBehavior.Cascade);
             gmud.HasMany(g => g.Comunicacoes).WithOne().HasForeignKey(c => c.GmudId).OnDelete(DeleteBehavior.Cascade);
             gmud.HasMany(g => g.Historico).WithOne().HasForeignKey(h => h.GmudId).OnDelete(DeleteBehavior.Cascade);
@@ -160,12 +161,21 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
             validador.HasIndex(v => new { v.GmudId, v.UsuarioId }).IsUnique();
         });
 
+        modelBuilder.Entity<GmudGestorEnvolvido>(gestor =>
+        {
+            gestor.ToTable("GmudGestoresEnvolvidos");
+            gestor.Property(g => g.Id).ValueGeneratedNever();
+            gestor.HasOne(g => g.Usuario).WithMany().HasForeignKey(g => g.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+            gestor.HasIndex(g => new { g.GmudId, g.UsuarioId }).IsUnique();
+        });
+
         modelBuilder.Entity<GmudPasso>(passo =>
         {
             passo.ToTable("GmudPassos");
             passo.Property(p => p.Id).ValueGeneratedNever();
             passo.Property(p => p.Responsavel).HasMaxLength(Gmud.TextoCurtoTamanhoMaximo);
             passo.HasOne(p => p.ExecutadoPor).WithMany().HasForeignKey(p => p.ExecutadoPorId).OnDelete(DeleteBehavior.Restrict);
+            passo.HasOne(p => p.ResponsavelUsuario).WithMany().HasForeignKey(p => p.ResponsavelUsuarioId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<GmudComunicacao>(comunicacao =>
@@ -204,7 +214,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
             valor => valor.HasValue && valor.Value.Kind == DateTimeKind.Local ? valor.Value.ToUniversalTime() : valor,
             valor => valor.HasValue ? DateTime.SpecifyKind(valor.Value, DateTimeKind.Utc) : valor);
 
-        Type[] entidadesGmud = [typeof(Gmud), typeof(GmudExecutor), typeof(GmudValidador), typeof(GmudPasso), typeof(GmudComunicacao), typeof(GmudHistorico), typeof(GmudOcorrencia)];
+        Type[] entidadesGmud = [typeof(Gmud), typeof(GmudExecutor), typeof(GmudValidador), typeof(GmudGestorEnvolvido), typeof(GmudPasso), typeof(GmudComunicacao), typeof(GmudHistorico), typeof(GmudOcorrencia)];
 
         foreach (var tipo in entidadesGmud)
         {

@@ -177,6 +177,61 @@ public class GmudFluxoTests
     }
 
     [Fact]
+    public void Gestor_envolvido_e_responsavel_de_passo_nao_recebem_autorizacao_operacional()
+    {
+        var dados = DadosValidos() with
+        {
+            GestorIds = [Gerente],
+            PassosExecucao =
+            [
+                new DadosPasso("Executar a alteração", "Gestor de operações", Gerente),
+                new DadosPasso("Validar o resultado", "Gerente de operações")
+            ]
+        };
+        var gmud = Nova(dados);
+        var participante = Ator(Gerente, gestor: true, gerente: false);
+
+        Assert.Equal(Gerente, Assert.Single(gmud.GestoresEnvolvidos).UsuarioId);
+        Assert.Equal(Gerente, gmud.PassosExecucao.First().ResponsavelUsuarioId);
+        Assert.Equal("Gerente de operações", gmud.PassosExecucao.Last().Responsavel);
+        Assert.Null(gmud.PassosExecucao.Last().ResponsavelUsuarioId);
+        Assert.False(gmud.PodeValidar(participante));
+        Assert.False(gmud.PodeOperarExecucao(participante));
+        Assert.False(gmud.PodeAprovarEmergencial(participante));
+
+        Assert.Throws<UnauthorizedAccessException>(() => gmud.RegistrarValidacao(participante, StatusValidacao.DeAcordo, null));
+        Assert.Throws<UnauthorizedAccessException>(() => gmud.IniciarExecucao(participante, Codigo));
+
+        var emergencial = EmergencialEmExecucao(dados with { Tipo = TipoGmud.Emergencial });
+        Assert.Throws<UnauthorizedAccessException>(() => emergencial.AprovarEmergencial(participante, null));
+    }
+
+    [Fact]
+    public void Atribuicoes_de_gestores_e_responsaveis_de_passos_ficam_auditadas_ao_editar()
+    {
+        var inicial = DadosValidos() with
+        {
+            GestorIds = [Gerente],
+            PassosExecucao = [new DadosPasso("Executar a alteração", "Equipe A", Gerente)]
+        };
+        var gmud = Nova(inicial);
+        var atualizado = inicial with
+        {
+            GestorIds = [],
+            PassosExecucao = [new DadosPasso("Executar a alteração", "Equipe B")]
+        };
+
+        gmud.Atualizar(Solicitante, atualizado);
+
+        var historico = gmud.Historico.Last(item => item.Acao == AcaoGmud.AtribuicoesAlteradas);
+        Assert.Contains($"Gestores envolvidos removidos: {Gerente}", historico.Comentario);
+        Assert.Contains("Equipe A", historico.Comentario);
+        Assert.Contains("Equipe B", historico.Comentario);
+        Assert.Empty(gmud.GestoresEnvolvidos);
+        Assert.Null(Assert.Single(gmud.PassosExecucao).ResponsavelUsuarioId);
+    }
+
+    [Fact]
     public void Nao_de_acordo_exige_motivo_e_devolve_para_rascunho_zerando_as_validacoes()
     {
         var gmud = Enviada(DadosDoisValidadores());
