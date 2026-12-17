@@ -7,6 +7,7 @@ using RapidWiki.Application.Gmuds;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Entities;
 using RapidWiki.Domain.Enums;
+using RapidWiki.Infrastructure.Communication;
 
 namespace RapidWiki.Infrastructure.Persistence.Repositories;
 
@@ -157,7 +158,11 @@ public class GmudRepository : IGmudRepository
                 $"SELECT Id FROM Gmuds WHERE Id = {id} FOR UPDATE", cancellationToken);
             var gmud = await GetCompletaAsync(id, cancellationToken) ?? throw new GmudNaoEncontradaException();
 
+            var change = new GmudNotificationChange(gmud);
+            var previousStatus = gmud.Status;
             await transicao(gmud);
+            await GmudNotificationPublisher.StageAsync(_context, gmud, change,
+                previousStatus == StatusGmud.Rascunho && gmud.Status == StatusGmud.EmValidacao, cancellationToken);
             await SalvarAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return gmud.Id;

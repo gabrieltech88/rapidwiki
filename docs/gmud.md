@@ -145,6 +145,24 @@ Os ambientes afetados ficam em [`AmbientesGmud`](../RapidWiki.Backend/RapidWiki.
 
 `COMERCIAL - PAGAMENTOS` · `INFRAESTRUTURA - BACKBONE` · `INFRAESTRUTURA - CLIENTES` · `INFRAESTRUTURA - POP` · `NOC - ATENDIMENTO` · `REDE INTERNA - BASE` · `REDE INTERNA - POP` · `RESIDENCIAL - CLIENTES` · `SERVIDORES` · `SISTEMA - IXC` · `SISTEMA - WEBCHAT` · `SISTEMA - TIQUETAQUE` · `SISTEMA - POWERBI` · `SISTEMA - TRELLO` · `SISTEMA - WIKI` · `SISTEMA - ZABBIX`
 
+## Notificações automáticas
+
+A central individual e o e-mail usam a mesma outbox. Cada evento tem um público de contas cadastradas, com uma entrega por conta e canal. O Admin ativo com acesso à GMUD também recebe cada evento na central. A conta, o acesso atual e o e-mail cadastrado são conferidos na entrega. O aviso inclui a identificação da GMUD e link para o detalhe. Os contatos manuais da lista de comunicação continuam disponíveis para a operação da janela.
+
+| Evento | Destinatários |
+| --- | --- |
+| Envio ou reenvio para validação | Validadores e gestores envolvidos, incluindo o solicitante quando tem nível Gestor |
+| Devolução para ajustes | Solicitante |
+| Atribuição ou disponibilidade de passo | Conta cadastrada como responsável pelo passo. Na abertura da execução todos os passos pendentes ficam disponíveis |
+| Aprovação, lembretes, início, encerramento, conclusão e cancelamento de GMUD já encaminhada | Todos os participantes |
+| Validação final pendente | Validadores pendentes |
+| Alteração após aprovação e retorno à validação | Participantes do plano anterior e do plano atualizado |
+
+O grupo de participantes inclui solicitante, validadores, responsável técnico, executores, gestores envolvidos, aprovador da emergencial, responsáveis de passos e destinatários cadastrados na lista de comunicação. Rascunhos ainda não encaminhados ficam fora da matriz. Edições em rascunho entram no próximo envio.
+
+A aprovação agenda os lembretes de 1 dia e 1 hora antes de janelas futuras. Prazos já vencidos na aprovação são ignorados. Alterações que devolvem a GMUD para validação invalidam os lembretes anteriores, e uma nova aprovação agenda os da janela atual. Início e cancelamento também invalidam lembretes pendentes. Agendamentos sobrevivem ao reinício e expiram no início previsto. O envio inicial da #44 usa o próprio evento de validação da matriz, inclusive nos reenvios. E-mails atrasados de ciclos encerrados são suprimidos. As aprovações já gravadas antes desta mudança passam a agendar lembretes quando houver uma nova aprovação.
+
+
 ## Regras de validação
 
 As regras ficam em [`GmudRegras`](../RapidWiki.Backend/RapidWiki.Domain/Gmuds/GmudRegras.cs), uma função por regra, e são executadas pelo domínio em cada transição. Cada regra devolve `Ok`, `Erro`, `Alerta` ou `NaoAplicavel` com a mensagem do que corrigir. Somente `Erro` bloqueia a transição. Quando uma transição é recusada, a lista completa de regras avaliadas acompanha o erro.

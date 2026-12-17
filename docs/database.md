@@ -114,6 +114,9 @@ Ao mudar o modelo com autorização, revise juntos entidade, mapeamento, migrati
 
 `CommunicationOutbox` guarda eventos confirmados com a referência ao recurso e os seletores de público. `CommunicationDeliveries` guarda o estado e a próxima tentativa por chave primária composta de evento, usuário e canal. A expansão e seus registros são confirmados juntos. Os workers usam MySQL 8 com `FOR UPDATE SKIP LOCKED` para distribuir o trabalho entre instâncias. Cada entrega mantém o lock da própria linha até registrar seu resultado. Se a transação for revertida, outro worker poderá reprocessar a entrega.
 
+A migration `AddGmudNotificationMatrix` introduz `CommunicationTargets`, com chave de evento e conta, e campos de disponibilidade, expiração e cancelamento na outbox. Os seletores e os eventos legados continuam válidos. A reversão da migration remove os eventos com público explícito e suas entregas porque a versão anterior do schema não representa esse público. Faça a atualização ou reversão com os workers da versão anterior parados.
+
+
 ## Roles hierárquicas
 
 A migration `HierarchicalRoles` preenche as claims de nível e permissões das roles existentes e cria o índice único de `AspNetUserRoles.UserId`. Para vínculos legados múltiplos, preserva Admin antes de Editor e usa o ID da role para desempatar vínculos de igual prioridade. Contas sem vínculo recebem `User` quando a role legada está presente. Uma role personalizada preexistente com o nome `Gestor` mantém seu ID e vínculos sob um nome legado, para liberar o nome da nova role nativa. A reversão do índice não restaura os vínculos múltiplos anteriores.
