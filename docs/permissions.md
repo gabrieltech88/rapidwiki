@@ -81,9 +81,10 @@ Listas, detalhes e rascunhos filtram o acesso no repositório. Edição e exclus
 | `procedimentos.listar` | `GET /procedimento/get_procedimentos` | Sessão |
 | `procedimentos.consultar` | `GET /procedimento/get_procedimento_by_id/{id:guid}` | Sessão |
 | `procedimentos.exportar-pdf` | `GET /procedimento/{id:guid}/pdf` | Sessão |
-| `procedimentos.consultar-edicao` | `GET /procedimento/get_procedimento_for_edit/{id:guid}` | Admin ou Editor |
+| `procedimentos.consultar-edicao` | `GET /procedimento/get_procedimento_for_edit/{id:guid}` e `GET /procedimento/{id}/aprovacao` | Editor, Gestor ou Admin no escopo da revisão |
 | `procedimentos.listar-rascunhos` | `GET /procedimento/get_rascunhos` | Admin ou Editor |
-| `procedimentos.atualizar` | `PUT /procedimento/update_procedimento` | Admin ou Editor |
+| `procedimentos.atualizar` | `PUT /procedimento/update_procedimento` e `POST /procedimento/{id}/aprovacao/enviar` e `POST /procedimento/{id}/aprovacao/publicar` | Admin, Gestor ou Editor |
+| `procedimentos.aprovar` | `POST /procedimento/{id}/aprovacao/decisao` | Gestor que representa departamento pendente e pode consultar a revisão |
 | `procedimentos.excluir` | `DELETE /procedimento/delete_procedimento/{id:guid}` | Admin ou Editor |
 | `procedimentos.excluir-rascunho` | `DELETE /procedimento/delete_rascunho/{id:guid}` | Admin ou Editor |
 

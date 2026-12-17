@@ -63,11 +63,13 @@ O módulo usa operações MediatR, escopo por departamento e uma revisão compar
 | Criar procedimento | Associa o usuário autenticado como autor e exige pelo menos um departamento selecionável. O request indica `Rascunho` ou `Publicado` e pode definir o nível mínimo de visibilidade. |
 | Salvar rascunho de procedimento nunca publicado | Atualiza o próprio `Procedimento`, mantendo o status `Rascunho`. |
 | Salvar revisão de publicado | Cria ou atualiza o `ProcedimentoRascunho` associado. A leitura continua mostrando a versão publicada e a edição passa a carregar a revisão. |
-| Publicar | Atualiza o `Procedimento` com `Publicado` e remove a revisão associada, se existir. |
+| Publicar | Admin pode publicar diretamente. Para Editor e Gestor, a publicação manual promove a revisão salva após aprovação vigente de todos os departamentos. |
 | Excluir rascunho | Descarta a revisão acessível ou remove o procedimento se ele ainda estiver em `Rascunho`. O identificador enviado é o do procedimento. |
 | Excluir procedimento | Remove o procedimento e a revisão associada, quando presente. |
 
-A lista de rascunhos combina procedimentos nunca publicados e revisões pendentes. As restrições de perfil e departamento estão em [Autenticação](authentication.md#acesso-a-conteúdos).
+A lista de rascunhos combina procedimentos nunca publicados e revisões pendentes. A versão publicada permanece acessível enquanto houver revisão. O envio cria uma rodada vinculada à versão salva. Um Gestor ativo autorizado aprova de uma vez os departamentos pendentes que representa. Se ele for o autor da revisão que envia, a rodada registra aprovação automática nos departamentos que representa. Reprovação exige parecer. Reenvio ou alteração de texto, título, descrição ou departamentos exige uma nova rodada.
+
+A publicação revalida as permissões e os vínculos departamentais vigentes do editor e dos gestores. A alteração de conta, role ou concessões usadas na decisão pode invalidar uma aprovação. Versões e decisões concorrentes são protegidas por transação e controle de concorrência. Solicitação, decisão manual ou automática e publicação geram eventos internos na outbox com autorização de leitura do procedimento. [Contratos de aprovação](api.md#aprovação-de-procedimentos) · [Escopo e hierarquia](authentication.md#acesso-a-conteúdos)
 
 ## Exportação de procedimentos para PDF
 

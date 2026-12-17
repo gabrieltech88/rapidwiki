@@ -1,3 +1,5 @@
+import { ProcedureApproval } from "./ProcedureApproval";
+import { ProcedureContent } from "@/pages/Procedure/ProcedureContent";
 import { ContentVisibilityEditor, InitialVisibility } from "@/components/ContentVisibility/ContentVisibility";
 import { useToast } from "@/contexts/ToastContext";
 import { getOperationError } from "@/api/operationError";
@@ -85,10 +87,16 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
     const navigate = useNavigate();
     const notify = useToast();
 
-    const { hasRole, can } = useAuth();
+    const { hasRole, can, user } = useAuth();
 
     const [nivelMinimo, setNivelMinimo] = useState(0);
     const [initialDepartments, setInitialDepartments] = useState<Department[]>([]);
+    const [version, setVersion] = useState<number>();
+    const [refresh, setRefresh] = useState(0);
+    const reload = () => setRefresh(value => value + 1);
+    const isAdmin = hasRole("Admin");
+    const canReview = !!procedureId && can("procedimentos.consultar-edicao") && can("procedimentos.aprovar") &&
+        user?.nivel === "gestor";
     const [savedForm, setSavedForm] = useState<ProcedureInput | null>(null);
     const [initialEditorContent, setInitialEditorContent] = useState<string | null>(null);
     const navigatingAfterSave = useRef(false);
@@ -148,7 +156,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
 
 
     const loadKey =
-        procedureId ?? "new";
+        `${procedureId ?? "new"}-${refresh}`;
 
     const loading =
         loadedFor !== loadKey;
@@ -190,7 +198,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
         async function loadData() {
             try {
                 const departmentsData =
-                    await getDepartments();
+                    canManageProcedure ? await getDepartments() : [];
 
                 if (ignore) {
                     return;
@@ -213,6 +221,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                         return;
                     }
 
+                    setVersion(procedure.version);
                     setInitialDepartments(procedure.departments);
                     const content = parseTiptapJson(procedure.content);
                     initialForm = {
@@ -232,10 +241,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                                     department.id
                             ),
 
-                        status:
-                            statusLabelToValue(
-                                procedure.status
-                            ),
+                        status: isAdmin ? statusLabelToValue(procedure.status) : 0,
                     };
                 }
 
@@ -273,6 +279,8 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
         procedureId,
         department,
         loadKey,
+        canManageProcedure,
+        isAdmin,
     ]);
 
 
@@ -426,7 +434,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                 procedure =
                     await updateProcedure(
                         procedureId,
-                        form
+                        form, version
                     );
             } else {
                 procedure =
@@ -440,7 +448,10 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
             setInitialEditorContent(form.content);
             navigatingAfterSave.current = true;
             try {
-                navigate(form.status === 0 ? "/procedures/drafts" : `/procedures/${procedure.id}`);
+                if (form.status === 0 && procedureId)
+                    reload();
+                else
+                    navigate(form.status === 0 ? `/procedures/${procedure.id}/edit` : `/procedures/${procedure.id}`);
             } finally {
                 navigatingAfterSave.current = false;
             }
@@ -456,7 +467,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
     }
 
 
-    if (!canManageProcedure) {
+    if (!canManageProcedure && !canReview) {
         return (
             <Navigate
                 to={
@@ -487,6 +498,28 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
         );
     }
 
+
+    if (!savedForm && error) {
+        return <div className={styles.page}>
+            <p role="alert">{error}</p>
+            <button type="button" className={styles.cancelButton} onClick={reload}>Tentar novamente</button>
+        </div>;
+    }
+
+    const approval = procedureId && version !== undefined && (
+        <ProcedureApproval key={loadKey} id={procedureId} version={version}
+            disabled={isDirty || saving} onVersion={setVersion} reload={reload} />
+    );
+
+    if (!canManageProcedure) {
+        return <div className={styles.page}>
+            <Link to="/procedures/drafts">Voltar aos rascunhos</Link>
+            <h1>{form.title}</h1>
+            <p>{form.description}</p>
+            {approval}
+            <ProcedureContent content={form.content} />
+        </div>;
+    }
 
     const editableDepartmentIds = new Set(departments.map(item => item.id));
     const selectedDepartments = [...departments, ...initialDepartments.filter(item => !editableDepartmentIds.has(item.id))]
@@ -612,6 +645,8 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                 </Link>
             </div>
 
+
+            {approval}
 
             <form
                 inert={saving}
@@ -886,6 +921,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                     {procedureId
                         ? <ContentVisibilityEditor kind="procedimentos" id={procedureId} />
                         : <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} disabled={saving} />}
+                    {isAdmin && <>
                     <label
                         htmlFor="status"
                     >
@@ -918,6 +954,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                             Publicado
                         </option>
                     </select>
+                    </>}
                 </div>
 
 

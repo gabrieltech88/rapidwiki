@@ -1,0 +1,59 @@
+.panel {
+    display: grid;
+    gap: 0.75rem;
+    padding: 1rem;
+    margin-block: 1rem;
+    border: 1px solid var(--border, currentColor);
+    border-radius: 0.65rem;
+}
+
+.panel h2,
+.panel p {
+    margin: 0;
+}
+
+.departments {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.departments li,
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.departments li {
+    padding-block: 0.35rem;
+    justify-content: space-between;
+}
+
+.opinion {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.parecer {
+    white-space: pre-wrap;
+}
+
+.panel button,
+.opinion textarea {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--border, currentColor);
+    border-radius: 0.4rem;
+    padding: 0.5rem 0.75rem;
+}
+
+.panel button:not(:disabled) {
+    cursor: pointer;
+}
+
+.panel button:disabled {
+    opacity: 0.55;
+}

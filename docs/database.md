@@ -151,3 +151,10 @@ A migration `AddGmudCatalog` semeia os ambientes existentes e quatro opções de
 A migration `AddContentAccess` persiste o nível do autor, o nível mínimo de visibilidade, o nível que o definiu e o identificador do responsável pela restrição em procedimentos, mapas mentais e arquivos. Ela mantém a visibilidade departamental de registros legados com nível mínimo Leitor. Nos procedimentos e mapas existentes, o nível de autoria inicial vem da role disponível na migração, com Editor como fallback. Arquivos legados não registravam remetente e recebem nível de autoria Editor. Arquivos novos registram o remetente e seu nível.
 
 A tabela `ImagemProcedimento` guarda a relação entre o nome gerado, o remetente e, após o primeiro salvamento, o procedimento associado. A leitura de imagens legadas usa referências nas versões já salvas, condicionadas ao acesso atual ao procedimento. Imagens legadas sem referência ficam indisponíveis na API. [Regras de conteúdo](authentication.md#acesso-a-conteúdos)
+
+
+## Aprovação de procedimentos
+
+A migration `AddProcedureApproval` cria `ProcedimentoAprovacao` e `ProcedimentoAprovacaoDepartamento`. A primeira tabela guarda a rodada, o solicitante, o parecer de reprovação e o vínculo com a versão do procedimento. A segunda guarda as decisões positivas por departamento, com a conta, a role, a assinatura de autorização vigente e o indicador de aprovação automática. O índice por procedimento e versão impede duas rodadas concorrentes para a mesma versão.
+
+Edições incrementam a versão do procedimento. Uma rodada anterior fica no histórico e deixa de valer para publicação. O procedimento existente mantém o estado de publicação e o conteúdo. A migration acrescenta `procedimentos.aprovar` às roles nativas Gestor e Admin. Para gestores com roles personalizadas existentes, a concessão é feita em Identidade e acesso.

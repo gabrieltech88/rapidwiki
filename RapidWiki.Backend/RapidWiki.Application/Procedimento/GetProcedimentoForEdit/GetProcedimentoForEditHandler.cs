@@ -102,6 +102,8 @@ public class GetProcedimentoForEditHandler
                     Id =
                         procedimento.Id,
 
+                    Versao = procedimento.Versao,
+
                     Titulo =
                         rascunho.Titulo,
 
@@ -166,6 +168,8 @@ public class GetProcedimentoForEditHandler
         {
             Id =
                 procedimento.Id,
+
+            Versao = procedimento.Versao,
 
             Titulo =
                 procedimento.Titulo,

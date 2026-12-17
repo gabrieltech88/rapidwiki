@@ -1,3 +1,5 @@
+using RapidWiki.Application.Communication;
+using RapidWiki.Application.ProcedimentoAprovacoes;
 using MailKit.Security;
 using RapidWiki.Infrastructure.Communication;
 using Microsoft.AspNetCore.Http;
@@ -79,6 +81,10 @@ public static class DependencyInjection
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
         services.AddScoped<IDepartamentoRepository, DepartamentoRepository>();
         services.AddScoped<IProcedimentoRepository, ProcedimentoRepository>();
+        services.AddScoped<IProcedimentoAprovacaoRepository, ProcedimentoAprovacaoRepository>();
+        services.AddScoped<ICommunicationResourceAccess, ProcedimentoSolicitacaoAccess>();
+        services.AddScoped<ICommunicationResourceAccess, ProcedimentoDecisaoAccess>();
+        services.AddScoped<ICommunicationResourceAccess, ProcedimentoPublicacaoAccess>();
         services.AddScoped<IProcedimentoRascunhoRepository, ProcedimentoRascunhoRepository>();
         services.AddScoped<IArquivoRepository, ArquivoRepository>();
         services.AddScoped<IMapaMentalRepository, MapaMentalRepository>();

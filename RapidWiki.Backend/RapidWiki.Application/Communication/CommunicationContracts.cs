@@ -18,6 +18,8 @@ public interface ICommunicationOutbox
     // Persists with the caller's unit of work.
     Guid Enqueue(CommunicationResource resource, CommunicationAudience audience,
         CommunicationContent content, params CommunicationChannel[] channels);
+
+    void EnqueueInternal(CommunicationResource resource, CommunicationContent content, IEnumerable<Guid> recipients);
 }
 
 public interface ICommunicationResourceAccess

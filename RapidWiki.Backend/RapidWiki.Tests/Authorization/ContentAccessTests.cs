@@ -149,11 +149,14 @@ public sealed class ContentAccessTests(GmudMySqlFixture mysql) : IClassFixture<G
             var novo = new
             {
                 titulo = "Criação restrita", descricao = "Teste", departamentosIds = new[] { departamento.Id },
-                conteudo = "Conteúdo", status = 1, nivelMinimo = ContentAccess.Editor
+                conteudo = "Conteúdo", status = 0, nivelMinimo = ContentAccess.Editor
             };
             using var criacao = await client.PostAsJsonAsync("/app/v1/procedimento/create_procedimento", novo);
             Assert.Equal(HttpStatusCode.Created, criacao.StatusCode);
             var criadoId = await criacao.Content.ReadFromJsonAsync<Guid>();
+            Identificar(admin);
+            using var publicou = await client.PostAsJsonAsync($"/app/v1/procedimento/{criadoId}/aprovacao/publicar", new { versao = 0 });
+            Assert.Equal(HttpStatusCode.NoContent, publicou.StatusCode);
             Identificar(leitor);
             await Verificar(HttpStatusCode.NotFound, $"/app/v1/procedimento/get_procedimento_by_id/{criadoId}");
             Identificar(editor);
@@ -172,7 +175,7 @@ public sealed class ContentAccessTests(GmudMySqlFixture mysql) : IClassFixture<G
             var alteracao = new
             {
                 id = procedimento.Id, titulo = procedimento.Titulo, descricao = procedimento.Descricao,
-                departamentosIds = new[] { departamento.Id, outro.Id }, status = 1, conteudo = $"![Imagem]({url})"
+                departamentosIds = new[] { departamento.Id, outro.Id }, status = 0, conteudo = $"![Imagem]({url})"
             };
             using var foraDoEscopo = await client.PutAsJsonAsync("/app/v1/procedimento/update_procedimento",
                 alteracao with { departamentosIds = [departamento.Id] });
@@ -224,7 +227,7 @@ public sealed class ContentAccessTests(GmudMySqlFixture mysql) : IClassFixture<G
         }
     }
 
-    private static Usuario AdicionarPerfil(RapidWikiDbContext db, string nome, string nivel, Departamento? departamento = null,
+    internal static Usuario AdicionarPerfil(RapidWikiDbContext db, string nome, string nivel, Departamento? departamento = null,
         string? retirar = null)
     {
         var id = Guid.NewGuid();
@@ -239,7 +242,7 @@ public sealed class ContentAccessTests(GmudMySqlFixture mysql) : IClassFixture<G
         return perfil;
     }
 
-    private static async Task<WebApplication> IniciarApiAsync(string conexao, string pasta)
+    internal static async Task<WebApplication> IniciarApiAsync(string conexao, string pasta)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
         builder.WebHost.UseUrls("http://127.0.0.1:0");

@@ -1,3 +1,6 @@
+using RapidWiki.Domain.Enums;
+using RapidWiki.Application.Communication;
+using RapidWiki.Application.ProcedimentoAprovacoes;
 using RapidWiki.Application.Common.Authorization;
 using AutoMapper;
 using MediatR;
@@ -14,8 +17,9 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IImagemProcedimento _imagens;
+    private readonly ICommunicationOutbox _outbox;
 
-    public CreateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, IProcedimentoRepository procedimentoRepository, IUnitOfWork unitOfWork, IMapper mapper, IDepartamentoRepository departamentoRepository)
+    public CreateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, ICommunicationOutbox outbox, IProcedimentoRepository procedimentoRepository, IUnitOfWork unitOfWork, IMapper mapper, IDepartamentoRepository departamentoRepository)
     {
         _procedimentoRepository = procedimentoRepository;
         _mapper = mapper;
@@ -23,6 +27,7 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _imagens = imagens;
+        _outbox = outbox;
     }
 
     public async Task<Guid> Handle(CreateProcedimentoRequest request, CancellationToken cancellationToken)
@@ -40,6 +45,10 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
         }
 
         var acesso = ContentAccess.From(_currentUser);
+        if (request.Status is not (StatusProcedimento.Rascunho or StatusProcedimento.Publicado))
+            throw new ArgumentException("Status do procedimento inválido.");
+        if (request.Status == StatusProcedimento.Publicado && !acesso.Global)
+            throw new UnauthorizedAccessException("Publique a versão aprovada pelo fluxo de revisão.");
         if (!acesso.PodeEditar || !acesso.PodeAlterarDepartamentos(acesso.Global ? null :
             (await _departamentoRepository.GetByUserAsync(acesso.Id, false, cancellationToken))
                 .Select(d => d.Id).ToHashSet(), [], departamentosIds))
@@ -66,6 +75,8 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
         await _imagens.VincularAsync(procedimento.Id, procedimento.Conteudo, null, null, cancellationToken);
         var result = await _procedimentoRepository.CreateAsync(procedimento);
 
+        if (procedimento.Status == StatusProcedimento.Publicado)
+            _outbox.RegistrarPublicacao(procedimento.Id, procedimento.AutorId);
         await _unitOfWork.SaveChangesAsync();
 
         return result.Id;

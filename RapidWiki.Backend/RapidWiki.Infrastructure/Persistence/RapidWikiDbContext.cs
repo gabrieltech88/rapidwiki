@@ -106,6 +106,21 @@ public partial class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, 
 
         modelBuilder.Entity<Procedimento>().Property(p => p.Versao).IsConcurrencyToken();
 
+        modelBuilder.Entity<ProcedimentoAprovacao>(aprovacao =>
+        {
+            aprovacao.HasIndex(a => new { a.ProcedimentoId, a.Versao }).IsUnique();
+            aprovacao.Property(a => a.Parecer).HasMaxLength(2000);
+            aprovacao.HasOne<Procedimento>().WithMany().HasForeignKey(a => a.ProcedimentoId)
+                .OnDelete(DeleteBehavior.Cascade);
+            aprovacao.HasMany(a => a.Aprovacoes).WithOne().HasForeignKey("ProcedimentoAprovacaoId").IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ProcedimentoAprovacaoDepartamento>(decisao =>
+        {
+            decisao.Property(d => d.Id).ValueGeneratedNever();
+            decisao.Property(d => d.Selo).HasMaxLength(256);
+        });
+
         // Procedimento -> Autor (Usuario)
         modelBuilder.Entity<Procedimento>()
             .HasOne(p => p.Autor)
