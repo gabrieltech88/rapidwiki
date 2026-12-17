@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using RapidWiki.Api.Authentication;
 using RapidWiki.Api.Collaboration;
 using RapidWiki.Api.Controllers;
+using RapidWiki.Api.Notifications;
 
 namespace RapidWiki.Tests.Authorization;
 
@@ -92,6 +93,19 @@ public sealed class PermissionPolicyTests
         ("HUB", "app/v1/hubs/mind-maps/negotiate", "Editor", "mapas-mentais.colaborar"),
     ];
 
+    private static readonly (string Verbo, string Rota, string[] Chaves)[] NotificationEndpoints =
+    [
+        ("GET", "app/v1/notifications", [Permissions.Comunicacao.ConsultarNotificacoes]),
+        ("PUT", "app/v1/notifications/{id:guid}/read", [Permissions.Comunicacao.MarcarNotificacoesLidas]),
+        ("PUT", "app/v1/notifications/read-all", [Permissions.Comunicacao.MarcarNotificacoesLidas]),
+        ("PUT", "app/v1/notifications/{id:guid}/open",
+            [Permissions.Comunicacao.ConsultarNotificacoes, Permissions.Comunicacao.MarcarNotificacoesLidas]),
+        ("HUB", "app/v1/hubs/notifications",
+            [Permissions.Comunicacao.ConsultarNotificacoes, Permissions.Comunicacao.ReceberNotificacoes]),
+        ("HUB", "app/v1/hubs/notifications/negotiate",
+            [Permissions.Comunicacao.ConsultarNotificacoes, Permissions.Comunicacao.ReceberNotificacoes]),
+    ];
+
     [Fact]
     public async Task PoliticasDeEndpointsPreservamMatrizDeAcesso()
     {
@@ -102,6 +116,7 @@ public sealed class PermissionPolicyTests
         await using var app = builder.Build();
         app.MapControllers();
         app.MapHub<MindMapHub>("/app/v1/hubs/mind-maps");
+        app.MapHub<NotificationHub>(NotificationHub.Path);
 
         var endpoints = ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
@@ -111,7 +126,7 @@ public sealed class PermissionPolicyTests
                 return (verbo, endpoint.RoutePattern.RawText!.TrimStart('/'));
             });
 
-        Assert.Equal(ExpectedEndpoints.Length, endpoints.Count);
+        Assert.Equal(ExpectedEndpoints.Length + NotificationEndpoints.Length, endpoints.Count);
         var provider = app.Services.GetRequiredService<IAuthorizationPolicyProvider>();
         using var scope = app.Services.CreateScope();
         var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
@@ -136,6 +151,16 @@ public sealed class PermissionPolicyTests
             Assert.Equal(acesso == "Sessao", Permissions.Padrao("leitor").Contains(chave!));
             Assert.Equal(acesso != "Admin", Permissions.Padrao("editor").Contains(chave!));
         }
+
+        foreach (var (verbo, rota, chaves) in NotificationEndpoints)
+        {
+            var endpoint = endpoints[(verbo, rota)];
+            var metadata = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>();
+            Assert.Equal(chaves.Order(), metadata.Select(attribute => attribute.Policy).Order());
+            Assert.Null(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
+            var policy = Assert.IsType<AuthorizationPolicy>(await AuthorizationPolicy.CombineAsync(provider, metadata));
+            Assert.False((await authorization.AuthorizeAsync(Principal("Admin", true), null, policy)).Succeeded);
+        }
     }
 
     [Fact]
@@ -155,9 +180,6 @@ public sealed class PermissionPolicyTests
             Permissions.Comunicacao.ConfirmarCiencia,
             Permissions.Comunicacao.ConsultarIndicadoresCiencia,
             Permissions.Comunicacao.ConsultarVersoesAviso,
-            Permissions.Comunicacao.ConsultarNotificacoes,
-            Permissions.Comunicacao.MarcarNotificacoesLidas,
-            Permissions.Comunicacao.ReceberNotificacoes,
             Permissions.Administracao.GerenciarTiposGmud,
             Permissions.Administracao.GerenciarAmbientesGmud,
             Permissions.Administracao.GerenciarImpactosGmud,

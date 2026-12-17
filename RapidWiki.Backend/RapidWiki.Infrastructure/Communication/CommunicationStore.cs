@@ -47,44 +47,53 @@ internal sealed class CommunicationStore(RapidWikiDbContext db, ICurrentUser cur
         return item.Id;
     }
 
-    internal IQueryable<Recipient> Recipients(OutboxEvent item, Guid? recipientId = null)
+    internal IQueryable<Recipient> Recipients(IQueryable<OutboxEvent> events, CommunicationChannel channel,
+        Guid? recipientId = null)
     {
-        var legacyRole = item.RoleLevel switch
-        {
-            "leitor" => "USER",
-            "editor" => "EDITOR",
-            "admin" => "ADMIN",
-            _ => null
-        };
-
-        var eligibleRoles =
-            from role in db.Roles
-            where (item.RoleId == null || role.Id == item.RoleId) &&
-                (item.RoleLevel == null ||
-                    db.RoleClaims.Any(claim => claim.RoleId == role.Id &&
-                        EF.Functions.Collate(claim.ClaimType!, "utf8mb4_bin") == RoleLevelClaim &&
-                        EF.Functions.Collate(claim.ClaimValue!, "utf8mb4_bin") == item.RoleLevel) ||
-                    (legacyRole != null && role.NormalizedName == legacyRole &&
-                        !db.RoleClaims.Any(claim => claim.RoleId == role.Id &&
-                            EF.Functions.Collate(claim.ClaimType!, "utf8mb4_bin") == RoleLevelClaim)))
-            select role.Id;
-
-        return from user in db.Usuarios
+        return from item in events
+               from user in db.Usuarios
                join account in db.Users on user.Id equals account.Id
-               where account.EmailConfirmed &&
-                   (recipientId == null || user.Id == recipientId) &&
-                   (item.UserId == null || user.Id == item.UserId) &&
-                   (item.DepartmentId == null || user.Departamentos.Any(d => d.Id == item.DepartmentId)) &&
-                   ((item.RoleId == null && item.RoleLevel == null) ||
-                       db.UserRoles.Any(link => link.UserId == user.Id && eligibleRoles.Contains(link.RoleId)))
-               select new Recipient(user.Id, account.Email);
+               where account.EmailConfirmed && (recipientId == null || user.Id == recipientId) &&
+                   ((channel == CommunicationChannel.Internal &&
+                       db.UserRoles.Any(link => link.UserId == user.Id &&
+                           db.Roles.Any(role => role.Id == link.RoleId && role.NormalizedName == "ADMIN"))) ||
+                    ((item.UserId == null || user.Id == item.UserId) &&
+                     (item.DepartmentId == null || user.Departamentos.Any(d => d.Id == item.DepartmentId)) &&
+                     ((item.RoleId == null && item.RoleLevel == null) ||
+                      (from link in db.UserRoles
+                       join role in db.Roles on link.RoleId equals role.Id
+                       where link.UserId == user.Id && (item.RoleId == null || role.Id == item.RoleId) &&
+                           (item.RoleLevel == null ||
+                            db.RoleClaims.Any(claim => claim.RoleId == role.Id &&
+                                EF.Functions.Collate(claim.ClaimType!, "utf8mb4_bin") == RoleLevelClaim &&
+                                EF.Functions.Collate(claim.ClaimValue!, "utf8mb4_bin") == item.RoleLevel) ||
+                            (((item.RoleLevel == "leitor" && role.NormalizedName == "USER") ||
+                              (item.RoleLevel == "editor" && role.NormalizedName == "EDITOR") ||
+                              (item.RoleLevel == "admin" && role.NormalizedName == "ADMIN")) &&
+                             !db.RoleClaims.Any(claim => claim.RoleId == role.Id &&
+                                 EF.Functions.Collate(claim.ClaimType!, "utf8mb4_bin") == RoleLevelClaim)))
+                       select role.Id).Any())))
+               select new Recipient { EventId = item.Id, Id = user.Id, Email = account.Email };
     }
 
-    internal async Task<bool> CanReadAsync(OutboxEvent item, Guid userId, CancellationToken ct)
+    internal Task<bool> CanReadAsync(OutboxEvent item, Guid userId, CancellationToken ct) =>
+        CanReadAsync(item.ResourceKind, item.ResourceId, userId, ct);
+
+    internal Task<bool> CanReadAsync(string kind, Guid resourceId, Guid userId, CancellationToken ct) =>
+        FindPolicy(kind)?.CanReadAsync(userId, resourceId, ct) ?? Task.FromResult(false);
+
+    internal string? NotificationPath(string kind, Guid resourceId)
     {
-        var policy = policies.SingleOrDefault(policy => policy.ResourceKind == item.ResourceKind);
-        return policy is not null && await policy.CanReadAsync(userId, item.ResourceId, ct);
+        var path = FindPolicy(kind)?.GetNotificationPath(resourceId);
+        return path is { Length: > 1 } && path[0] == '/' && path[1] != '/' &&
+            !path.Contains('\\') && !path.Any(char.IsControl) &&
+            Uri.TryCreate(path, UriKind.Relative, out _) ? path : null;
     }
+
+    private ICommunicationResourceAccess? FindPolicy(string kind) =>
+        policies.SingleOrDefault(policy => policy.ResourceKind == kind);
+
+    internal IQueryable<OutboxEvent> Events(Guid id) => db.Set<OutboxEvent>().Where(item => item.Id == id);
 
     public async Task<CommunicationContent?> ReadAsync(Guid eventId, CancellationToken cancellationToken)
     {
@@ -99,12 +108,17 @@ internal sealed class CommunicationStore(RapidWikiDbContext db, ICurrentUser cur
                 delivery.Channel == CommunicationChannel.Internal && delivery.Status == DeliveryStatus.Delivered
             select message).AsNoTracking().SingleOrDefaultAsync(cancellationToken);
 
-        if (item is null || !await Recipients(item, userId).AnyAsync(cancellationToken) ||
+        if (item is null || !await Recipients(Events(eventId), CommunicationChannel.Internal, userId).AnyAsync(cancellationToken) ||
             !await CanReadAsync(item, userId, cancellationToken))
             return null;
 
         return new CommunicationContent(item.Subject, item.Text);
     }
 
-    internal sealed record Recipient(Guid Id, string? Email);
+    internal sealed class Recipient
+    {
+        public Guid EventId { get; init; }
+        public Guid Id { get; init; }
+        public string? Email { get; init; }
+    }
 }

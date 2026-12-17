@@ -24,6 +24,10 @@ public interface ICommunicationResourceAccess
 {
     string ResourceKind { get; }
     Task<bool> CanReadAsync(Guid userId, Guid resourceId, CancellationToken cancellationToken);
+
+    // The SPA route for this kind, built from trusted route segments and the resource ID.
+    // Used only after the current user's access to the resource is checked.
+    string? GetNotificationPath(Guid resourceId) => null;
 }
 
 public interface ICommunicationReader

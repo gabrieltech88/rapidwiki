@@ -38,7 +38,7 @@ internal sealed class CommunicationWorker(IServiceScopeFactory scopes, ILogger<C
 }
 
 internal sealed class CommunicationProcessor(RapidWikiDbContext db, CommunicationStore store,
-    IEmailService email, ILogger<CommunicationProcessor> logger)
+    IEmailService email, ILogger<CommunicationProcessor> logger, INotificationSignal? signal = null)
 {
     public async Task<bool> ExpandAsync(CancellationToken ct)
     {
@@ -51,14 +51,10 @@ internal sealed class CommunicationProcessor(RapidWikiDbContext db, Communicatio
         if (rows.SingleOrDefault() is not { } item)
             return false;
 
-        var recipients = await store.Recipients(item).Select(recipient => recipient.Id).ToListAsync(ct);
-        foreach (var userId in recipients)
-        {
-            if (item.Internal)
-                AddDelivery(item, userId, CommunicationChannel.Internal);
-            if (item.Email)
-                AddDelivery(item, userId, CommunicationChannel.Email);
-        }
+        if (item.Internal)
+            await AddDeliveriesAsync(item, CommunicationChannel.Internal, ct);
+        if (item.Email)
+            await AddDeliveriesAsync(item, CommunicationChannel.Email, ct);
 
         item.Expanded = true;
         await db.SaveChangesAsync(ct);
@@ -66,14 +62,22 @@ internal sealed class CommunicationProcessor(RapidWikiDbContext db, Communicatio
         return true;
     }
 
-    private void AddDelivery(OutboxEvent item, Guid userId, CommunicationChannel channel) =>
-        db.Set<CommunicationDelivery>().Add(new CommunicationDelivery
+    private async Task AddDeliveriesAsync(OutboxEvent item, CommunicationChannel channel, CancellationToken ct)
+    {
+        var recipients = await store.Recipients(store.Events(item.Id), channel)
+            .Select(recipient => recipient.Id).ToListAsync(ct);
+
+        foreach (var userId in recipients)
         {
-            EventId = item.Id,
-            UserId = userId,
-            Channel = channel,
-            NextAttemptAt = item.CreatedAt
-        });
+            db.Set<CommunicationDelivery>().Add(new CommunicationDelivery
+            {
+                EventId = item.Id,
+                UserId = userId,
+                Channel = channel,
+                NextAttemptAt = item.CreatedAt
+            });
+        }
+    }
 
     public async Task<bool> DeliverAsync(CancellationToken ct)
     {
@@ -106,6 +110,19 @@ internal sealed class CommunicationProcessor(RapidWikiDbContext db, Communicatio
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+
+        if (signal is not null && delivery.Channel == CommunicationChannel.Internal &&
+            delivery.Status == DeliveryStatus.Delivered)
+        {
+            try
+            {
+                await signal.DeliveredAsync(delivery.EventId, delivery.UserId, ct);
+            }
+            catch (Exception exception) when (!ct.IsCancellationRequested)
+            {
+                logger.LogWarning("Falha ao sinalizar alteração da central ({ErrorType}).", exception.GetType().Name);
+            }
+        }
         return true;
     }
 
@@ -114,7 +131,7 @@ internal sealed class CommunicationProcessor(RapidWikiDbContext db, Communicatio
         if (!await store.CanReadAsync(item, delivery.UserId, ct))
             return DeliveryStatus.Suppressed;
 
-        var recipient = await store.Recipients(item, delivery.UserId).SingleOrDefaultAsync(ct);
+        var recipient = await store.Recipients(store.Events(item.Id), delivery.Channel, delivery.UserId).SingleOrDefaultAsync(ct);
         if (recipient is null)
             return DeliveryStatus.Suppressed;
 

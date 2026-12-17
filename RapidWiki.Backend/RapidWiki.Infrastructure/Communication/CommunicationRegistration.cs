@@ -10,6 +10,7 @@ internal static class CommunicationRegistration
         services.AddScoped<CommunicationStore>();
         services.AddScoped<ICommunicationOutbox>(provider => provider.GetRequiredService<CommunicationStore>());
         services.AddScoped<ICommunicationReader>(provider => provider.GetRequiredService<CommunicationStore>());
+        services.AddScoped<INotificationCenter, NotificationCenter>();
         services.AddScoped<CommunicationProcessor>();
         services.AddHostedService<CommunicationWorker>();
     }

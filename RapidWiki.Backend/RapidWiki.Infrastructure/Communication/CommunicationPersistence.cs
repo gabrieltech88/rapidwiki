@@ -36,6 +36,7 @@ internal sealed class CommunicationDelivery
     public DeliveryStatus Status { get; set; }
     public DateTime NextAttemptAt { get; set; }
     public int Attempts { get; set; }
+    public DateTime? ReadAt { get; set; }
 }
 
 internal static class CommunicationPersistence
@@ -55,6 +56,7 @@ internal static class CommunicationPersistence
             entity.ToTable("CommunicationDeliveries");
             entity.HasKey(item => new { item.EventId, item.UserId, item.Channel });
             entity.HasIndex(item => new { item.Status, item.NextAttemptAt });
+            entity.HasIndex(item => new { item.UserId, item.Channel, item.Status, item.ReadAt });
             entity.HasOne<OutboxEvent>().WithMany().HasForeignKey(item => item.EventId);
         });
     }

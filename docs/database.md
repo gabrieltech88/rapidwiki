@@ -119,3 +119,9 @@ A migration `HierarchicalRoles` preenche as claims de nível e permissões das r
 A migration `AddCategoriasAvisos` cria `CategoriasAvisos` com UUID, nome único e estado ativo. Ela insere Comunicado geral, Documentação e Manutenção uma vez, com UUIDs fixos, e concede a permissão de gestão à role Admin preexistente. O histórico de migrations controla a execução do seed. Reiniciar a API preserva renomeações, desativações e exclusões intencionais.
 
 A entidade Aviso chega com o mural da #55. A migration do mural deve adicionar a FK de `CategoriaAvisoId` para `CategoriasAvisos.Id` com `ON DELETE RESTRICT`, inclusive para registros históricos que ainda dependam da categoria. O bloqueio da FK é tratado pelo endpoint de exclusão como conflito. Para novas atribuições, consulte a categoria por ID com lock de linha (`FOR SHARE` ou `FOR UPDATE`) e valide `Ativa` na mesma transação que grava a referência. A seleção de categorias para novos avisos deve trazer somente as ativas. Leituras e versões históricas devem preservar o vínculo com categorias inativas e registrar o nome exibido na versão quando a publicação precisar conservar o rótulo da época.
+
+## Central de notificações
+
+`20261217004209_AddNotificationCenter` adiciona `ReadAt` anulável e um índice por usuário, canal, status e data de leitura em `CommunicationDeliveries`. As entregas internas já concluídas começam como não lidas. A data registra a primeira leitura, independentemente de eventual ciência registrada pelo módulo produtor.
+
+A tabela `NotificationSessionRevocations` guarda identificadores dos tickets encerrados e o limite de validade da revogação. O logout elimina entradas expiradas. A tabela serve à revalidação das rotas da central e das conexões de seu hub.

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using RapidWiki.Api.Authentication;
 using RapidWiki.Api.Collaboration;
 using RapidWiki.Api.ExceptionHandlers;
+using RapidWiki.Api.Notifications;
 using RapidWiki.Application.CreateUsuario;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Infrastructure;
@@ -14,6 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 var trustRecoveryProxy = builder.AddPasswordRecoveryConfiguration();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddPermissionPolicies();
+NotificationSession.Register(builder.Services);
 builder.Services.AddAutoMapper( cfg => { }, AppDomain.CurrentDomain.GetAssemblies());
 
 builder.Services.AddControllers().AddJsonOptions(options =>
@@ -65,7 +67,8 @@ app.UseRateLimiter();
 
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/app/v1/hubs/mind-maps") &&
+    if ((context.Request.Path.StartsWithSegments("/app/v1/hubs/mind-maps") ||
+         context.Request.Path.StartsWithSegments(NotificationHub.Path)) &&
         context.Request.Headers.TryGetValue("Origin", out var origin) &&
         !frontendOrigins.Contains(origin.ToString(), StringComparer.OrdinalIgnoreCase))
     {
@@ -82,6 +85,7 @@ app.MapControllers();
 
 
 app.MapHub<MindMapHub>("/app/v1/hubs/mind-maps", options => options.CloseOnAuthenticationExpiration = true);
+app.MapHub<NotificationHub>(NotificationHub.Path, options => options.CloseOnAuthenticationExpiration = true);
 
 await using (var scope = app.Services.CreateAsyncScope())
 {

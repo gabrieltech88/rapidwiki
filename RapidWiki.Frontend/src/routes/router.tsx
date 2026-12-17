@@ -17,6 +17,7 @@ import { GmudList } from "@/pages/Gmud/GmudList";
 import { Home } from "@/pages/Home/Home";
 import { Login } from "@/pages/Login/Login";
 import { MindMapCatalog } from "@/pages/MindMaps/MindMapCatalog";
+import { Notifications } from "@/pages/Notifications/Notifications";
 import { NotFound } from "@/pages/NotFound/NotFound";
 import { MindMapCreate } from "@/pages/MindMaps/MindMapCreate";
 import { ForgotPassword, ResetPassword } from "@/pages/PasswordRecovery/PasswordRecovery";
@@ -55,6 +56,8 @@ export const router = createBrowserRouter([
                         path: "admin",
                         element: <Admin />,
                     },
+
+                    { path: "notifications", element: <Notifications /> },
 
                     {
                         path: "drafts",

@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using RapidWiki.Api.Notifications;
 using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Infrastructure.Services;
 
@@ -14,9 +16,8 @@ public static class PermissionPolicies
                 options.AddPolicy(permission, policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
                     context.Resource switch
                     {
-                        HttpContext http => http.RequestServices.GetRequiredService<RoleAccess>()
-                            .Allows(context.User, permission, http.RequestAborted),
-                        Microsoft.AspNetCore.SignalR.HubInvocationContext hub =>
+                        HttpContext http => AllowsHttpAsync(http, context.User, permission),
+                        Microsoft.AspNetCore.SignalR.HubInvocationContext hub when !NotificationSession.Protects(permission) =>
                             hub.ServiceProvider.GetRequiredService<RoleAccess>()
                                 .Allows(context.User, permission, hub.Context.ConnectionAborted),
                         _ => Task.FromResult(false)
@@ -25,5 +26,16 @@ public static class PermissionPolicies
             foreach (var permission in Permissions.Reservadas)
                 options.AddPolicy(permission, policy => policy.RequireAssertion(_ => false));
         });
+    }
+
+    private static async Task<bool> AllowsHttpAsync(HttpContext http, ClaimsPrincipal principal, string permission)
+    {
+        var services = http.RequestServices;
+        if (!await services.GetRequiredService<RoleAccess>().Allows(principal, permission, http.RequestAborted))
+            return false;
+
+        return !NotificationSession.Protects(permission) ||
+            await NotificationSession.FromHttpAsync(http) is { } session &&
+            await session.IsCurrentAsync(services.GetRequiredService<NotificationSessionRevocations>(), http.RequestAborted);
     }
 }

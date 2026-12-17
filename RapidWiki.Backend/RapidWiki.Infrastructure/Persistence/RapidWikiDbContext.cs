@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using RapidWiki.Domain.Entities;
 using RapidWiki.Infrastructure.Communication;
+using RapidWiki.Infrastructure.Services;
 
 namespace RapidWiki.Infrastructure.Persistence;
 
@@ -31,6 +32,11 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.MapCommunication();
+        modelBuilder.Entity<RevokedNotificationSession>(entity =>
+        {
+            entity.ToTable("NotificationSessionRevocations");
+            entity.HasIndex(session => session.ExpiresAt);
+        });
         modelBuilder.ApplyConfiguration(new RoleConfiguration());
         modelBuilder.ApplyConfiguration(new MapaMentalConfiguration());
         modelBuilder.ApplyConfiguration(new MapaMentalRascunhoConfiguration());
