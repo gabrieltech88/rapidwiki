@@ -93,6 +93,8 @@ public sealed class CategoriasAvisosTests(GmudMySqlFixture banco) : IClassFixtur
         Assert.Equal(renomeada with { Ativa = true }, reativada);
         await AtualizarAsync(admin, $"{Rota}/{idInicial}/status", new { ativa = false });
 
+        await AssertExclusaoReferenciadaAsync(admin, idInicial);
+
         var idExcluida = iniciais[2].Id;
         await AssertStatusAsync(HttpStatusCode.NoContent, admin.DeleteAsync($"{Rota}/{idExcluida}"));
         await AssertStatusAsync(HttpStatusCode.NotFound, admin.GetAsync($"{Rota}/{idExcluida}"));
@@ -110,6 +112,32 @@ public sealed class CategoriasAvisosTests(GmudMySqlFixture banco) : IClassFixtur
             Assert.Equal(new[] { "Documentação", "Informes", "Treinamento" }, persistidas.Select(c => c.Nome));
             Assert.False(persistidas.Single(categoria => categoria.Id == idInicial).Ativa);
             Assert.DoesNotContain(persistidas, categoria => categoria.Id == idExcluida);
+        }
+    }
+
+    private async Task AssertExclusaoReferenciadaAsync(HttpClient admin, Guid categoriaId)
+    {
+        await using var db = banco.AbrirContexto();
+        // A #55 criará a FK definitiva. Uma tabela de teste verifica o contrato de exclusão.
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE AvisosReferenciaTeste (
+                Id INT PRIMARY KEY,
+                CategoriaId CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+                FOREIGN KEY (CategoriaId) REFERENCES CategoriasAvisos(Id) ON DELETE RESTRICT
+            )
+            """);
+        try
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO AvisosReferenciaTeste VALUES (1, {categoriaId})");
+            await AssertStatusAsync(HttpStatusCode.Conflict, admin.DeleteAsync($"{Rota}/{categoriaId}"));
+            var categoria = await admin.GetFromJsonAsync<CategoriaAvisoDto>($"{Rota}/{categoriaId}");
+            Assert.NotNull(categoria);
+            Assert.False(categoria.Ativa);
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("DROP TABLE AvisosReferenciaTeste");
         }
     }
 
