@@ -1,6 +1,7 @@
 import { createBrowserRouter } from "react-router";
 
 import { AppLayout } from "@/components/AppLayout/AppLayout";
+import { LoadingScreen } from "@/components/LoadingScreen/LoadingScreen";
 import { ProtectedRoute } from "@/components/ProtectedRoute/ProtectedRoute";
 
 import { Admin } from "@/pages/Admin/Admin";
@@ -40,6 +41,7 @@ export const router = createBrowserRouter([
 
     {
         element: <ProtectedRoute />,
+        HydrateFallback: LoadingScreen,
 
         children: [
             {

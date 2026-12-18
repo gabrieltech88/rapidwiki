@@ -6,6 +6,12 @@ A SPA usa React 19, TypeScript 6, Vite 8, React Router 7, Axios e Tiptap 3. O [p
 
 Consulte as primitivas, os tokens e a demonstração de desenvolvimento no [guia do Design System](design-system.md).
 
+## Navegação global
+
+A barra lateral agrupa módulos, favoritos e administração. O menu **Criar** reúne as ações autorizadas e mantém o departamento sugerido ao abrir formulários de procedimentos, mapas ou arquivos. No celular, o menu lateral abre como diálogo, aceita Esc e devolve o foco ao botão ao fechar. Ao entrar em outra página, o foco passa para o conteúdo principal. Alterações de filtro na mesma rota preservam o foco.
+
+O cabeçalho reúne breadcrumbs, notificações e menu da conta. Os breadcrumbs exibem a hierarquia da rota e usam o nome do departamento quando ele já está disponível nos favoritos. Os níveis anteriores são links quando o perfil tem acesso ao destino. A rota legada de procedimentos do departamento mantém o mesmo contexto que a rota atual. O menu da conta alterna o tema usando a preferência já persistida. O primeiro atalho de teclado leva diretamente ao conteúdo principal.
+
 ## Organização e estado
 
 | Caminho em `RapidWiki.Frontend/` | Responsabilidade |
