@@ -366,7 +366,27 @@ public sealed class AvisosTests(GmudMySqlFixture banco) : IClassFixture<GmudMySq
                 original.Pendentes, original.PercentualVisualizado, original.PercentualConfirmado!.Value));
             var revisao = (await repo.IndicadoresAsync(acessoAutor, false, id, 2, 1, Ct))!;
             Assert.Equal((2, 0, 0, 2), (revisao.Destinatarios, revisao.Visualizacoes, revisao.Confirmacoes, revisao.Pendentes));
-            Assert.Equal(new[] { leitor.Id, segundo }.Order(), revisao.Pessoas.Select(pessoa => pessoa.UsuarioId).Order());
+            var coorte = new[] { leitor.Id, segundo }.Order().ToArray();
+            Assert.Equal(coorte, revisao.Pessoas.Select(pessoa => pessoa.UsuarioId).Order());
+
+            var evento = await db.Set<OutboxEvent>().Include(item => item.Targets)
+                .SingleAsync(item => item.ResourceId == id && item.ResourceKind == AvisoRevisaoNotificationAccess.Revisao, Ct);
+            Assert.True(evento.ExplicitAudience);
+            Assert.True(evento.Internal);
+            Assert.False(evento.Email);
+            Assert.Equal(coorte, evento.Targets.Select(dest => dest.UserId).Order());
+            Assert.Equal("Aviso atualizado no mural", evento.Subject);
+            Assert.Equal("Acesse o mural para ler a nova versão do comunicado.", evento.Text);
+
+            var roles = new RoleAccess(db, Options.Create(new IdentityOptions()));
+            var acessoRevisao = new AvisoRevisaoNotificationAccess(db, roles);
+            var store = new CommunicationStore(db, autor, [acessoRevisao, new AvisoNotificationAccess(db, roles)]);
+            var entregas = await store.Recipients(store.Events(evento.Id), CommunicationChannel.Internal)
+                .Select(item => item.Id).ToArrayAsync(Ct);
+            Assert.Equal(coorte, entregas.Order());
+            Assert.True(await store.CanReadAsync(evento, leitor.Id, Ct));
+            Assert.False(await store.CanReadAsync(evento, externo.Id, Ct));
+            Assert.False(await store.CanReadAsync(evento, dados.Admin.Id, Ct));
 
             var historico = (await repo.HistoricoAsync(acessoAutor, false, id, leitor.Id, Ct))!.Versoes;
             Assert.Null(historico.Single(v => v.Versao == 2).ConfirmadaEm);
@@ -386,7 +406,79 @@ public sealed class AvisosTests(GmudMySqlFixture banco) : IClassFixture<GmudMySq
             Assert.Null(registro.VisualizacaoIp);
             Assert.NotNull(registro.ConfirmadaEm);
             Assert.NotNull(registro.VisualizadaEm);
+
+            var conta = await db.Users.FindAsync(leitor.Id);
+            conta!.EmailConfirmed = false;
+            await db.SaveChangesAsync(Ct);
+            Assert.False(await store.CanDeliverAsync(evento, leitor.Id, CommunicationChannel.Internal, Ct));
+            Assert.False(await store.CanReadAsync(evento, leitor.Id, Ct));
         }
+    }
+
+    [MySqlGmudFact]
+    public async Task RevisoesConcorrentesGravamApenasUmaVersaoEUmEvento()
+    {
+        var dados = await PrepararAsync();
+        var autor = new UsuarioAtual(dados.Editor.Id, "editor");
+        var acesso = ContentAccess.From(autor);
+        var clock = new Relogio();
+        var input = Input(dados.Categoria, new PublicoAviso(false, [], [], [dados.Recebe.Id], []));
+        var id = await SalvarAsync(autor, clock, input);
+
+        await using (var db = banco.AbrirContexto())
+            Assert.True(await Repository(db, autor, clock).PublicarAsync(acesso, id, Ct));
+
+        var revisao = input with { Versao = 1, Prioridade = PrioridadeAviso.Importante };
+        await using var primeiro = banco.AbrirContexto();
+        await using var segundo = banco.AbrirContexto();
+        var resultados = await Task.WhenAll(TentarRevisarAsync(primeiro), TentarRevisarAsync(segundo));
+        Assert.Single(resultados, salvo => salvo);
+        Assert.Single(resultados, salvo => !salvo);
+
+        await using var leitura = banco.AbrirContexto();
+        var versoes = await leitura.Set<VersaoAviso>().Where(item => item.AvisoId == id)
+            .OrderBy(item => item.Numero).Select(item => item.Numero).ToArrayAsync(Ct);
+        Assert.Equal(new[] { 1, 2 }, versoes);
+        var evento = await leitura.Set<OutboxEvent>().Include(item => item.Targets)
+            .SingleAsync(item => item.ResourceId == id && item.ResourceKind == AvisoRevisaoNotificationAccess.Revisao, Ct);
+        Assert.Equal(dados.Recebe.Id, Assert.Single(evento.Targets).UserId);
+
+        async Task<bool> TentarRevisarAsync(RapidWikiDbContext db)
+        {
+            try
+            {
+                return await Repository(db, autor, clock).SalvarAsync(acesso, id, revisao, Ct) == id;
+            }
+            catch (ConflictException)
+            {
+                return false;
+            }
+        }
+    }
+
+    [MySqlGmudFact]
+    public async Task SalvarSemMudancaOuAlterarApenasRecursoNaoNotificaRevisao()
+    {
+        var dados = await PrepararAsync();
+        var autor = new UsuarioAtual(dados.Editor.Id, "editor");
+        var acesso = ContentAccess.From(autor);
+        var clock = new Relogio();
+        var input = Input(dados.Categoria, new PublicoAviso(false, [], [], [dados.Recebe.Id], []));
+        var id = await SalvarAsync(autor, clock, input);
+        var recursoId = Guid.NewGuid();
+
+        await using var db = banco.AbrirContexto();
+        var repo = Repository(db, autor, clock, new RecursoProtegido(autor.Id, recursoId));
+        Assert.True(await repo.PublicarAsync(acesso, id, Ct));
+        Assert.Equal(id, await repo.SalvarAsync(acesso, id, input with { Versao = 1 }, Ct));
+        Assert.Equal(id, await repo.SalvarAsync(acesso, id,
+            input with { Versao = 1, RecursoTipo = RecursoAviso.Procedimento, RecursoId = recursoId }, Ct));
+
+        var aviso = (await repo.ObterAsync(acesso, id, true, Ct))!;
+        Assert.Equal(1, aviso.Resumo.Versao);
+        Assert.Equal(recursoId, aviso.Edicao!.RecursoId);
+        var eventos = await db.Set<OutboxEvent>().Where(item => item.ResourceId == id).ToArrayAsync(Ct);
+        Assert.Equal(AvisoNotificationAccess.Kind, Assert.Single(eventos).ResourceKind);
     }
 
     [MySqlGmudFact]

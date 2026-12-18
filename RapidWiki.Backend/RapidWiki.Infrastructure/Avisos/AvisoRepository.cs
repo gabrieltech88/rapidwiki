@@ -128,6 +128,10 @@ internal sealed partial class AvisoRepository(RapidWikiDbContext db, ICommunicat
         else if (mudouConteudo)
         {
             aviso.Revisar(acesso.Id, agora, input.Titulo, input.Conteudo, input.Prioridade);
+            var destinatarios = await db.Set<DestinatarioAviso>().Where(dest => dest.AvisoId == aviso.Id)
+                .Select(dest => dest.UsuarioId).ToArrayAsync(ct);
+            outbox.EnqueueInternal(new(AvisoRevisaoNotificationAccess.Revisao, aviso.Id),
+                new("Aviso atualizado no mural", "Acesse o mural para ler a nova versão do comunicado."), destinatarios);
         }
 
         if (input.RecursoId.HasValue || aviso.RecursoId is null ||

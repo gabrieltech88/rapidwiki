@@ -377,7 +377,7 @@ As rotas autenticadas de `/avisos` usam o prefixo `/app/v1`.
 | `GET /avisos/{id}` | Retorna `resumo` com `versao`, `requerCiencia` e `cienciaPendente`, além de `conteudo`, `recursoPath` quando autorizado e `edicao` para quem pode editar. O detalhe inclui `destinatario` e `podeConsultarIndicadores`. |
 | `GET /avisos/opcoes` | Retorna categorias ativas, departamentos, cargos do Identity e contas ativas com seus vínculos para compor o público. Requer Editor, Gestor ou Admin. |
 | `POST /avisos` | Cria rascunho ou agenda a publicação. Retorna `201` com o ID e o endereço do detalhe. |
-| `PUT /avisos/{id}` | Atualiza o aviso e o agendamento. Após a publicação, alterações de título, conteúdo ou prioridade geram uma versão imutável. Informe a versão atual em `versao`. Alterar apenas o recurso relacionado mantém a versão. |
+| `PUT /avisos/{id}` | Atualiza o aviso e o agendamento. Após a publicação, alterações de título, conteúdo ou prioridade geram uma versão imutável e uma notificação interna para o público original. Informe a versão atual em `versao`. Alterar apenas o recurso relacionado mantém a versão e a notificação anterior. |
 | `POST /avisos/{id}/publicar` | Publica imediatamente. Repetir a publicação de um aviso publicado retorna `204` sem gerar nova entrega. |
 | `PUT /avisos/{id}/fixacao` | Recebe `{ "fixado": true }` ou `false`. A fixação exige publicação e a autorização correspondente ao tipo de público. |
 | `DELETE /avisos/{id}` | Exclui definitivamente apenas rascunhos e avisos agendados que ainda aguardam publicação. |

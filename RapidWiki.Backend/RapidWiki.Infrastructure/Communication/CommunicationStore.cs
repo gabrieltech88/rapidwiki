@@ -9,6 +9,9 @@ namespace RapidWiki.Infrastructure.Communication;
 internal sealed class CommunicationStore(RapidWikiDbContext db, ICurrentUser currentUser,
     IEnumerable<ICommunicationResourceAccess> policies) : ICommunicationOutbox, ICommunicationReader
 {
+    private readonly string[] _withoutAdminBroadcast = policies.Where(policy => !policy.IncludeAdministrators)
+        .Select(policy => policy.ResourceKind).ToArray();
+
     internal const string RoleLevelClaim = "rapidwiki:role-level";
 
     public Guid Enqueue(CommunicationResource resource, CommunicationAudience audience,
@@ -55,7 +58,7 @@ internal sealed class CommunicationStore(RapidWikiDbContext db, ICurrentUser cur
                from user in db.Usuarios
                join account in db.Users on user.Id equals account.Id
                where account.EmailConfirmed && (recipientId == null || user.Id == recipientId) &&
-                   ((channel == CommunicationChannel.Internal &&
+                   ((channel == CommunicationChannel.Internal && !_withoutAdminBroadcast.Contains(item.ResourceKind) &&
                        db.UserRoles.Any(link => link.UserId == user.Id &&
                            db.Roles.Any(role => role.Id == link.RoleId && role.NormalizedName == "ADMIN"))) ||
                     (item.ExplicitAudience

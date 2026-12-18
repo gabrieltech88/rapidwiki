@@ -146,6 +146,7 @@ namespace RapidWiki.Infrastructure.Persistence.Migrations
                     'comunicacao.confirmar-ciencia', 'comunicacao.consultar-indicadores-ciencia',
                     'comunicacao.consultar-versoes-aviso'
                 );
+                DELETE FROM CommunicationOutbox WHERE ResourceKind = 'AvisoManualRevisao';
                 """);
 
             migrationBuilder.DropTable(
