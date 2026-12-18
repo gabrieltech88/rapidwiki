@@ -110,7 +110,7 @@ function EditorAviso({ id, detalhe, opcoes, admin }: { id?: string; detalhe?: Av
         try {
             const salvo = await salvarAviso({ ...input, agendadoPara: data?.toISOString() ?? null }, id);
             salvou.current = true;
-            notify({ type: "success", message: agendar ? "Aviso agendado." : publicado ? "Aviso atualizado." : "Rascunho salvo." });
+            notify({ type: "success", message: agendar ? "Aviso agendado." : publicado ? "Recurso relacionado atualizado." : "Rascunho salvo." });
             void navigate(`/avisos/${salvo}`, { replace: true });
         } catch (error) {
             setErro(erroAviso(error, "Não foi possível salvar o aviso.") ?? undefined);
@@ -122,42 +122,44 @@ function EditorAviso({ id, detalhe, opcoes, admin }: { id?: string; detalhe?: Av
     return (
         <form className={shared.form} onSubmit={event => void enviar(event)}>
             <fieldset className={shared.section} disabled={salvando}>
-                <legend>Comunicado</legend>
-                <div className={shared.field}>
-                    <label htmlFor="aviso-titulo">Título</label>
-                    <input id="aviso-titulo" value={input.titulo} maxLength={200} required
-                        onChange={event => atualizar("titulo", event.target.value)} />
-                </div>
-                <div className={styles.columns}>
+                <legend>{publicado ? "Recurso relacionado" : "Comunicado"}</legend>
+                {!publicado && <>
                     <div className={shared.field}>
-                        <label htmlFor="aviso-categoria">Categoria</label>
-                        <select id="aviso-categoria" value={input.categoriaId} disabled={publicado} required
-                            onChange={event => atualizar("categoriaId", event.target.value)}>
-                            <option value="">Selecione</option>
-                            {detalhe && !opcoes.categorias.some(item => item.id === detalhe.resumo.categoriaId) &&
-                                <option value={detalhe.resumo.categoriaId}>{detalhe.resumo.categoria} (inativa)</option>}
-                            {opcoes.categorias.map(item => <option value={item.id} key={item.id}>{item.nome}</option>)}
-                        </select>
+                        <label htmlFor="aviso-titulo">Título</label>
+                        <input id="aviso-titulo" value={input.titulo} maxLength={200} required
+                            onChange={event => atualizar("titulo", event.target.value)} />
+                    </div>
+                    <div className={styles.columns}>
+                        <div className={shared.field}>
+                            <label htmlFor="aviso-categoria">Categoria</label>
+                            <select id="aviso-categoria" value={input.categoriaId} required
+                                onChange={event => atualizar("categoriaId", event.target.value)}>
+                                <option value="">Selecione</option>
+                                {detalhe && !opcoes.categorias.some(item => item.id === detalhe.resumo.categoriaId) &&
+                                    <option value={detalhe.resumo.categoriaId}>{detalhe.resumo.categoria} (inativa)</option>}
+                                {opcoes.categorias.map(item => <option value={item.id} key={item.id}>{item.nome}</option>)}
+                            </select>
+                        </div>
+                        <div className={shared.field}>
+                            <label htmlFor="aviso-prioridade">Prioridade</label>
+                            <select id="aviso-prioridade" value={input.prioridade}
+                                onChange={event => {
+                                    const valor = prioridadesAviso.find(item => item === event.target.value);
+                                    if (valor) atualizar("prioridade", valor);
+                                }}>
+                                {prioridadesAviso.map(item => <option key={item}>{item}</option>)}
+                            </select>
+                        </div>
                     </div>
                     <div className={shared.field}>
-                        <label htmlFor="aviso-prioridade">Prioridade</label>
-                        <select id="aviso-prioridade" value={input.prioridade}
-                            onChange={event => {
-                                const valor = prioridadesAviso.find(item => item === event.target.value);
-                                if (valor) atualizar("prioridade", valor);
-                            }}>
-                            {prioridadesAviso.map(item => <option key={item}>{item}</option>)}
-                        </select>
+                        <label htmlFor="aviso-conteudo">Conteúdo</label>
+                        <textarea id="aviso-conteudo" rows={8} maxLength={20000} required value={input.conteudo}
+                            onChange={event => atualizar("conteudo", event.target.value)} />
                     </div>
-                </div>
-                <div className={shared.field}>
-                    <label htmlFor="aviso-conteudo">Conteúdo</label>
-                    <textarea id="aviso-conteudo" rows={8} maxLength={20000} required value={input.conteudo}
-                        onChange={event => atualizar("conteudo", event.target.value)} />
-                </div>
+                </>}
                 <div className={styles.columns}>
                     <div className={shared.field}>
-                        <label htmlFor="aviso-recurso">Recurso relacionado</label>
+                        <label htmlFor="aviso-recurso">Tipo de recurso relacionado</label>
                         <select id="aviso-recurso" value={input.recursoTipo ?? ""} onChange={event => {
                             const valor = event.target.value;
                             setInput(atual => ({ ...atual, recursoTipo: valor === "Procedimento" || valor === "Gmud" ? valor : null, recursoId: null }));
@@ -192,7 +194,7 @@ function EditorAviso({ id, detalhe, opcoes, admin }: { id?: string; detalhe?: Av
             {erro && <p className={shared.alert} role="alert">{erro}</p>}
             <div className={shared.actions}>
                 <button className={shared.primaryButton} type="submit" disabled={salvando || (agendar && !podeAgendar)}>
-                    {salvando ? "Salvando…" : agendar ? "Salvar agendamento" : publicado ? "Salvar alterações" : "Salvar rascunho"}
+                    {salvando ? "Salvando…" : agendar ? "Salvar agendamento" : publicado ? "Salvar recurso relacionado" : "Salvar rascunho"}
                 </button>
             </div>
         </form>

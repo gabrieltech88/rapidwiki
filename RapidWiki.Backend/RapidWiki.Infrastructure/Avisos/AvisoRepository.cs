@@ -25,12 +25,8 @@ internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbo
         var query = consulta.Aba == AbaAvisos.Gerenciar
             ? gerenciaveis : Visiveis(acesso);
         var limite = Agora.AddDays(-60);
-        query = consulta.Aba switch
-        {
-            AbaAvisos.Recentes => query.Where(item => item.Fixado || item.PublicadoEm >= limite),
-            AbaAvisos.Historico => query.Where(item => item.PublicadoEm < limite),
-            _ => query
-        };
+        if (consulta.Aba == AbaAvisos.Recentes)
+            query = query.Where(item => item.Fixado || item.PublicadoEm >= limite);
 
         var categorias = await db.CategoriasAvisos.Where(opcao => query.Any(item => item.CategoriaId == opcao.Id))
             .OrderBy(opcao => opcao.Nome).Select(opcao => new OpcaoAviso(opcao.Id, opcao.Nome)).ToListAsync(ct);
@@ -90,6 +86,10 @@ internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbo
         if (aviso is null || id.HasValue && !await PodeGerenciarAsync(acesso, aviso.Id, ct))
             return null;
 
+        if (aviso.PublicadoEm.HasValue && (input.Titulo != aviso.Titulo || input.Conteudo != aviso.Conteudo ||
+            input.Prioridade != aviso.Prioridade))
+            throw new ConflictException("O título, o conteúdo e a prioridade de um aviso publicado são definitivos.");
+
         if (input.RecursoId.HasValue &&
             await RecursoPathAsync(acesso.Id, input.RecursoTipo, input.RecursoId, ct) is null)
             throw new AvisoInvalidoException("O recurso relacionado está indisponível para sua conta.");
@@ -108,6 +108,9 @@ internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbo
             aviso.Geral = publico.Geral;
             aviso.FiltrosPublico = JsonSerializer.Serialize(publico);
             aviso.Agendar(input.AgendadoPara?.UtcDateTime);
+            aviso.Titulo = input.Titulo;
+            aviso.Conteudo = input.Conteudo;
+            aviso.Prioridade = input.Prioridade;
         }
         else if (input.AgendadoPara.HasValue || input.CategoriaId != aviso.CategoriaId ||
             !MesmoPublico(Publico(aviso), Normalizar(input.Publico)))
@@ -115,9 +118,6 @@ internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbo
             throw new ConflictException("A categoria e o público de um aviso publicado são definitivos.");
         }
 
-        aviso.Titulo = input.Titulo;
-        aviso.Conteudo = input.Conteudo;
-        aviso.Prioridade = input.Prioridade;
         if (input.RecursoId.HasValue || aviso.RecursoId is null ||
             await RecursoPathAsync(acesso.Id, aviso.RecursoTipo, aviso.RecursoId, ct) is not null)
         {
@@ -202,6 +202,9 @@ internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbo
         var aviso = await BloquearAsync(id, ct);
         if (aviso is null || !await PodeGerenciarAsync(acesso, id, ct))
             return false;
+        if (aviso.PublicadoEm.HasValue)
+            throw new ConflictException("Avisos publicados permanecem no histórico e não podem ser excluídos.");
+
         Avisos.Remove(aviso);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

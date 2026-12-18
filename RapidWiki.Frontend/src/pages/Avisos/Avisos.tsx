@@ -203,16 +203,20 @@ function AvisoLeitura({ id }: { id: string }) {
                 {dados.recursoPath && <p><Link to={dados.recursoPath}>Abrir recurso relacionado</Link></p>}
                 <div className={shared.actions}>
                     {resumo.podeGerenciar && <>
-                        {!ocupado && can(permissoesAviso.atualizar) && <Link className={shared.button} to={`/avisos/${id}/editar`}>Editar</Link>}
+                        {!ocupado && can(permissoesAviso.atualizar) && (
+                            <Link className={shared.button} to={`/avisos/${id}/editar`}>
+                                {resumo.publicadoEm ? "Editar recurso relacionado" : "Editar"}
+                            </Link>
+                        )}
                         {!resumo.publicadoEm && can(permissoesAviso.publicar) && <button className={shared.primaryButton} type="button" disabled={ocupado}
                             onClick={() => {
                                 if (window.confirm("Publicar agora para os destinatários definidos?")) {
                                     void executar(() => publicarAviso(id), "Aviso publicado.");
                                 }
                             }}>Publicar agora</button>}
-                        {can(permissoesAviso.atualizar) && <button className={shared.dangerButton} type="button" disabled={ocupado}
+                        {!resumo.publicadoEm && can(permissoesAviso.atualizar) && <button className={shared.dangerButton} type="button" disabled={ocupado}
                             onClick={() => {
-                                if (window.confirm("Excluir este aviso?")) void executar(() => excluirAviso(id), "Aviso excluído.", true);
+                                if (window.confirm("Excluir definitivamente este aviso ainda não publicado?")) void executar(() => excluirAviso(id), "Aviso excluído.", true);
                             }}>Excluir</button>}
                     </>}
                     {resumo.podeFixar && can(permissoesAviso.fixar) && <button className={shared.button} type="button" disabled={ocupado}

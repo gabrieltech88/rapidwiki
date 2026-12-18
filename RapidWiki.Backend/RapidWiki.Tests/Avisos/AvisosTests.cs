@@ -141,7 +141,7 @@ public sealed class AvisosTests(GmudMySqlFixture banco) : IClassFixture<GmudMySq
         Assert.Null(visto.Edicao);
         var paraGestor = (await repo.ObterAsync(acessoGestor, id, true, Ct))!.Edicao!;
         Assert.Null(paraGestor.RecursoId);
-        await repo.SalvarAsync(acessoGestor, id, paraGestor with { Titulo = "Título revisado" }, Ct);
+        Assert.Equal(id, await repo.SalvarAsync(acessoGestor, id, paraGestor, Ct));
         Assert.Equal(recurso.GetNotificationPath(recursoId),
             (await repo.ObterAsync(ContentAccess.From(autor), id, true, Ct))!.RecursoPath);
         Assert.DoesNotContain(recursoId.ToString(), (await db.Set<OutboxEvent>()
@@ -163,8 +163,9 @@ public sealed class AvisosTests(GmudMySqlFixture banco) : IClassFixture<GmudMySq
         var notificacao = new AvisoNotificationAccess(db, new RoleAccess(db, Options.Create(new IdentityOptions())));
         Assert.True(await notificacao.CanReadAsync(leitor.Id, id, Ct));
         Assert.False(await notificacao.CanReadAsync(dados.Fora.Id, id, Ct));
-        Assert.True(await repo.ExcluirAsync(acessoGestor, id, Ct));
-        Assert.False(await notificacao.CanReadAsync(leitor.Id, id, Ct));
+        var rascunho = (await editor.Handle(new SalvarAviso(null, input), Ct))!.Value;
+        Assert.True(await repo.ExcluirAsync(acessoGestor, rascunho, Ct));
+        Assert.Null(await repo.ObterAsync(ContentAccess.From(autor), rascunho, true, Ct));
     }
 
     [MySqlGmudFact]
@@ -192,6 +193,98 @@ public sealed class AvisosTests(GmudMySqlFixture banco) : IClassFixture<GmudMySq
         Assert.Null(aviso.Resumo.AgendadoPara);
         Assert.NotNull(aviso.Resumo.FalhaAgendamento);
         Assert.False(await leitura.Set<OutboxEvent>().AnyAsync(item => item.ResourceId == id, Ct));
+    }
+
+    [MySqlGmudFact]
+    public async Task ExcluiRascunhoEAgendadoEPreservaPublicadoNoHistoricoMesmoParaAdmin()
+    {
+        var dados = await PrepararAsync();
+        var clock = new Relogio();
+        var autor = new UsuarioAtual(dados.Editor.Id, "editor");
+        var admin = new UsuarioAtual(dados.Admin.Id, "admin");
+        var leitor = new ContentAccess(dados.Recebe.Id, ContentAccess.Leitor);
+        var input = Input(dados.Categoria, new PublicoAviso(false, [], [], [leitor.Id], []));
+        var rascunho = await SalvarAsync(autor, clock, input);
+        var agendado = await SalvarAsync(autor, clock, input with { AgendadoPara = Agora.AddMinutes(1) });
+        var publicado = await SalvarAsync(autor, clock, input);
+
+        await using (var db = banco.AbrirContexto())
+        {
+            var repo = Repository(db, autor, clock);
+            var editor = new AvisoHandlers(repo, autor, clock);
+            var administrador = new AvisoHandlers(repo, admin, clock);
+
+            Assert.True(await editor.Handle(new ExcluirAviso(rascunho), Ct));
+            Assert.True(await administrador.Handle(new ExcluirAviso(agendado), Ct));
+            Assert.True(await editor.Handle(new PublicarAviso(publicado), Ct));
+            await Assert.ThrowsAsync<ConflictException>(() => editor.Handle(new ExcluirAviso(publicado), Ct));
+            await Assert.ThrowsAsync<ConflictException>(() => administrador.Handle(new ExcluirAviso(publicado), Ct));
+        }
+
+        clock.Adiantar(TimeSpan.FromMinutes(2));
+        await using var leitura = banco.AbrirContexto();
+        var publicados = Repository(leitura, autor, clock);
+        Assert.False(await leitura.Set<Aviso>().AnyAsync(item => item.Id == rascunho || item.Id == agendado, Ct));
+        Assert.DoesNotContain(agendado, await publicados.PendentesAsync(Ct));
+
+        var historico = await publicados.ListarAsync(leitor,
+            new(AbaAvisos.Historico, null, dados.Categoria, null, 1), false, Ct);
+        Assert.Equal(publicado, Assert.Single(historico.Itens).Id);
+        Assert.Equal(leitor.Id, (await leitura.Set<DestinatarioAviso>().SingleAsync(item => item.AvisoId == publicado, Ct)).UsuarioId);
+        Assert.True(await new AvisoNotificationAccess(leitura, new RoleAccess(leitura, Options.Create(new IdentityOptions())))
+            .CanReadAsync(leitor.Id, publicado, Ct));
+        Assert.True(await leitura.Set<OutboxEvent>().AnyAsync(item => item.ResourceId == publicado, Ct));
+    }
+
+    [MySqlGmudFact]
+    public async Task PreservaTituloConteudoEPrioridadeAposPublicacaoAgendada()
+    {
+        var dados = await PrepararAsync();
+        var clock = new Relogio();
+        var autor = new UsuarioAtual(dados.Editor.Id, "editor");
+        var admin = new UsuarioAtual(dados.Admin.Id, "admin");
+        var acessoAutor = ContentAccess.From(autor);
+        var input = Input(dados.Categoria, new PublicoAviso(false, [], [], [dados.Recebe.Id], []));
+        var id = await SalvarAsync(autor, clock, input);
+        var revisado = input with
+        {
+            Titulo = "Título atualizado no rascunho",
+            Conteudo = "Texto atualizado no rascunho",
+            Prioridade = PrioridadeAviso.Importante,
+            AgendadoPara = Agora.AddMinutes(1)
+        };
+        await using (var db = banco.AbrirContexto())
+        {
+            var repo = Repository(db, autor, clock);
+            Assert.Equal(id, await repo.SalvarAsync(acessoAutor, id, revisado, Ct));
+        }
+
+        clock.Adiantar(TimeSpan.FromMinutes(2));
+        await using (var db = banco.AbrirContexto())
+        {
+            var repo = Repository(db, autor, clock);
+            await repo.PublicarAgendadoAsync(id, Ct);
+        }
+
+        await using var leitura = banco.AbrirContexto();
+        var publicado = Repository(leitura, autor, clock);
+        var detalhe = (await publicado.ObterAsync(acessoAutor, id, true, Ct))!;
+        Assert.NotNull(detalhe.Resumo.PublicadoEm);
+        var edicao = detalhe.Edicao!;
+        var editor = new AvisoHandlers(publicado, autor, clock);
+        var administrador = new AvisoHandlers(publicado, admin, clock);
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            editor.Handle(new SalvarAviso(id, edicao with { Titulo = "Alteração posterior" }), Ct));
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            editor.Handle(new SalvarAviso(id, edicao with { Conteudo = "Alteração posterior" }), Ct));
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            administrador.Handle(new SalvarAviso(id, edicao with { Prioridade = PrioridadeAviso.Normal }), Ct));
+
+        var final = (await publicado.ObterAsync(acessoAutor, id, true, Ct))!;
+        Assert.Equal(revisado.Titulo, final.Resumo.Titulo);
+        Assert.Equal(revisado.Conteudo, final.Conteudo);
+        Assert.Equal(revisado.Prioridade, final.Resumo.Prioridade);
+        Assert.Equal(detalhe.Resumo.PublicadoEm, final.Resumo.PublicadoEm);
     }
 
     private async Task<Guid> SalvarAsync(UsuarioAtual autor, Relogio clock, AvisoInput input)
