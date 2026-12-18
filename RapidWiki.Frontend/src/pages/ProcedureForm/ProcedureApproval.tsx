@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { getOperationError } from "@/api/operationError";
+import { Button, Field, Textarea } from "@/design-system/Controls";
+import { Badge, Callout } from "@/design-system/Feedback";
 import { useToast } from "@/contexts/ToastContext";
 import {
     decideProcedureApproval, getProcedureApproval, publishApprovedProcedure, sendProcedureForApproval,
@@ -30,6 +32,8 @@ export function ProcedureApproval({ id, version, disabled, onVersion, reload }: 
     const [opinion, setOpinion] = useState("");
     const notify = useToast();
     const navigate = useNavigate();
+    const { state: navigationState } = useLocation();
+    const submitting = useRef(false);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -43,13 +47,15 @@ export function ProcedureApproval({ id, version, disabled, onVersion, reload }: 
     }, [id]);
 
     async function run(action: () => Promise<ProcedureApprovalState | void>, message: string) {
+        if (submitting.current) return;
+        submitting.current = true;
         setBusy(true);
         setError("");
         try {
             const result = await action();
             notify({ type: "success", message });
             if (!result) {
-                navigate(`/procedures/${id}`);
+                navigate(`/procedures/${id}`, { state: navigationState });
                 return;
             }
             setState(result);
@@ -63,6 +69,7 @@ export function ProcedureApproval({ id, version, disabled, onVersion, reload }: 
                 notify({ type: "error", message });
             }
         } finally {
+            submitting.current = false;
             setBusy(false);
         }
     }
@@ -74,45 +81,48 @@ export function ProcedureApproval({ id, version, disabled, onVersion, reload }: 
 
     return <section className={styles.panel} aria-label="Aprovação do procedimento">
         <h2>Aprovação</h2>
-        {error && <p role="alert">{error}</p>}
-        {(stale || error) && <button type="button" disabled={disabled || busy} onClick={reload}>Recarregar revisão</button>}
+        {error && <Callout tone="danger" role="alert" title={error} />}
+        {(stale || error) && <Button type="button" disabled={disabled || busy} onClick={reload}>Recarregar revisão</Button>}
         {stale && <p role="status">A revisão mudou desde que esta página foi aberta.</p>}
         {!state && !error && <p role="status">Carregando aprovação…</p>}
         {state && !stale && <>
-            <p role="status">{labels[state.situacao]}</p>
+            <p role="status"><Badge tone={state.situacao === "Aprovada" ? "success" : state.situacao === "Reprovada" ? "danger" : "info"}>{labels[state.situacao]}</Badge></p>
             {state.parecer && <p className={styles.parecer}>{state.parecer}</p>}
             <ul className={styles.departments}>
                 {state.departamentos.map(department => <li key={department.id}>
                     <span>{department.nome}</span>
-                    <strong>{department.aprovacaoAutomatica ? "Aprovação automática" : department.aprovado ? "Aprovado" : "Pendente"}</strong>
+                    <Badge tone={department.aprovado || department.aprovacaoAutomatica ? "success" : "warning"}>
+                        {department.aprovacaoAutomatica ? "Aprovação automática" : department.aprovado ? "Aprovado" : "Pendente"}
+                    </Badge>
                 </li>)}
             </ul>
-            {disabled && <p>Salve o rascunho para usar as ações de aprovação.</p>}
-            {rejecting && <label className={styles.opinion}>Parecer
-                <textarea value={opinion} maxLength={2000} rows={3}
-                    onChange={event => setOpinion(event.target.value)} disabled={locked} />
-            </label>}
+            {disabled && <Callout tone="info" title="Salve o rascunho para liberar as ações de aprovação." />}
+            {busy && <p role="status">Registrando decisão…</p>}
+            {rejecting && <Field label="Parecer de reprovação" required>
+                {props => <Textarea {...props} value={opinion} maxLength={2000} rows={3}
+                    onChange={event => setOpinion(event.target.value)} disabled={locked} />}
+            </Field>}
             <div className={styles.actions}>
-                {state.podeEnviar && <button type="button" disabled={locked} onClick={() =>
+                {state.podeEnviar && <Button variant="primary" disabled={locked} onClick={() =>
                     void run(() => sendProcedureForApproval(id, version), "Revisão enviada para aprovação.")}>
                     {state.situacao === "Reprovada" ? "Reenviar para aprovação" : "Enviar para aprovação"}
-                </button>}
+                </Button>}
                 {state.podeDecidir && !rejecting && <>
-                    <button type="button" disabled={locked} onClick={() =>
+                    <Button type="button" disabled={locked} onClick={() =>
                         void run(() => decideProcedureApproval(id, version, true), "Aprovação registrada.")}>
                         Aprovar meus departamentos
-                    </button>
-                    <button type="button" disabled={locked} onClick={() => setRejecting(true)}>Reprovar</button>
+                    </Button>
+                    <Button type="button" disabled={locked} onClick={() => setRejecting(true)}>Reprovar</Button>
                 </>}
                 {rejecting && <>
-                    <button type="button" disabled={locked || !opinion.trim()} onClick={() =>
+                    <Button variant="danger" disabled={locked || !opinion.trim()} onClick={() =>
                         void run(() => decideProcedureApproval(id, version, false, opinion.trim()), "Reprovação registrada.")}>
                         Confirmar reprovação
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => setRejecting(false)}>Cancelar</button>
+                    </Button>
+                    <Button type="button" disabled={busy} onClick={() => setRejecting(false)}>Cancelar</Button>
                 </>}
-                {state.podePublicar && <button type="button" disabled={locked || rejecting} onClick={() =>
-                    void run(() => publishApprovedProcedure(id, version), "Procedimento publicado.")}>Publicar revisão</button>}
+                {state.podePublicar && <Button variant="primary" disabled={locked || rejecting} onClick={() =>
+                    void run(() => publishApprovedProcedure(id, version), "Procedimento publicado.")}>Publicar revisão</Button>}
             </div>
         </>}
     </section>;

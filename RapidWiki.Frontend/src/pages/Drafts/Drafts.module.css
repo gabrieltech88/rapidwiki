@@ -17,7 +17,7 @@
 
     gap: 9px;
 
-    color: var(--color-text-primary);
+    color: var(--rw-text);
 }
 
 .title h1 {
@@ -31,7 +31,7 @@
 .header p {
     margin: var(--spacing-sm) 0 0;
 
-    color: var(--color-text-secondary);
+    color: var(--rw-text-secondary);
 
     font-size: 0.9rem;
 }
@@ -43,7 +43,7 @@
 
     margin-bottom: var(--spacing-md);
 
-    color: var(--color-text-muted);
+    color: var(--rw-text-muted);
 
     font-size: 0.8rem;
 }
@@ -64,10 +64,10 @@
 
     padding: var(--spacing-lg);
 
-    border: 1px solid var(--color-border-primary);
+    border: 1px solid var(--rw-border);
     border-radius: var(--radius-md);
 
-    background-color: var(--color-background-secondary);
+    background-color: var(--rw-surface);
 
     transition:
         border-color 150ms ease,
@@ -75,9 +75,9 @@
 }
 
 .draftItem:hover {
-    border-color: var(--color-border-strong);
+    border-color: var(--rw-border-control);
 
-    background-color: var(--color-hover);
+    background-color: var(--rw-hover);
 }
 
 .draftContent {
@@ -97,7 +97,7 @@
 .draftTop h2 {
     margin: 0;
 
-    color: var(--color-text-primary);
+    color: var(--rw-text);
 
     font-size: 0.95rem;
     font-weight: 600;
@@ -110,7 +110,7 @@
 
     padding: 3px 7px;
 
-    border: 1px solid var(--color-border-primary);
+    border: 1px solid var(--rw-border);
     border-radius: 999px;
 
     font-size: 0.7rem;
@@ -118,19 +118,19 @@
 }
 
 .revisionBadge {
-    background-color: var(--color-background-tertiary);
-    color: var(--color-text-secondary);
+    background-color: var(--rw-surface-subtle);
+    color: var(--rw-text-secondary);
 }
 
 .newBadge {
-    background-color: var(--color-background-tertiary);
-    color: var(--color-text-muted);
+    background-color: var(--rw-surface-subtle);
+    color: var(--rw-text-muted);
 }
 
 .description {
     margin: var(--spacing-xs) 0 0;
 
-    color: var(--color-text-secondary);
+    color: var(--rw-text-secondary);
 
     font-size: 0.85rem;
     line-height: 1.5;
@@ -145,7 +145,7 @@
 
     margin-top: var(--spacing-sm);
 
-    color: var(--color-text-muted);
+    color: var(--rw-text-muted);
 
     font-size: 0.75rem;
 }
@@ -160,12 +160,12 @@
 
     padding: 8px 12px;
 
-    border: 1px solid var(--color-border-primary);
+    border: 1px solid var(--rw-border);
     border-radius: var(--radius-sm);
 
-    background-color: var(--color-background);
+    background-color: var(--rw-canvas);
 
-    color: var(--color-text-secondary);
+    color: var(--rw-text-secondary);
 
     text-decoration: none;
 
@@ -179,11 +179,11 @@
 }
 
 .editButton:hover {
-    border-color: var(--color-border-strong);
+    border-color: var(--rw-border-control);
 
-    background-color: var(--color-hover);
+    background-color: var(--rw-hover);
 
-    color: var(--color-text-primary);
+    color: var(--rw-text);
 }
 
 .draftActions {
@@ -203,7 +203,7 @@
 
     padding: 8px 12px;
 
-    border: 1px solid var(--color-border-primary);
+    border: 1px solid var(--rw-border);
     border-radius: var(--radius-sm);
 
     background-color: transparent;
@@ -242,7 +242,7 @@
     align-items: center;
     justify-content: center;
 
-    color: var(--color-text-muted);
+    color: var(--rw-text-muted);
 }
 
 .loadingIcon {
@@ -269,10 +269,10 @@
 
     gap: var(--spacing-sm);
 
-    border: 1px solid var(--color-border-primary);
+    border: 1px solid var(--rw-border);
     border-radius: var(--radius-md);
 
-    color: var(--color-text-muted);
+    color: var(--rw-text-muted);
 
     font-size: 0.85rem;
 }
@@ -292,7 +292,7 @@
 }
 
 .pagination span {
-    color: var(--color-text-muted);
+    color: var(--rw-text-muted);
 
     font-size: 0.8rem;
 }
@@ -300,12 +300,12 @@
 .pagination button {
     padding: 8px 12px;
 
-    border: 1px solid var(--color-border-primary);
+    border: 1px solid var(--rw-border);
     border-radius: var(--radius-sm);
 
-    background-color: var(--color-background-secondary);
+    background-color: var(--rw-surface);
 
-    color: var(--color-text-secondary);
+    color: var(--rw-text-secondary);
 
     cursor: pointer;
 
@@ -317,9 +317,9 @@
 }
 
 .pagination button:hover:not(:disabled) {
-    background-color: var(--color-hover);
+    background-color: var(--rw-hover);
 
-    color: var(--color-text-primary);
+    color: var(--rw-text);
 }
 
 .pagination button:disabled {
@@ -359,3 +359,4 @@
         gap: var(--spacing-sm);
     }
 }
+.page h1, .page h2 { font-family: var(--rw-font-heading); }

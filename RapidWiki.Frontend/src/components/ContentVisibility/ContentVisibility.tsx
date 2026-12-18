@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { getOperationError } from "@/api/operationError";
 import { useToast } from "@/contexts/ToastContext";
+import { Button, Field, Select } from "@/design-system/Controls";
+import { Callout } from "@/design-system/Feedback";
 import { useAuth } from "@/hooks/useAuth";
 import { getContentVisibility, saveContentVisibility, type ContentKind } from "@/services/contentVisibilityService";
 import styles from "./ContentVisibility.module.css";
@@ -23,11 +25,11 @@ function VisibilityField({ value, max, onChange, disabled }: {
     onChange: (value: number) => void;
     disabled?: boolean;
 }) {
-    return <label className={styles.field}>Nível mínimo de visualização
-        <select value={value} disabled={disabled} onChange={event => onChange(Number(event.target.value))}>
+    return <Field label="Nível mínimo de visualização">
+        {props => <Select {...props} value={value} disabled={disabled} onChange={event => onChange(Number(event.target.value))}>
             {labels.map((label, index) => index <= max && <option key={label} value={index}>{label}</option>)}
-        </select>
-    </label>;
+        </Select>}
+    </Field>;
 }
 
 export function ContentVisibilityEditor({ kind, id }: { kind: ContentKind; id: string }) {
@@ -74,15 +76,15 @@ function VisibilitySettings({ kind, id }: { kind: ContentKind; id: string }) {
         }
     }
 
-    if (error) return <p role="alert">{error}</p>;
+    if (error) return <Callout tone="danger" role="alert" title={error} />;
     if (!config) return <p role="status">Carregando visibilidade…</p>;
     if (!config.podeAlterar) return <p>{labels[config.nivelMinimo]}. A alteração requer um nível superior.</p>;
 
     return <div className={styles.settings}>
         <VisibilityField value={value} max={config.nivelMaximo} onChange={setValue} disabled={saving} />
-        <button type="button" disabled={saving || value === config.nivelMinimo} onClick={() => void save()}>
+        <Button loading={saving} disabled={value === config.nivelMinimo && !saving} onClick={() => void save()}>
             {saving ? "Aplicando…" : "Aplicar visibilidade"}
-        </button>
+        </Button>
         <small>{kind === "arquivos"
             ? "A alteração vale imediatamente para a listagem e o download."
             : "A alteração vale imediatamente para a publicação e os rascunhos."}</small>

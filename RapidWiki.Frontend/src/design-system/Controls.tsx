@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { ChevronDown, LoaderCircle } from "lucide-react";
 import { useId, type ComponentPropsWithRef, type ReactNode } from "react";
+import { Link, type LinkProps } from "react-router";
 import styles from "./Controls.module.scss";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -34,6 +35,10 @@ export function Button({
             {children}
         </button>
     );
+}
+
+export function ButtonLink({ variant = "secondary", className, ...props }: LinkProps & { variant?: ButtonVariant }) {
+    return <Link {...props} className={clsx(styles.button, styles[variant], className)} />;
 }
 
 interface FieldControlProps {

@@ -12,6 +12,8 @@ A barra lateral agrupa módulos, favoritos e administração. O menu **Criar** r
 
 O cabeçalho reúne breadcrumbs, notificações e menu da conta. Os breadcrumbs exibem a hierarquia da rota e usam o nome do departamento quando ele já está disponível nos favoritos. Os níveis anteriores são links quando o perfil tem acesso ao destino. A rota legada de procedimentos do departamento mantém o mesmo contexto que a rota atual. O menu da conta alterna o tema usando a preferência já persistida. O primeiro atalho de teclado leva diretamente ao conteúdo principal.
 
+A busca de procedimentos, os catálogos de mapas, a lista de arquivos e os rascunhos registram seus filtros e páginas na URL. Os atalhos de retorno dos procedimentos usam a lista de origem quando a navegação começa por ela. Em arquivos, **Adicionar arquivo** sugere o departamento da lista e **Voltar aos arquivos** recupera a consulta.
+
 ## Organização e estado
 
 | Caminho em `RapidWiki.Frontend/` | Responsabilidade |

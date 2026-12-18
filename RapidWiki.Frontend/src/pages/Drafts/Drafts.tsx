@@ -1,4 +1,7 @@
 import { DraftSections } from "@/components/DepartmentSections/DepartmentSections";
+import { useTheme } from "@/contexts/ThemeContext";
+import { Button, ButtonLink } from "@/design-system/Controls";
+import { listPage, procedureListOrigin, withListPage } from "@/routes/contentNavigation";
 import { useToast } from "@/contexts/ToastContext";
 import { getOperationError } from "@/api/operationError";
 import { useEffect, useState } from "react";
@@ -11,7 +14,8 @@ import {
 } from "lucide-react";
 
 import {
-    Link,
+    useLocation,
+    useSearchParams,
     Navigate,
 } from "react-router";
 
@@ -31,13 +35,17 @@ import styles from "./Drafts.module.css";
 
 export function Drafts() {
     const notify = useToast();
+    const location = useLocation();
+    const { theme } = useTheme();
+    const [params, setParams] = useSearchParams();
     const { hasRole, can } = useAuth();
 
     const canViewDrafts =
         (hasRole("Admin") || hasRole("Editor")) && can("procedimentos.listar-rascunhos");
 
     const [drafts, setDrafts] = useState<DraftProcedure[]>([]);
-    const [page, setPage] = useState(1);
+    const page = listPage(params);
+    const setPage = (value: number) => setParams(previous => withListPage(previous, value));
     const [totalPages, setTotalPages] = useState(1);
     const [totalItems, setTotalItems] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -116,7 +124,7 @@ export function Drafts() {
             });
 
             if (drafts.length === 1 && page > 1) {
-                setPage((current) => current - 1);
+                setPage(page - 1);
             } else {
                 setReloadKey((current) => current + 1);
             }
@@ -145,7 +153,7 @@ export function Drafts() {
 
 
     return (
-        <div className={styles.page}>
+        <div className={styles.page} data-rw-theme={theme}>
             <header className={styles.header}>
                 <div className={styles.title}>
                     <FilePenLine size={22} />
@@ -239,17 +247,14 @@ export function Drafts() {
                                 </div>
 
                                 <div className={styles.draftActions}>
-                                    <Link
-                                        to={`/procedures/${draft.id}/edit`}
-                                        className={styles.editButton}
-                                    >
+                                    <ButtonLink to={`/procedures/${draft.id}/edit`} state={procedureListOrigin(location)}>
                                         <Pencil size={14} />
                                         Editar
-                                    </Link>
+                                    </ButtonLink>
 
-                                    <button
+                                    <Button
                                         type="button"
-                                        className={styles.deleteButton}
+                                        variant="ghost"
                                         onClick={() => handleDeleteDraft(draft)}
                                         disabled={deletingId === draft.id}
                                     >
@@ -259,7 +264,7 @@ export function Drafts() {
                                             : draft.hasPublishedVersion
                                                 ? "Descartar"
                                                 : "Excluir"}
-                                    </button>
+                                    </Button>
                                 </div>
                             </article>
                         ))}
@@ -268,29 +273,29 @@ export function Drafts() {
 
                     {totalPages > 1 && (
                         <div className={styles.pagination}>
-                            <button
+                            <Button
                                 type="button"
                                 disabled={page === 1}
                                 onClick={() =>
-                                    setPage((current) => current - 1)
+                                    setPage(page - 1)
                                 }
                             >
                                 Anterior
-                            </button>
+                            </Button>
 
                             <span>
                                 Página {page} de {totalPages}
                             </span>
 
-                            <button
+                            <Button
                                 type="button"
                                 disabled={page === totalPages}
                                 onClick={() =>
-                                    setPage((current) => current + 1)
+                                    setPage(page + 1)
                                 }
                             >
                                 Próxima
-                            </button>
+                            </Button>
                         </div>
                     )}
                 </>
