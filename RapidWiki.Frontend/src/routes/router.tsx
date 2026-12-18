@@ -68,6 +68,10 @@ export const router = createBrowserRouter([
                     },
 
                     { path: "notifications", element: <Notifications /> },
+                    { path: "avisos", lazy: async () => ({ Component: (await import("@/pages/Avisos/Avisos")).Avisos }) },
+                    { path: "avisos/novo", lazy: async () => ({ Component: (await import("@/pages/Avisos/AvisoForm")).AvisoForm }) },
+                    { path: "avisos/:id", lazy: async () => ({ Component: (await import("@/pages/Avisos/Avisos")).Aviso }) },
+                    { path: "avisos/:id/editar", lazy: async () => ({ Component: (await import("@/pages/Avisos/AvisoForm")).AvisoForm }) },
 
                     {
                         path: "drafts",

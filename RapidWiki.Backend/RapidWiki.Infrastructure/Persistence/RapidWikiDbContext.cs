@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Entities;
 using RapidWiki.Infrastructure.Communication;
+using RapidWiki.Infrastructure.Avisos;
 using RapidWiki.Infrastructure.Services;
 
 namespace RapidWiki.Infrastructure.Persistence;
@@ -36,6 +37,7 @@ public partial class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, 
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.MapCommunication();
+        modelBuilder.MapAvisos();
         modelBuilder.MapGmudCatalog();
         modelBuilder.Entity<RegistroAuditoriaAdministrativa>(RegistroAuditoriaAdministrativa.Configurar);
 

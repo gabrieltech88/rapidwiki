@@ -81,3 +81,9 @@ O worker só emite link para contas com perfil existente e `EmailConfirmed` ativ
 O Identity verifica a conta, o token e a política de senha. A redefinição substitui a senha e o Security Stamp, invalidando a reutilização do token. A atualização da senha e a limpeza de `DeveAlterarSenha` são atômicas. O navegador que conclui a operação volta ao login sem sessão. Em outros navegadores, o ticket antigo é revogado na revalidação do Security Stamp, feita por padrão a cada 30 minutos em requisições autenticadas. A notificação de segurança por e-mail é enfileirada depois da confirmação no banco.
 
 Por padrão, a solicitação aceita um pedido por conta por minuto e cinco por hora. Por IP, há janelas de 15 minutos com 40 pedidos de link e 60 de redefinição em contadores separados. A API devolve 429 no limite por IP e mantém a resposta genérica 202 no limite por conta. Os contadores são por processo e não alteram o bloqueio da conta.
+
+## Mural de avisos
+
+As permissões de comunicação do mural seguem a hierarquia de cargos e podem ser ajustadas no catálogo de permissões. Contas com acesso de consulta veem avisos publicados endereçados a elas. Editores e gestores podem criar avisos direcionados a qualquer departamento, cargo ou pessoa e gerenciam os próprios avisos. Um gestor também gerencia avisos criados por editores quando compartilha um departamento atual com o autor. Esse escopo de gestão é independente do público do aviso.
+
+Gestores fixam avisos departamentais publicados quando todos os departamentos selecionados pertencem ao seu escopo e os destinatários com conta cadastrada fora dele são administradores. Administradores gerenciam todos os avisos e são os únicos que podem criar e fixar avisos gerais. O link de um recurso relacionado exige a autorização atual do leitor para esse recurso.

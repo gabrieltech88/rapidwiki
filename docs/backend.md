@@ -121,3 +121,9 @@ A central consulta o canal interno concluído e revalida o público e a polític
 O contador filtra entregas não lidas pelo índice e agrupa o total por tipo e ID de recurso. Cada consulta valida a política uma vez por recurso. O histórico varre lotes ordenados pela data e pelo ID até completar a página e encontrar a próxima entrega visível. A busca de assunto e prévia usa apenas os IDs autorizados daquela página.
 
 Os testes da comunicação reutilizam o MySQL local descartável configurado por `RAPIDWIKI_GMUD_TEST_MYSQL`, com schemas exclusivos e SMTP simulado.
+
+## Mural de avisos
+
+O worker consulta até 50 agendamentos vencidos a cada 30 segundos. A publicação manual e a agendada bloqueiam a mesma linha do aviso e gravam destinatários, instante de publicação e evento `AvisoManual` na mesma transação. Em caso de categoria inativa ou público vazio, o agendamento retorna a rascunho e mostra o motivo na gestão. Falhas transitórias mantêm o agendamento disponível para nova tentativa. A exclusão e a edição usam o mesmo bloqueio de linha da publicação. Quando a publicação já ocorreu, a API recusa a exclusão e preserva o título, o conteúdo e a prioridade.
+
+O público é recalculado pelas contas ativas e seus vínculos atuais. A regra combina departamentos por OR, cargos por OR e os dois grupos por AND quando ambos têm seleções. Em seguida, une inclusões ativas, aplica exclusões e remove duplicidades. Sem filtros, um aviso direcionado depende das inclusões individuais. Um aviso geral abrange as contas ativas na publicação. A central notifica os destinatários definitivos e os administradores por meio da outbox, com uma prévia genérica e link para o mural. O detalhe verifica separadamente o acesso ao procedimento ou à GMUD vinculada. [Persistência](database.md#categorias-de-avisos)

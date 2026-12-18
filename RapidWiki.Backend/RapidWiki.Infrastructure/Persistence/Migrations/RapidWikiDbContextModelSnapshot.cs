@@ -338,6 +338,79 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("Arquivos");
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.Aviso", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("AgendadoPara")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("AutorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CategoriaId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("CategoriaPublicada")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("FalhaAgendamento")
+                        .HasMaxLength(250)
+                        .HasColumnType("varchar(250)");
+
+                    b.Property<string>("FiltrosPublico")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<bool>("Fixado")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("Geral")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("NivelAutor")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Prioridade")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PublicadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("RecursoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int?>("RecursoTipo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AgendadoPara");
+
+                    b.HasIndex("AutorId");
+
+                    b.HasIndex("CategoriaId");
+
+                    b.HasIndex("PublicadoEm");
+
+                    b.ToTable("Avisos", (string)null);
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.CategoriaAviso", b =>
                 {
                     b.Property<Guid>("Id")
@@ -409,6 +482,21 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasIndex("DepartamentoId");
 
                     b.ToTable("DepartamentosFavoritos");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.DestinatarioAviso", b =>
+                {
+                    b.Property<Guid>("AvisoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("AvisoId", "UsuarioId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("AvisoDestinatarios", (string)null);
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.Gmud", b =>
@@ -1723,6 +1811,17 @@ namespace RapidWiki.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.Aviso", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.CategoriaAviso", "Categoria")
+                        .WithMany()
+                        .HasForeignKey("CategoriaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Categoria");
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.Departamento", b =>
                 {
                     b.HasOne("RapidWiki.Domain.Entities.ProcedimentoRascunho", null)
@@ -1741,6 +1840,15 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasOne("RapidWiki.Domain.Entities.Usuario", null)
                         .WithMany()
                         .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.DestinatarioAviso", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Aviso", null)
+                        .WithMany("Destinatarios")
+                        .HasForeignKey("AvisoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -2040,6 +2148,11 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasForeignKey("EventId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.Aviso", b =>
+                {
+                    b.Navigation("Destinatarios");
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.Gmud", b =>

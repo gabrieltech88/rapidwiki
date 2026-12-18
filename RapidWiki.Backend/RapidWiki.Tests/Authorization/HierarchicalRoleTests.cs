@@ -34,7 +34,7 @@ public sealed class HierarchicalRoleTests(GmudMySqlFixture database) : IClassFix
         Assert.Equal("gestor", initial.Single(role => role.Id == second).Nivel);
         await Assert.ThrowsAsync<ConflictException>(() => roles.CreateAsync("Elevação", "admin"));
         await Assert.ThrowsAsync<ConflictException>(() => roles.UpdateAsync(first, [Permissions.Administracao.CriarRole], default));
-        await Assert.ThrowsAsync<ConflictException>(() => roles.UpdateAsync(first, [Permissions.Comunicacao.CriarAviso], default));
+        await Assert.ThrowsAsync<ConflictException>(() => roles.UpdateAsync(first, [Permissions.Comunicacao.ConfirmarCiencia], default));
 
         var user = new IdentityUser<Guid>("teste-roles@example.invalid")
             { Id = Guid.NewGuid(), EmailConfirmed = true };
@@ -48,7 +48,9 @@ public sealed class HierarchicalRoleTests(GmudMySqlFixture database) : IClassFix
         ], "Teste"));
         Assert.True(await access.Allows(principal, Permissions.Procedimentos.Criar, default));
         Assert.False(await access.Allows(principal, Permissions.Administracao.CriarRole, default));
+        Assert.True(await access.Allows(principal, Permissions.Comunicacao.CriarAviso, default));
         await roles.UpdateAsync(first, [], default);
+        Assert.False(await access.Allows(principal, Permissions.Comunicacao.CriarAviso, default));
         Assert.False(await access.Allows(principal, Permissions.Procedimentos.Criar, default));
         Assert.Contains(Permissions.Procedimentos.Criar,
             (await roles.ListAsync(default)).Single(role => role.Id == second).Permissoes);

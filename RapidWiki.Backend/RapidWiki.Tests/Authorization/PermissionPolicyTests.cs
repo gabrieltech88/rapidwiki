@@ -121,6 +121,18 @@ public sealed class PermissionPolicyTests
             [Permissions.Comunicacao.ConsultarNotificacoes, Permissions.Comunicacao.ReceberNotificacoes]),
     ];
 
+    private static readonly (string Verbo, string Rota, string? Escrita)[] AvisoEndpoints =
+    [
+        ("GET", "app/v1/avisos", null),
+        ("GET", "app/v1/avisos/{id:guid}", null),
+        ("GET", "app/v1/avisos/opcoes", null),
+        ("POST", "app/v1/avisos", Permissions.Comunicacao.CriarAviso),
+        ("PUT", "app/v1/avisos/{id:guid}", Permissions.Comunicacao.AtualizarAviso),
+        ("POST", "app/v1/avisos/{id:guid}/publicar", Permissions.Comunicacao.PublicarAviso),
+        ("PUT", "app/v1/avisos/{id:guid}/fixacao", Permissions.Comunicacao.FixarAviso),
+        ("DELETE", "app/v1/avisos/{id:guid}", Permissions.Comunicacao.AtualizarAviso)
+    ];
+
     private static readonly (string Verbo, string Rota)[] VisibilityEndpoints =
     [
         ("GET", "app/v1/conteudo/{tipo}/{id:guid}/visibilidade"),
@@ -148,7 +160,7 @@ public sealed class PermissionPolicyTests
             });
 
         Assert.Equal(ExpectedEndpoints.Length + NotificationEndpoints.Length + AdminRoleEndpoints.Length +
-            VisibilityEndpoints.Length, endpoints.Count);
+            VisibilityEndpoints.Length + AvisoEndpoints.Length, endpoints.Count);
         var provider = app.Services.GetRequiredService<IAuthorizationPolicyProvider>();
         using var scope = app.Services.CreateScope();
         var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
@@ -196,6 +208,19 @@ public sealed class PermissionPolicyTests
             Assert.False((await authorization.AuthorizeAsync(Principal(null, false), null, policy)).Succeeded);
         }
 
+        foreach (var (verbo, rota, escrita) in AvisoEndpoints)
+        {
+            var endpoint = endpoints[(verbo, rota)];
+            var metadata = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>();
+            string[] chaves = escrita is null ? [Permissions.Comunicacao.ConsultarAvisos] :
+                [Permissions.Comunicacao.ConsultarAvisos, escrita];
+            Assert.Equal(chaves.Order(), metadata.Select(attribute => attribute.Policy).Order());
+            Assert.Null(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
+            var policy = Assert.IsType<AuthorizationPolicy>(await AuthorizationPolicy.CombineAsync(provider, metadata));
+            Assert.False((await authorization.AuthorizeAsync(Principal(null, false), null, policy)).Succeeded);
+            Assert.All(chaves, chave => Assert.Contains(chave, Permissions.Padrao("gestor")));
+        }
+
         foreach (var (verbo, rota, chaves) in NotificationEndpoints)
         {
             var endpoint = endpoints[(verbo, rota)];
@@ -215,12 +240,6 @@ public sealed class PermissionPolicyTests
         var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
         var reservadas = new[]
         {
-            Permissions.Comunicacao.ConsultarAvisos,
-            Permissions.Comunicacao.CriarAviso,
-            Permissions.Comunicacao.AtualizarAviso,
-            Permissions.Comunicacao.PublicarAviso,
-            Permissions.Comunicacao.AgendarAviso,
-            Permissions.Comunicacao.FixarAviso,
             Permissions.Comunicacao.ConfirmarCiencia,
             Permissions.Comunicacao.ConsultarIndicadoresCiencia,
             Permissions.Comunicacao.ConsultarVersoesAviso,
