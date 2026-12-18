@@ -2,6 +2,10 @@
 
 A SPA usa React 19, TypeScript 6, Vite 8, React Router 7, Axios e Tiptap 3. O [package.json](../RapidWiki.Frontend/package.json) declara os intervalos de dependências. O [package-lock.json](../RapidWiki.Frontend/package-lock.json) resolve React 19.2.8, TypeScript 6.0.3, Vite 8.2.2, React Router 7.18.3, Axios 1.20.0 e Tiptap React 3.31.3.
 
+## Design System
+
+Consulte as primitivas, os tokens e a demonstração de desenvolvimento no [guia do Design System](design-system.md).
+
 ## Organização e estado
 
 | Caminho em `RapidWiki.Frontend/` | Responsabilidade |
