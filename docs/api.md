@@ -366,3 +366,22 @@ Ambas as rotas aplicam limite por IP (429) e aceitam até 8 KiB de corpo. O limi
 `GET /app/v1/auth/roles` retorna `roles` (com `id`, `nome`, `nivel` e `permissoes`) e `catalogo` (chaves disponíveis para edição). `POST /app/v1/auth/create_role` recebe `roleName` e `nivel` e retorna o ID da role criada. O nível tem valor padrão `leitor`. `PUT /app/v1/auth/roles/{id}/permissions` recebe um array de chaves e substitui as permissões editáveis. As três permissões essenciais de sessão são preservadas. A atribuição da role usa o campo `role` pelo nome nas operações existentes de criação e edição de usuário. Essas operações de administração exigem a role nativa Admin e a permissão correspondente.
 
 `GET /app/v1/auth/me` inclui `nivel` e `permissoes` para a interface. O servidor consulta a permissão persistida para decidir o acesso a cada operação.
+
+## Mural de avisos
+
+As rotas autenticadas de `/avisos` usam o prefixo `/app/v1`.
+
+| Método e caminho | Operação |
+| --- | --- |
+| `GET /avisos` | Lista por `aba` (`Recentes`, `Historico` ou `Gerenciar`), com `busca`, `categoriaId`, `prioridade` e `pagina` opcionais. Retorna `itens`, `temProxima` e `categorias` acessíveis na aba. A página começa em 1 e contém até 20 avisos. |
+| `GET /avisos/{id}` | Retorna `resumo`, `conteudo`, `recursoPath` quando autorizado e `edicao` apenas para quem gerencia o aviso. |
+| `GET /avisos/opcoes` | Retorna categorias ativas, departamentos, cargos do Identity e contas ativas com seus vínculos para compor o público. Requer Editor, Gestor ou Admin. |
+| `POST /avisos` | Cria rascunho ou agenda a publicação. Retorna `201` com o ID e o endereço do detalhe. |
+| `PUT /avisos/{id}` | Atualiza o aviso e o agendamento. Depois de publicado, edita título, conteúdo, prioridade e recurso relacionado. |
+| `POST /avisos/{id}/publicar` | Publica imediatamente. Repetir a publicação de um aviso publicado retorna `204` sem gerar nova entrega. |
+| `PUT /avisos/{id}/fixacao` | Recebe `{ "fixado": true }` ou `false`. A fixação exige publicação e a autorização correspondente ao tipo de público. |
+| `DELETE /avisos/{id}` | Exclui o aviso e encerra o acesso às suas notificações. |
+
+A criação e a edição recebem `titulo`, `conteudo` em texto, `categoriaId`, `prioridade` (`Normal`, `Importante` ou `Urgente`), `publico`, `recursoTipo`, `recursoId` e `agendadoPara`. O público inclui `geral` e quatro listas de IDs, `departamentos`, `cargos`, `incluidos` e `excluidos`. O recurso pode ser um `Procedimento` publicado ou uma `Gmud`. Envie `null` nos campos opcionais e um instante ISO 8601 com fuso para agendar. A data de publicação e a categoria registrada ficam disponíveis no detalhe após publicar.
+
+Conteúdo de avisos fora do escopo retorna `404`. Ações reservadas para determinado perfil retornam `403`. Uma tentativa de trocar a categoria ou o público de um aviso publicado retorna `409`. Categoria inativa na publicação, público vazio e dados inválidos retornam `400`. [Regras de acesso](authentication.md#mural-de-avisos)

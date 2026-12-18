@@ -133,7 +133,9 @@ A migration `HierarchicalRoles` preenche as claims de nível e permissões das r
 
 A migration `AddCategoriasAvisos` cria `CategoriasAvisos` com UUID, nome único e estado ativo. Ela insere Comunicado geral, Documentação e Manutenção uma vez, com UUIDs fixos, e concede a permissão de gestão à role Admin preexistente. O histórico de migrations controla a execução do seed. Reiniciar a API preserva renomeações, desativações e exclusões intencionais.
 
-A entidade Aviso chega com o mural da #55. A migration do mural deve adicionar a FK de `CategoriaAvisoId` para `CategoriasAvisos.Id` com `ON DELETE RESTRICT`, inclusive para registros históricos que ainda dependam da categoria. O bloqueio da FK é tratado pelo endpoint de exclusão como conflito. Para novas atribuições, consulte a categoria por ID com lock de linha (`FOR SHARE` ou `FOR UPDATE`) e valide `Ativa` na mesma transação que grava a referência. A seleção de categorias para novos avisos deve trazer somente as ativas. Leituras e versões históricas devem preservar o vínculo com categorias inativas e registrar o nome exibido na versão quando a publicação precisar conservar o rótulo da época.
+A migration `AddMuralAvisos` habilita as permissões do mural nos cargos existentes conforme seu nível e cria `Avisos` com FK de categoria e `ON DELETE RESTRICT`. A atribuição de uma categoria nova, o agendamento e a publicação validam a categoria ativa sob lock de linha na transação de escrita. A publicação registra o nome da categoria exibido no histórico.
+
+`AvisoDestinatarios` guarda o público definitivo, com chave composta por aviso e usuário. A exclusão do aviso remove essas linhas em cascata. Os identificadores de autor e destinatário ficam registrados mesmo após a remoção de uma conta. A reversão da migration elimina os avisos, seus destinatários e os registros de outbox do tipo `AvisoManual`.
 
 ## Central de notificações
 

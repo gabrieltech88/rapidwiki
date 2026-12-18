@@ -127,7 +127,7 @@ public static class Permissions
                 Gmuds.EncerrarExecucao, Gmuds.RegistrarAvaliacao, Gmuds.RegistrarOcorrencia,
                 MapasMentais.Listar, MapasMentais.Consultar, MapasMentais.ExportarPdf, MapasMentais.ExportarSvg,
                 Procedimentos.Listar, Procedimentos.Consultar, Procedimentos.ExportarPdf,
-                Comunicacao.ConsultarNotificacoes, Comunicacao.MarcarNotificacoesLidas, Comunicacao.ReceberNotificacoes
+                Comunicacao.ConsultarAvisos, Comunicacao.ConsultarNotificacoes, Comunicacao.MarcarNotificacoesLidas, Comunicacao.ReceberNotificacoes
     ];
 
     public static IReadOnlyList<string> Admin { get; } =
@@ -147,17 +147,17 @@ public static class Permissions
                 MapasMentais.AtualizarRevisao, MapasMentais.Publicar, MapasMentais.DescartarRevisao, MapasMentais.Excluir,
                 MapasMentais.Colaborar,
                 Procedimentos.Criar, Procedimentos.ConsultarEdicao, Procedimentos.ListarRascunhos, Procedimentos.Atualizar,
-                Procedimentos.Excluir, Procedimentos.ExcluirRascunho
+                Procedimentos.Excluir, Procedimentos.ExcluirRascunho,
+                Comunicacao.CriarAviso, Comunicacao.AtualizarAviso, Comunicacao.PublicarAviso, Comunicacao.AgendarAviso
     ];
 
-    public static IReadOnlyList<string> Gestor { get; } = [Procedimentos.Aprovar];
+    public static IReadOnlyList<string> Gestor { get; } = [Procedimentos.Aprovar, Comunicacao.FixarAviso];
 
     public static IReadOnlyList<string> Reservadas { get; } =
     [
         Administracao.GerenciarTiposGmud,
                 Administracao.ConsultarAuditoria,
-                Comunicacao.ConsultarAvisos, Comunicacao.CriarAviso, Comunicacao.AtualizarAviso, Comunicacao.PublicarAviso,
-                Comunicacao.AgendarAviso, Comunicacao.FixarAviso, Comunicacao.ConfirmarCiencia,
+                Comunicacao.ConfirmarCiencia,
                 Comunicacao.ConsultarIndicadoresCiencia, Comunicacao.ConsultarVersoesAviso
     ];
 

@@ -1,0 +1,38 @@
+.columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+    gap: var(--spacing-md);
+    margin-block: var(--spacing-md);
+}
+
+.check {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--spacing-sm);
+    padding-block: var(--spacing-sm);
+    overflow-wrap: anywhere;
+}
+
+.people {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.people li {
+    border-bottom: 1px solid var(--color-border-primary);
+}
+
+.content {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+}
+
+.publico {
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+}

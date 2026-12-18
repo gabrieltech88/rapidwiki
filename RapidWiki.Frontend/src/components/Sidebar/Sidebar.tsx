@@ -11,6 +11,7 @@ import {
     FileText,
     Home,
     LogOut,
+    Megaphone,
     Moon,
     Network,
     PanelLeftClose,
@@ -29,6 +30,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tiptap-ui-
 import { useTheme } from "@/contexts/ThemeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useDepartmentFavorites } from "@/hooks/useDepartmentFavorites";
+import { permissoesAviso } from "@/types/Aviso";
 
 import styles from "./Sidebar.module.css";
 
@@ -227,6 +229,13 @@ export function Sidebar({ collapsed = false, onToggleCollapsed, onClose, menuCon
                         collapsed={collapsed}
                         onClick={onClose}
                     />
+                    {can(permissoesAviso.consultar) && <SidebarLink
+                        to="/avisos"
+                        label="Mural de avisos"
+                        icon={<Megaphone size={17} aria-hidden="true" />}
+                        collapsed={collapsed}
+                        onClick={onClose}
+                    />}
                     {createItems.length > 0 && (
                             <DropdownMenu.Root modal={false}>
                                 <DropdownMenu.Trigger className={styles.createTrigger} aria-label="Criar">

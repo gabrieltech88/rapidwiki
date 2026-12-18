@@ -131,3 +131,9 @@ Páginas e componentes usam CSS Modules, com base e variáveis em `src/styles/`.
 ## Recuperação de senha
 
 `/forgot-password` e `/reset-password` são públicas e reutilizam os estilos do login e Axios. O pedido de link exibe a resposta genérica da API. O formulário de redefinição lê o fragmento, limpa a URL, valida os campos e volta ao login com toast após a confirmação. Links inválidos, expirados ou já usados oferecem acesso a uma nova solicitação. O token permanece apenas na memória da página e o referrer da tela usa `no-referrer`.
+
+## Mural de avisos
+
+Abra **Mural de avisos** no menu para consultar comunicados recentes, pesquisar por título ou conteúdo e filtrar por categoria ou prioridade. **Recentes** inclui publicações dos últimos 60 dias e avisos fixados. Publicações anteriores ficam no **Histórico**, inclusive quando continuam fixadas em Recentes.
+
+Em **Gerenciar avisos**, editores, gestores e administradores encontram os comunicados do seu escopo, incluindo rascunhos e agendamentos. O formulário pré-seleciona pessoas ao escolher departamentos e cargos e permite marcar e desmarcar destinatários individualmente. Salve como rascunho para publicar pela tela de detalhe ou informe data e hora locais para agendar. Na edição de um aviso publicado, o formulário mantém a categoria e o público da publicação. [Contrato da API](api.md#mural-de-avisos)

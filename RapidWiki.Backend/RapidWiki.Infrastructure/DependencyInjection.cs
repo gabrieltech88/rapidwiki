@@ -1,3 +1,5 @@
+using RapidWiki.Application.Avisos;
+using RapidWiki.Infrastructure.Avisos;
 using RapidWiki.Application.Communication;
 using RapidWiki.Application.ProcedimentoAprovacoes;
 using MailKit.Security;
@@ -49,6 +51,10 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddScoped<IEmailService, SmtpEmailService>();
         services.AddCommunication();
+        services.AddScoped<AvisoRepository>();
+        services.AddScoped<IAvisoRepository>(provider => provider.GetRequiredService<AvisoRepository>());
+        services.AddScoped<ICommunicationResourceAccess, AvisoNotificationAccess>();
+        services.AddHostedService<AvisoWorker>();
         services.AddScoped<IPasswordRecoveryIdentity, PasswordRecoveryIdentity>();
         services.AddSingleton<PasswordRecoveryQueue>();
         services.AddSingleton<IPasswordRecoveryQueue>(provider => provider.GetRequiredService<PasswordRecoveryQueue>());

@@ -1,0 +1,23 @@
+using Microsoft.EntityFrameworkCore;
+using RapidWiki.Application.Common.Authorization;
+using RapidWiki.Application.Communication;
+using RapidWiki.Domain.Entities;
+using RapidWiki.Infrastructure.Persistence;
+using RapidWiki.Infrastructure.Services;
+
+namespace RapidWiki.Infrastructure.Avisos;
+
+internal sealed class AvisoNotificationAccess(RapidWikiDbContext db, RoleAccess roles) : ICommunicationResourceAccess
+{
+    internal const string Kind = "AvisoManual";
+    public string ResourceKind => Kind;
+
+    public async Task<bool> CanReadAsync(Guid userId, Guid resourceId, CancellationToken ct) =>
+        await roles.AllowsUserAsync(userId, Permissions.Comunicacao.ConsultarAvisos, ct) &&
+        await db.Set<Aviso>().AnyAsync(item => item.Id == resourceId && item.PublicadoEm != null &&
+            (item.Destinatarios.Any(dest => dest.UsuarioId == userId) ||
+             db.UserRoles.Any(vinculo => vinculo.UserId == userId &&
+                 db.Roles.Any(role => role.Id == vinculo.RoleId && role.NormalizedName == "ADMIN"))), ct);
+
+    public string GetNotificationPath(Guid resourceId) => $"/avisos/{resourceId}";
+}
