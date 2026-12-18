@@ -11,7 +11,7 @@ import styles from "./Avisos.module.css";
 const vazio: AvisoInput = {
     titulo: "", conteudo: "", categoriaId: "", prioridade: "Normal",
     publico: { geral: false, departamentos: [], cargos: [], incluidos: [], excluidos: [] },
-    recursoTipo: null, recursoId: null, agendadoPara: null,
+    recursoTipo: null, recursoId: null, agendadoPara: null, requerCiencia: false, versao: null,
 };
 
 function paraDataLocal(iso: string | null) {
@@ -75,6 +75,8 @@ function EditorAviso({ id, detalhe, opcoes, admin }: { id?: string; detalhe?: Av
     const navigate = useNavigate();
     const notify = useToast();
     const publicado = Boolean(detalhe?.resumo.publicadoEm);
+    const revisao = publicado && (input.titulo.trim() !== inicial.titulo || input.conteudo !== inicial.conteudo ||
+        input.prioridade !== inicial.prioridade);
     const alterado = input !== inicial || agenda !== paraDataLocal(inicial.agendadoPara) || agendar !== Boolean(inicial.agendadoPara);
     const blocker = useBlocker(() => alterado && !salvou.current);
 
@@ -105,12 +107,17 @@ function EditorAviso({ id, detalhe, opcoes, admin }: { id?: string; detalhe?: Av
             return;
         }
 
+        if (revisao && input.requerCiencia &&
+            !window.confirm("Publicar a nova versão e solicitar nova ciência aos destinatários?")) return;
+
         setErro(undefined);
         setSalvando(true);
         try {
             const salvo = await salvarAviso({ ...input, agendadoPara: data?.toISOString() ?? null }, id);
             salvou.current = true;
-            notify({ type: "success", message: agendar ? "Aviso agendado." : publicado ? "Recurso relacionado atualizado." : "Rascunho salvo." });
+            const message = revisao ? "Nova versão publicada." : agendar ? "Aviso agendado." :
+                publicado ? "Aviso atualizado." : "Rascunho salvo.";
+            notify({ type: "success", message });
             void navigate(`/avisos/${salvo}`, { replace: true });
         } catch (error) {
             setErro(erroAviso(error, "Não foi possível salvar o aviso.") ?? undefined);
@@ -122,41 +129,42 @@ function EditorAviso({ id, detalhe, opcoes, admin }: { id?: string; detalhe?: Av
     return (
         <form className={shared.form} onSubmit={event => void enviar(event)}>
             <fieldset className={shared.section} disabled={salvando}>
-                <legend>{publicado ? "Recurso relacionado" : "Comunicado"}</legend>
-                {!publicado && <>
+                <legend>{publicado ? `Comunicado · Versão ${inicial.versao}` : "Comunicado"}</legend>
+                {publicado && <p className={shared.sectionHint}>
+                    Alterar título, conteúdo ou prioridade publica outra versão e preserva o público.
+                </p>}
+                <div className={shared.field}>
+                    <label htmlFor="aviso-titulo">Título</label>
+                    <input id="aviso-titulo" value={input.titulo} maxLength={200} required
+                        onChange={event => atualizar("titulo", event.target.value)} />
+                </div>
+                <div className={styles.columns}>
                     <div className={shared.field}>
-                        <label htmlFor="aviso-titulo">Título</label>
-                        <input id="aviso-titulo" value={input.titulo} maxLength={200} required
-                            onChange={event => atualizar("titulo", event.target.value)} />
-                    </div>
-                    <div className={styles.columns}>
-                        <div className={shared.field}>
-                            <label htmlFor="aviso-categoria">Categoria</label>
-                            <select id="aviso-categoria" value={input.categoriaId} required
-                                onChange={event => atualizar("categoriaId", event.target.value)}>
-                                <option value="">Selecione</option>
-                                {detalhe && !opcoes.categorias.some(item => item.id === detalhe.resumo.categoriaId) &&
-                                    <option value={detalhe.resumo.categoriaId}>{detalhe.resumo.categoria} (inativa)</option>}
-                                {opcoes.categorias.map(item => <option value={item.id} key={item.id}>{item.nome}</option>)}
-                            </select>
-                        </div>
-                        <div className={shared.field}>
-                            <label htmlFor="aviso-prioridade">Prioridade</label>
-                            <select id="aviso-prioridade" value={input.prioridade}
-                                onChange={event => {
-                                    const valor = prioridadesAviso.find(item => item === event.target.value);
-                                    if (valor) atualizar("prioridade", valor);
-                                }}>
-                                {prioridadesAviso.map(item => <option key={item}>{item}</option>)}
-                            </select>
-                        </div>
+                        <label htmlFor="aviso-categoria">Categoria</label>
+                        <select id="aviso-categoria" value={input.categoriaId} disabled={publicado} required
+                            onChange={event => atualizar("categoriaId", event.target.value)}>
+                            <option value="">Selecione</option>
+                            {detalhe && !opcoes.categorias.some(item => item.id === detalhe.resumo.categoriaId) &&
+                                <option value={detalhe.resumo.categoriaId}>{detalhe.resumo.categoria} (inativa)</option>}
+                            {opcoes.categorias.map(item => <option value={item.id} key={item.id}>{item.nome}</option>)}
+                        </select>
                     </div>
                     <div className={shared.field}>
-                        <label htmlFor="aviso-conteudo">Conteúdo</label>
-                        <textarea id="aviso-conteudo" rows={8} maxLength={20000} required value={input.conteudo}
-                            onChange={event => atualizar("conteudo", event.target.value)} />
+                        <label htmlFor="aviso-prioridade">Prioridade</label>
+                        <select id="aviso-prioridade" value={input.prioridade}
+                            onChange={event => {
+                                const valor = prioridadesAviso.find(item => item === event.target.value);
+                                if (valor) atualizar("prioridade", valor);
+                            }}>
+                            {prioridadesAviso.map(item => <option key={item}>{item}</option>)}
+                        </select>
                     </div>
-                </>}
+                </div>
+                <div className={shared.field}>
+                    <label htmlFor="aviso-conteudo">Conteúdo</label>
+                    <textarea id="aviso-conteudo" rows={8} maxLength={20000} required value={input.conteudo}
+                        onChange={event => atualizar("conteudo", event.target.value)} />
+                </div>
                 <div className={styles.columns}>
                     <div className={shared.field}>
                         <label htmlFor="aviso-recurso">Tipo de recurso relacionado</label>
@@ -181,6 +189,11 @@ function EditorAviso({ id, detalhe, opcoes, admin }: { id?: string; detalhe?: Av
             {!publicado && <fieldset disabled={salvando} className={styles.publico}>
                 <PublicoAvisoFields publico={input.publico} opcoes={opcoes} admin={admin}
                     onChange={valor => atualizar("publico", valor)} />
+                <label className={styles.check}>
+                    <input type="checkbox" checked={input.requerCiencia}
+                        onChange={event => atualizar("requerCiencia", event.target.checked)} />
+                    Solicitar confirmação de ciência
+                </label>
                 {(podeAgendar || agendar) && <label className={styles.check}>
                     <input type="checkbox" checked={agendar} onChange={event => setAgendar(event.target.checked)} />
                     Agendar publicação
@@ -194,7 +207,8 @@ function EditorAviso({ id, detalhe, opcoes, admin }: { id?: string; detalhe?: Av
             {erro && <p className={shared.alert} role="alert">{erro}</p>}
             <div className={shared.actions}>
                 <button className={shared.primaryButton} type="submit" disabled={salvando || (agendar && !podeAgendar)}>
-                    {salvando ? "Salvando…" : agendar ? "Salvar agendamento" : publicado ? "Salvar recurso relacionado" : "Salvar rascunho"}
+                    {salvando ? "Salvando…" : revisao ? "Publicar nova versão" : agendar ? "Salvar agendamento" :
+                        publicado ? "Salvar alterações" : "Salvar rascunho"}
                 </button>
             </div>
         </form>

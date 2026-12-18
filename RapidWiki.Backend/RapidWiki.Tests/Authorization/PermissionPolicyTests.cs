@@ -126,6 +126,11 @@ public sealed class PermissionPolicyTests
         ("GET", "app/v1/avisos", null),
         ("GET", "app/v1/avisos/{id:guid}", null),
         ("GET", "app/v1/avisos/opcoes", null),
+        ("POST", "app/v1/avisos/{id:guid}/versoes/{versao:int:min(1)}/visualizar", null),
+        ("PUT", "app/v1/avisos/{id:guid}/versoes/{versao:int:min(1)}/ciencia", Permissions.Comunicacao.ConfirmarCiencia),
+        ("GET", "app/v1/avisos/{id:guid}/versoes", null),
+        ("GET", "app/v1/avisos/{id:guid}/versoes/{versao:int:min(1)}/indicadores", null),
+        ("GET", "app/v1/avisos/{id:guid}/destinatarios/{destinatario:guid}/historico", null),
         ("POST", "app/v1/avisos", Permissions.Comunicacao.CriarAviso),
         ("PUT", "app/v1/avisos/{id:guid}", Permissions.Comunicacao.AtualizarAviso),
         ("POST", "app/v1/avisos/{id:guid}/publicar", Permissions.Comunicacao.PublicarAviso),
@@ -240,9 +245,6 @@ public sealed class PermissionPolicyTests
         var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
         var reservadas = new[]
         {
-            Permissions.Comunicacao.ConfirmarCiencia,
-            Permissions.Comunicacao.ConsultarIndicadoresCiencia,
-            Permissions.Comunicacao.ConsultarVersoesAviso,
             Permissions.Administracao.GerenciarTiposGmud,
             Permissions.Administracao.ConsultarAuditoria,
         };

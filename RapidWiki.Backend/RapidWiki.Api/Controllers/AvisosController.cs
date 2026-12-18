@@ -81,5 +81,38 @@ public sealed class AvisosController(ISender sender) : ControllerBase
     public async Task<IActionResult> Excluir(Guid id, CancellationToken ct) =>
         await sender.Send(new ExcluirAviso(id), ct) ? NoContent() : NotFound();
 
+    [HttpPost("{id:guid}/versoes/{versao:int:min(1)}/visualizar")]
+    public async Task<IActionResult> Visualizar(Guid id, int versao, CancellationToken ct) =>
+        await sender.Send(new RegistrarCienciaAviso(id, versao, false, Origem()), ct) ? NoContent() : NotFound();
+
+    [Authorize(Permissions.Comunicacao.ConfirmarCiencia)]
+    [HttpPut("{id:guid}/versoes/{versao:int:min(1)}/ciencia")]
+    public async Task<IActionResult> Confirmar(Guid id, int versao, CancellationToken ct) =>
+        await sender.Send(new RegistrarCienciaAviso(id, versao, true, Origem()), ct) ? NoContent() : NotFound();
+
+    [HttpGet("{id:guid}/versoes")]
+    public async Task<ActionResult<IReadOnlyList<VersaoAvisoResumo>>> Versoes(Guid id, CancellationToken ct) =>
+        await sender.Send(new ListarVersoesAviso(id), ct) is { } versoes ? Ok(versoes) : NotFound();
+
+    [HttpGet("{id:guid}/versoes/{versao:int:min(1)}/indicadores")]
+    public async Task<ActionResult<IndicadoresAviso>> Indicadores(Guid id, int versao, CancellationToken ct,
+        [Range(1, 100000)] int pagina = 1) =>
+        await sender.Send(new ObterIndicadoresAviso(id, versao, pagina), ct) is { } dados ? Ok(dados) : NotFound();
+
+    [HttpGet("{id:guid}/destinatarios/{destinatario:guid}/historico")]
+    public async Task<ActionResult<HistoricoCiencia>> Historico(Guid id, Guid destinatario, CancellationToken ct) =>
+        await sender.Send(new ObterHistoricoCiencia(id, destinatario), ct) is { } dados ? Ok(dados) : NotFound();
+
+    private OrigemCiencia Origem()
+    {
+        var ip = HttpContext.Connection.RemoteIpAddress;
+        if (ip?.IsIPv4MappedToIPv6 == true)
+            ip = ip.MapToIPv4();
+        var endereco = ip?.ToString();
+        var navegador = Request.Headers.UserAgent.ToString();
+        return new(endereco is { Length: <= OrigemCiencia.MaxIp } ? endereco : null,
+            navegador.Length == 0 ? null : navegador[..Math.Min(navegador.Length, OrigemCiencia.MaxUserAgent)]);
+    }
+
     public sealed record FixacaoInput([Required] bool? Fixado);
 }

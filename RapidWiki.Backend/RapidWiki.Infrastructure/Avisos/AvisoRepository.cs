@@ -11,7 +11,7 @@ using RapidWiki.Infrastructure.Persistence;
 
 namespace RapidWiki.Infrastructure.Avisos;
 
-internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbox outbox,
+internal sealed partial class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbox outbox,
     IEnumerable<ICommunicationResourceAccess> politicas, TimeProvider clock) : IAvisoRepository
 {
     private const int TamanhoPagina = 20;
@@ -27,6 +27,8 @@ internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbo
         var limite = Agora.AddDays(-60);
         if (consulta.Aba == AbaAvisos.Recentes)
             query = query.Where(item => item.Fixado || item.PublicadoEm >= limite);
+        if (consulta.Aba == AbaAvisos.Pendentes)
+            query = PendentesDeCiencia(query, acesso.Id);
 
         var categorias = await db.CategoriasAvisos.Where(opcao => query.Any(item => item.CategoriaId == opcao.Id))
             .OrderBy(opcao => opcao.Nome).Select(opcao => new OpcaoAviso(opcao.Id, opcao.Nome)).ToListAsync(ct);
@@ -46,13 +48,15 @@ internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbo
             linhas.Count > TamanhoPagina, categorias);
     }
 
-    public async Task<AvisoDetalhe?> ObterAsync(ContentAccess acesso, Guid id, bool podeGerenciar, CancellationToken ct)
+    public async Task<AvisoDetalhe?> ObterAsync(ContentAccess acesso, Guid id, bool podeGerenciar, CancellationToken ct,
+        bool podeConsultarIndicadores = false)
     {
         var escopo = await EscopoAsync(acesso, ct);
         var gerenciaveis = podeGerenciar ? Gerenciaveis(acesso, escopo) : Avisos.Where(item => false);
         var query = Avisos.Where(item => item.Id == id &&
             (Visiveis(acesso).Any(visivel => visivel.Id == item.Id) ||
-             gerenciaveis.Any(gerenciavel => gerenciavel.Id == item.Id)));
+             gerenciaveis.Any(gerenciavel => gerenciavel.Id == item.Id) ||
+             item.PublicadoEm != null && item.AutorId == acesso.Id));
         var linha = await Projetar(query, gerenciaveis, acesso, escopo).SingleOrDefaultAsync(ct);
 
         if (linha is null)
@@ -62,8 +66,10 @@ internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbo
         var path = await RecursoPathAsync(acesso.Id, item.RecursoTipo, item.RecursoId, ct);
         var edicao = linha.Gerenciavel ? new AvisoInput(item.Titulo, item.Conteudo, item.CategoriaId, item.Prioridade,
             Publico(item), path is null ? null : item.RecursoTipo, path is null ? null : item.RecursoId,
-            Utc(item.AgendadoPara) is { } agendamento ? new DateTimeOffset(agendamento) : null) : null;
-        return new(Resumo(linha, acesso, escopo), item.Conteudo, path, edicao);
+            Utc(item.AgendadoPara) is { } agendamento ? new DateTimeOffset(agendamento) : null,
+            item.RequerCiencia, item.PublicadoEm.HasValue ? item.VersaoAtual : null) : null;
+        return new(Resumo(linha, acesso, escopo), item.Conteudo, path, edicao, linha.Destinatario,
+            item.PublicadoEm.HasValue && (item.AutorId == acesso.Id || linha.Gerenciavel && podeConsultarIndicadores));
     }
 
     public async Task<OpcoesAviso> OpcoesAsync(CancellationToken ct) => new(
@@ -86,9 +92,10 @@ internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbo
         if (aviso is null || id.HasValue && !await PodeGerenciarAsync(acesso, aviso.Id, ct))
             return null;
 
-        if (aviso.PublicadoEm.HasValue && (input.Titulo != aviso.Titulo || input.Conteudo != aviso.Conteudo ||
-            input.Prioridade != aviso.Prioridade))
-            throw new ConflictException("O título, o conteúdo e a prioridade de um aviso publicado são definitivos.");
+        var mudouConteudo = input.Titulo != aviso.Titulo || input.Conteudo != aviso.Conteudo ||
+            input.Prioridade != aviso.Prioridade;
+        if (aviso.PublicadoEm.HasValue && (mudouConteudo || input.Versao.HasValue) && input.Versao != aviso.VersaoAtual)
+            throw new ConflictException("O aviso tem outra versão. Abra a versão atual antes de salvar.");
 
         if (input.RecursoId.HasValue &&
             await RecursoPathAsync(acesso.Id, input.RecursoTipo, input.RecursoId, ct) is null)
@@ -105,6 +112,7 @@ internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbo
                 throw new AvisoInvalidoException("Atualize os departamentos ou cargos selecionados.");
 
             aviso.CategoriaId = input.CategoriaId;
+            aviso.CienciaManual = !aviso.Automatico && input.RequerCiencia;
             aviso.Geral = publico.Geral;
             aviso.FiltrosPublico = JsonSerializer.Serialize(publico);
             aviso.Agendar(input.AgendadoPara?.UtcDateTime);
@@ -113,9 +121,13 @@ internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbo
             aviso.Prioridade = input.Prioridade;
         }
         else if (input.AgendadoPara.HasValue || input.CategoriaId != aviso.CategoriaId ||
-            !MesmoPublico(Publico(aviso), Normalizar(input.Publico)))
+            input.RequerCiencia != aviso.RequerCiencia || !MesmoPublico(Publico(aviso), Normalizar(input.Publico)))
         {
-            throw new ConflictException("A categoria e o público de um aviso publicado são definitivos.");
+            throw new ConflictException("A categoria, o público e a exigência de ciência de um aviso publicado são definitivos.");
+        }
+        else if (mudouConteudo)
+        {
+            aviso.Revisar(acesso.Id, agora, input.Titulo, input.Conteudo, input.Prioridade);
         }
 
         if (input.RecursoId.HasValue || aviso.RecursoId is null ||
@@ -257,11 +269,14 @@ internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbo
         ContentAccess acesso, Guid[] escopo)
     {
         var foraDoEscopo = DestinatariosForaDoEscopo(escopo);
+        var pendentes = PendentesDeCiencia(Avisos, acesso.Id);
         return avisos.AsNoTracking().Select(item => new Linha(item, item.Categoria.Nome,
             db.Usuarios.Where(usuario => usuario.Id == item.AutorId).Select(usuario => usuario.Nome).FirstOrDefault(),
             gerenciaveis.Any(gerenciavel => gerenciavel.Id == item.Id),
             acesso.Nivel == ContentAccess.Gestor && !item.Fixado && !item.Geral &&
-                foraDoEscopo.Any(dest => dest.AvisoId == item.Id)));
+                foraDoEscopo.Any(dest => dest.AvisoId == item.Id),
+            item.Destinatarios.Any(dest => dest.UsuarioId == acesso.Id),
+            pendentes.Any(pendente => pendente.Id == item.Id)));
     }
 
     private static AvisoResumo Resumo(Linha linha, ContentAccess acesso, Guid[] escopo)
@@ -270,7 +285,8 @@ internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbo
         return new(item.Id, item.Titulo, item.CategoriaId, item.CategoriaPublicada ?? linha.Categoria,
             item.Prioridade, linha.Autor ?? "Conta removida", Utc(item.CriadoEm)!.Value, Utc(item.PublicadoEm),
             Utc(item.AgendadoPara), item.Geral, item.Fixado, linha.Gerenciavel,
-            !linha.TemDestinatarioForaDoEscopo && EscopoFixacao(item, acesso, escopo), item.FalhaAgendamento);
+            !linha.TemDestinatarioForaDoEscopo && EscopoFixacao(item, acesso, escopo), item.FalhaAgendamento,
+            item.VersaoAtual, item.RequerCiencia, linha.CienciaPendente);
     }
 
     private async Task<Aviso?> BloquearAsync(Guid id, CancellationToken ct) =>
@@ -347,5 +363,6 @@ internal sealed class AvisoRepository(RapidWikiDbContext db, ICommunicationOutbo
     private static DateTime? Utc(DateTime? data) =>
         data.HasValue ? DateTime.SpecifyKind(data.Value, DateTimeKind.Utc) : null;
 
-    private sealed record Linha(Aviso Item, string Categoria, string? Autor, bool Gerenciavel, bool TemDestinatarioForaDoEscopo);
+    private sealed record Linha(Aviso Item, string Categoria, string? Autor, bool Gerenciavel, bool TemDestinatarioForaDoEscopo,
+        bool Destinatario, bool CienciaPendente);
 }

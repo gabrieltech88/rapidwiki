@@ -27,7 +27,7 @@ public sealed class AvisoHandlers(IAvisoRepository repository, ICurrentUser usua
 
     public async Task<AvisoDetalhe?> Handle(ObterAviso request, CancellationToken ct)
     {
-        var aviso = await repository.ObterAsync(Acesso, request.Id, PodeGerenciar, ct);
+        var aviso = await repository.ObterAsync(Acesso, request.Id, PodeGerenciar, ct, PermissoesCiencia.PodeAuditar(usuario));
         return aviso is not null && !usuario.HasPermission(Permissions.Comunicacao.AtualizarAviso)
             ? aviso with { Edicao = null } : aviso;
     }
@@ -48,7 +48,7 @@ public sealed class AvisoHandlers(IAvisoRepository repository, ICurrentUser usua
             input.Publico.Incluidos is null || input.Publico.Excluidos is null ||
             string.IsNullOrWhiteSpace(input.Titulo) || input.Titulo.Trim().Length > 200 ||
             string.IsNullOrWhiteSpace(input.Conteudo) || input.Conteudo.Length > 20000 ||
-            input.CategoriaId == Guid.Empty || !Enum.IsDefined(input.Prioridade) ||
+            input.CategoriaId == Guid.Empty || !Enum.IsDefined(input.Prioridade) || input.Versao <= 0 ||
             input.RecursoTipo.HasValue != input.RecursoId.HasValue || input.RecursoId == Guid.Empty ||
             input.RecursoTipo is { } tipo && !Enum.IsDefined(tipo))
             throw new AvisoInvalidoException("Confira o título, o conteúdo, a categoria, a prioridade, o público e o recurso relacionado.");

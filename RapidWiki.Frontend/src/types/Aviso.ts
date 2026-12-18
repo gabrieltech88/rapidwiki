@@ -5,12 +5,13 @@ export const permissoesAviso = {
     publicar: "comunicacao.publicar-aviso",
     agendar: "comunicacao.agendar-aviso",
     fixar: "comunicacao.fixar-aviso",
+    confirmar: "comunicacao.confirmar-ciencia",
 } as const;
 
 export const prioridadesAviso = ["Normal", "Importante", "Urgente"] as const;
 export type PrioridadeAviso = typeof prioridadesAviso[number];
 export type RecursoAviso = "Procedimento" | "Gmud";
-export type AbaAvisos = "Recentes" | "Historico" | "Gerenciar";
+export type AbaAvisos = "Recentes" | "Historico" | "Gerenciar" | "Pendentes";
 
 export interface PublicoAviso {
     geral: boolean;
@@ -29,6 +30,8 @@ export interface AvisoInput {
     recursoTipo: RecursoAviso | null;
     recursoId: string | null;
     agendadoPara: string | null;
+    requerCiencia: boolean;
+    versao: number | null;
 }
 
 export interface OpcaoAviso {
@@ -63,6 +66,9 @@ export interface AvisoResumo {
     podeGerenciar: boolean;
     podeFixar: boolean;
     falhaAgendamento: string | null;
+    versao: number;
+    requerCiencia: boolean;
+    cienciaPendente: boolean;
 }
 
 export interface AvisoDetalhe {
@@ -70,10 +76,45 @@ export interface AvisoDetalhe {
     conteudo: string;
     recursoPath: string | null;
     edicao: AvisoInput | null;
+    destinatario: boolean;
+    podeConsultarIndicadores: boolean;
 }
 
 export interface PaginaAvisos {
     itens: AvisoResumo[];
     temProxima: boolean;
     categorias: OpcaoAviso[];
+}
+
+export interface VersaoAvisoResumo {
+    numero: number;
+    titulo: string;
+    prioridade: PrioridadeAviso;
+    criadaEm: string;
+}
+
+export interface CienciaIndividual {
+    usuarioId: string;
+    nome: string;
+    visualizadaEm: string | null;
+    confirmadaEm: string | null;
+}
+
+export interface IndicadoresAviso {
+    versao: VersaoAvisoResumo;
+    conteudo: string;
+    requerCiencia: boolean;
+    destinatarios: number;
+    visualizacoes: number;
+    confirmacoes: number;
+    pendentes: number;
+    percentualVisualizado: number;
+    percentualConfirmado: number | null;
+    pessoas: CienciaIndividual[];
+    temProxima: boolean;
+}
+
+export interface HistoricoCiencia {
+    nome: string;
+    versoes: { versao: number; visualizadaEm: string | null; confirmadaEm: string | null }[];
 }
