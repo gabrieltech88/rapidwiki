@@ -1,621 +1,102 @@
+import { useEffect, useRef, useState } from "react";
+import { useParams, useSearchParams } from "react-router";
 import { DepartmentSections } from "@/components/DepartmentSections/DepartmentSections";
-import {
-    ChevronLeft,
-    ChevronRight,
-    FileText,
-    LoaderCircle,
-    Search,
-} from "lucide-react";
-
-import {
-    useEffect,
-    useState,
-} from "react";
-
-import { useParams } from "react-router";
-
 import { ProcedureItem } from "@/components/ProcedureItem/ProcedureItem";
-
+import { useTheme } from "@/contexts/ThemeContext";
+import { Button, Field, Input } from "@/design-system/Controls";
+import { Pagination } from "@/design-system/DataTable";
+import { Callout, EmptyState } from "@/design-system/Feedback";
+import { listPage, withListPage } from "@/routes/contentNavigation";
 import { getDepartmentById } from "@/services/departmentService";
 import { getProceduresByDepartment } from "@/services/procedureService";
-
-import type { Department as DepartmentType } from "@/types/Department";
-import type { Procedure } from "@/types/Procedure";
-
 import styles from "./Department.module.css";
 
-
-type DepartmentSection =
-    | "procedures"
-    | "documents";
-
-
-interface DepartmentProps {
-    section: DepartmentSection;
-}
-
-
-interface ProcedureFilters {
-    departmentId?: string;
-    search: string;
-    debouncedSearch: string;
-    page: number;
-}
-
-
-export function Department({
-    section,
-}: DepartmentProps) {
-    const { departmentId } =
-        useParams();
-
-
-    const [department, setDepartment] =
-        useState<DepartmentType | null>(
-            null
-        );
-
-
-    const [procedures, setProcedures] =
-        useState<Procedure[]>([]);
-
-
-    const [filters, setFilters] =
-        useState<ProcedureFilters>({
-            departmentId,
-            search: "",
-            debouncedSearch: "",
-            page: 1,
-        });
-
-
-    const currentFilters =
-        filters.departmentId === departmentId
-            ? filters
-            : {
-                  departmentId,
-                  search: "",
-                  debouncedSearch: "",
-                  page: 1,
-              };
-
-
-    const {
-        search,
-        debouncedSearch,
-        page,
-    } = currentFilters;
-
-
-    const [totalItems, setTotalItems] =
-        useState(0);
-
-
-    const [totalPages, setTotalPages] =
-        useState(0);
-
-
-    const [
-        loadingDepartment,
-        setLoadingDepartment,
-    ] = useState(true);
-
-
-    const [
-        loadingProcedures,
-        setLoadingProcedures,
-    ] = useState(false);
-
-
-    const [error, setError] =
-        useState("");
-
+export function Department() {
+    const { theme } = useTheme();
+    const { departmentId = "" } = useParams();
+    const [params, setParams] = useSearchParams();
+    const search = params.get("q") ?? "";
+    const page = listPage(params);
+    const [retry, setRetry] = useState(0);
+    const [department, setDepartment] = useState<{
+        id: string; data?: Awaited<ReturnType<typeof getDepartmentById>>;
+    }>();
+    const [result, setResult] = useState<{
+        key: string; data?: Awaited<ReturnType<typeof getProceduresByDepartment>>;
+    }>();
+    const key = JSON.stringify([departmentId, page, search.trim(), retry]);
+    const current = result?.key === key ? result : undefined;
+    const previousSearch = useRef(search.trim());
 
     useEffect(() => {
-        let ignore = false;
-
-
-        async function loadDepartment() {
-            if (!departmentId) {
-                return;
-            }
-
-
-            setLoadingDepartment(true);
-
-
-            try {
-                const data =
-                    await getDepartmentById(
-                        departmentId
-                    );
-
-
-                if (!ignore) {
-                    setDepartment(
-                        data ?? null
-                    );
-                }
-            } catch {
-                if (!ignore) {
-                    setDepartment(null);
-                }
-            } finally {
-                if (!ignore) {
-                    setLoadingDepartment(
-                        false
-                    );
-                }
-            }
-        }
-
-
-        loadDepartment();
-
-
-        return () => {
-            ignore = true;
-        };
+        let active = true;
+        getDepartmentById(departmentId).then(data => {
+            if (active) setDepartment({ id: departmentId, data });
+        }).catch(() => {
+            if (active) setDepartment({ id: departmentId });
+        });
+        return () => { active = false; };
     }, [departmentId]);
 
-
     useEffect(() => {
-        const timeout =
-            window.setTimeout(() => {
-                setFilters(
-                    (current) => {
-                        if (
-                            current.departmentId !==
-                            departmentId
-                        ) {
-                            return {
-                                departmentId,
-                                search: "",
-                                debouncedSearch: "",
-                                page: 1,
-                            };
-                        }
-
-
-                        const normalizedSearch =
-                            current.search.trim();
-
-
-                        if (
-                            current.debouncedSearch ===
-                            normalizedSearch
-                        ) {
-                            return current;
-                        }
-
-
-                        return {
-                            ...current,
-                            debouncedSearch:
-                                normalizedSearch,
-                            page: 1,
-                        };
-                    }
-                );
-            }, 400);
-
-
-        return () => {
-            window.clearTimeout(
-                timeout
-            );
-        };
-    }, [
-        departmentId,
-        search,
-    ]);
-
-
-    useEffect(() => {
-        let ignore = false;
-
-
-        async function loadProcedures() {
-            if (
-                !departmentId ||
-                section !== "procedures"
-            ) {
-                return;
-            }
-
-
-            setLoadingProcedures(true);
-            setError("");
-
-
+        let active = true;
+        const term = search.trim();
+        const delay = term === previousSearch.current ? 0 : 400;
+        previousSearch.current = term;
+        const timer = window.setTimeout(async () => {
             try {
-                const data =
-                    await getProceduresByDepartment(
-                        departmentId,
-                        page,
-                        debouncedSearch
-                    );
-
-
-                if (ignore) {
-                    return;
-                }
-
-
-                setProcedures(
-                    data.items
-                );
-
-
-                setTotalItems(
-                    data.totalItems
-                );
-
-
-                setTotalPages(
-                    data.totalPages
-                );
-            } catch (error) {
-                console.error(
-                    "Erro ao carregar procedimentos:",
-                    error
-                );
-
-
-                if (ignore) {
-                    return;
-                }
-
-
-                setProcedures([]);
-                setTotalItems(0);
-                setTotalPages(0);
-
-
-                setError(
-                    "Não foi possível carregar os procedimentos."
-                );
-            } finally {
-                if (!ignore) {
-                    setLoadingProcedures(
-                        false
-                    );
-                }
+                const data = await getProceduresByDepartment(departmentId, page, term);
+                if (active) setResult({ key, data });
+            } catch {
+                if (active) setResult({ key });
             }
-        }
+        }, delay);
+        return () => { active = false; window.clearTimeout(timer); };
+    }, [departmentId, key, page, search]);
 
-
-        loadProcedures();
-
-
-        return () => {
-            ignore = true;
-        };
-    }, [
-        departmentId,
-        section,
-        page,
-        debouncedSearch,
-    ]);
-
-
-    function handleSearchChange(
-        value: string
-    ) {
-        setFilters(
-            (current) => ({
-                departmentId,
-                search: value,
-
-                debouncedSearch:
-                    current.departmentId ===
-                    departmentId
-                        ? current.debouncedSearch
-                        : "",
-
-                page: 1,
-            })
-        );
+    function changeSearch(value: string) {
+        const next = withListPage(params, 1);
+        if (value) next.set("q", value);
+        else next.delete("q");
+        setParams(next, { replace: true });
     }
 
-
-    function handlePreviousPage() {
-        if (
-            page <= 1 ||
-            loadingProcedures
-        ) {
-            return;
-        }
-
-
-        setFilters(
-            (current) => ({
-                ...current,
-                departmentId,
-                page: page - 1,
-            })
-        );
-    }
-
-
-    function handleNextPage() {
-        if (
-            page >= totalPages ||
-            loadingProcedures
-        ) {
-            return;
-        }
-
-
-        setFilters(
-            (current) => ({
-                ...current,
-                departmentId,
-                page: page + 1,
-            })
-        );
-    }
-
-
-    if (loadingDepartment) {
-        return (
-            <div className={styles.loading}>
-                <LoaderCircle
-                    size={22}
-                    className={
-                        styles.loadingIcon
-                    }
-                />
-            </div>
-        );
-    }
-
-
-    if (!department) {
-        return (
-            <div className={styles.empty}>
-                <p>
-                    Departamento não encontrado.
-                </p>
-            </div>
-        );
-    }
-
-
+    const data = current?.data;
+    const changePage = (value: number) => setParams(withListPage(params, value));
     return (
-        <div className={styles.department}>
-            <header className={styles.header}>
-                <h1>
-                    {department.name}
-                </h1>
-
-                <p>
-                    Procedimentos e documentação
-                    deste departamento.
-                </p>
-            </header>
-
-
-            <DepartmentSections departmentId={department.id} active="procedures" />
-
-            {section === "procedures" ? (
-                <section>
-                    <div
-                        className={
-                            styles.sectionTop
-                        }
-                    >
-                        <div
-                            className={
-                                styles.sectionHeader
-                            }
-                        >
-                            <h2>
-                                Procedimentos
-                            </h2>
-
-
-                            {!loadingProcedures && (
-                                <span>
-                                    {totalItems}{" "}
-                                    procedimento
-                                    {totalItems !== 1 &&
-                                        "s"}
-                                </span>
-                            )}
+        <div className={styles.department} data-rw-theme={theme}>
+            {department?.id !== departmentId ? <p role="status">Carregando departamento…</p>
+                : !department.data ? <Callout tone="danger" role="alert" title="Departamento indisponível." />
+                : <>
+                    <header><h1>{department.data.name}</h1></header>
+                    <DepartmentSections departmentId={departmentId} active="procedures" />
+                    <section className={styles.section} aria-labelledby="department-procedures">
+                        <div className={styles.toolbar}>
+                            <h2 id="department-procedures">Procedimentos</h2>
+                            <div role="search" aria-label="Procedimentos do departamento">
+                                <Field label="Buscar procedimentos">
+                                    {props => <Input {...props} type="search" value={search}
+                                        onChange={event => changeSearch(event.target.value)} />}
+                                </Field>
+                            </div>
                         </div>
-
-
-                        <div
-                            className={
-                                styles.search
-                            }
-                        >
-                            <Search
-                                size={16}
-                            />
-
-
-                            <input
-                                type="search"
-                                placeholder="Pesquisar procedimentos..."
-                                value={search}
-                                onChange={(
-                                    event
-                                ) =>
-                                    handleSearchChange(
-                                        event.target.value
-                                    )
-                                }
-                                aria-label="Pesquisar procedimentos"
-                            />
-
-
-                            {loadingProcedures && (
-                                <LoaderCircle
-                                    size={16}
-                                    className={
-                                        styles.loadingIcon
-                                    }
-                                />
-                            )}
-                        </div>
-                    </div>
-
-
-                    {totalPages > 1 && (
-                        <div
-                            className={
-                                styles.pagination
-                            }
-                        >
-                            <button
-                                type="button"
-                                className={
-                                    styles.paginationButton
-                                }
-                                onClick={
-                                    handlePreviousPage
-                                }
-                                disabled={
-                                    page === 1 ||
-                                    loadingProcedures
-                                }
-                            >
-                                <ChevronLeft
-                                    size={16}
-                                />
-
-                                <span>
-                                    Anterior
-                                </span>
-                            </button>
-
-
-                            <span
-                                className={
-                                    styles.pageInfo
-                                }
-                            >
-                                {page} de{" "}
-                                {totalPages}
-                            </span>
-
-
-                            <button
-                                type="button"
-                                className={
-                                    styles.paginationButton
-                                }
-                                onClick={
-                                    handleNextPage
-                                }
-                                disabled={
-                                    page ===
-                                        totalPages ||
-                                    loadingProcedures
-                                }
-                            >
-                                <span>
-                                    Próxima
-                                </span>
-
-                                <ChevronRight
-                                    size={16}
-                                />
-                            </button>
-                        </div>
-                    )}
-
-
-                    {error ? (
-                        <div
-                            className={
-                                styles.empty
-                            }
-                        >
-                            <p>
-                                {error}
-                            </p>
-                        </div>
-                    ) : loadingProcedures &&
-                      procedures.length === 0 ? (
-                        <div
-                            className={
-                                styles.loadingResults
-                            }
-                        >
-                            <LoaderCircle
-                                size={22}
-                                className={
-                                    styles.loadingIcon
-                                }
-                            />
-                        </div>
-                    ) : procedures.length > 0 ? (
-                        <div
-                            className={
-                                styles.procedureList
-                            }
-                        >
-                            {procedures.map(
-                                (
-                                    procedure
-                                ) => (
-                                    <ProcedureItem
-                                        key={
-                                            procedure.id
-                                        }
-                                        procedure={
-                                            procedure
-                                        }
-                                    />
-                                )
-                            )}
-                        </div>
-                    ) : (
-                        <div
-                            className={
-                                styles.empty
-                            }
-                        >
-                            <p>
-                                {debouncedSearch
-                                    ? "Nenhum procedimento encontrado para esta pesquisa."
-                                    : "Nenhum procedimento neste departamento."}
-                            </p>
-                        </div>
-                    )}
-                </section>
-            ) : (
-                <section>
-                    <div
-                        className={
-                            styles.sectionHeader
-                        }
-                    >
-                        <h2>
-                            Documentos
-                        </h2>
-                    </div>
-
-
-                    <div
-                        className={
-                            styles.documentsEmpty
-                        }
-                    >
-                        <FileText
-                            size={20}
-                        />
-
-                        <p>
-                            Nenhum documento neste
-                            departamento.
+                        <p role="status" className={styles.count}>
+                            {!current ? "Carregando procedimentos…" : data ? `${data.totalItems} resultado(s)` : ""}
                         </p>
-                    </div>
-                </section>
-            )}
+                        {current && (data
+                            ? data.items.length ? <div className={styles.list}>
+                                {data.items.map(procedure => <ProcedureItem key={procedure.id} procedure={procedure} />)}
+                            </div> : <EmptyState title="Nenhum procedimento encontrado"
+                                description={search ? "Experimente outro termo ou limpe a busca." : "Os procedimentos publicados aparecem aqui."}
+                                action={page > 1 ? <Button onClick={() => changePage(1)}>Voltar à primeira página</Button>
+                                    : search ? <Button onClick={() => changeSearch("")}>Limpar busca</Button> : undefined} />
+                            : <Callout tone="danger" role="alert" title="Não foi possível carregar os procedimentos.">
+                                <Button onClick={() => setRetry(value => value + 1)}>Tentar novamente</Button>
+                            </Callout>)}
+                        {data && data.totalPages > 1 && page <= data.totalPages &&
+                            <Pagination page={page} totalPages={data.totalPages} onChange={changePage} label="Páginas de procedimentos" />}
+                    </section>
+                </>}
         </div>
     );
 }

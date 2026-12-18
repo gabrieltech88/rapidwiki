@@ -318,7 +318,7 @@
 
 .field input,
 .field textarea,
-.field select {
+.field > select {
     width: 100%;
 
     padding: 11px 12px;
@@ -348,7 +348,7 @@
 
 .field input:focus,
 .field textarea:focus,
-.field select:focus {
+.field > select:focus {
     border-color: var(--color-border-strong);
 
     background-color: var(--color-background);
@@ -364,7 +364,7 @@
    Status select
    ========================= */
 
-.field select {
+.field > select {
     min-height: 42px;
 
     padding-right: 40px;
@@ -400,7 +400,7 @@
         no-repeat;
 }
 
-.field select:hover {
+.field > select:hover {
     border-color:
         var(--color-border-strong);
 
@@ -411,12 +411,12 @@
         var(--color-text-primary);
 }
 
-.field select:focus {
+.field > select:focus {
     color:
         var(--color-text-primary);
 }
 
-.field select option {
+.field > select option {
     background-color:
         var(--color-background-secondary);
 
@@ -1152,3 +1152,9 @@
     justify-content: flex-end;
     gap: var(--spacing-sm);
 }
+
+.formFields { display: grid; gap: var(--rw-space-4); min-width: 0; }
+.page .header h1 { font-family: var(--rw-font-heading); color: var(--rw-text); }
+.actions { flex-wrap: wrap; }
+.saveStatus { margin-inline-end: auto; color: var(--rw-text-muted); font-size: var(--rw-font-sm); }
+.discardDialog { color: var(--rw-text); background: var(--rw-surface); border-color: var(--rw-border); }

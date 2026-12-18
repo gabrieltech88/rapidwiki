@@ -1,31 +1,19 @@
-.details {
-    min-width: 11rem;
-}
-
+.details { max-width: 100%; }
 .details summary {
+    width: fit-content;
+    padding: var(--rw-space-2) var(--rw-space-3);
+    min-height: var(--rw-control);
+    border: 1px solid var(--rw-border-control);
+    border-radius: var(--rw-radius-control);
+    background: var(--rw-surface);
+    color: var(--rw-text);
+    font-size: var(--rw-font-sm);
     cursor: pointer;
 }
-
-.field,
 .settings {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--rw-space-2);
+    margin-block: var(--rw-space-2);
 }
-
-.settings {
-    margin-block: 0.5rem;
-}
-
-.field select,
-.settings button {
-    font: inherit;
-    color: inherit;
-    background: transparent;
-    border: 1px solid currentColor;
-    border-radius: 0.35rem;
-    padding: 0.45rem 0.6rem;
-}
-
-.field select {
-    color-scheme: light dark;
-}
+.settings button { justify-self: start; }
+.settings small { color: var(--rw-text-muted); }

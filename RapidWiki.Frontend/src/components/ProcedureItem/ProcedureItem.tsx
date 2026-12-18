@@ -1,74 +1,25 @@
-import type {
-    Procedure,
-    ProcedureStatusLabel,
-} from "@/types/Procedure";
-
-import { Link } from "react-router";
-
+import { ArrowRight } from "lucide-react";
+import { useId } from "react";
+import { Link, useLocation } from "react-router";
+import { Badge } from "@/design-system/Feedback";
+import { procedureListOrigin } from "@/routes/contentNavigation";
+import type { Procedure } from "@/types/Procedure";
 import styles from "./ProcedureItem.module.css";
 
+export function ProcedureItem({ procedure }: { procedure: Procedure }) {
+    const location = useLocation();
+    const titleId = useId();
 
-interface ProcedureItemProps {
-    procedure: Procedure;
-}
-
-
-function getStatusClass(
-    status: ProcedureStatusLabel
-) {
-    switch (status) {
-        case "Publicado":
-            return styles.statusPublished;
-
-        case "Rascunho":
-            return styles.statusDraft;
-
-        default:
-            return styles.statusDefault;
-    }
-}
-
-
-export function ProcedureItem({
-    procedure,
-}: ProcedureItemProps) {
     return (
-        <Link
-            to={`/procedures/${procedure.id}`}
-            className={styles.link}
-        >
+        <Link to={`/procedures/${procedure.id}`} state={procedureListOrigin(location)} className={styles.link} aria-labelledby={titleId}>
             <article className={styles.procedure}>
                 <div className={styles.titleRow}>
-                    <h3>
-                        {procedure.title}
-                    </h3>
-
-                    <span
-                        className={`${styles.status} ${getStatusClass(
-                            procedure.status
-                        )}`}
-                    >
-                        <span className={styles.statusDot} />
-
-                        {procedure.status}
-                    </span>
+                    <h3 id={titleId}>{procedure.title}</h3>
+                    <Badge tone={procedure.status === "Publicado" ? "success" : "neutral"}>{procedure.status}</Badge>
+                    <ArrowRight size={17} aria-hidden="true" />
                 </div>
-
-                <p className={styles.description}>
-                    {procedure.description}
-                </p>
-
-                <div className={styles.metadata}>
-                    <span>
-                        Última atualização
-                    </span>
-
-                    <span>·</span>
-
-                    <span>
-                        {procedure.lastUpdate}
-                    </span>
-                </div>
+                {procedure.description && <p className={styles.description}>{procedure.description}</p>}
+                <p className={styles.metadata}>Atualizado em {procedure.lastUpdate}</p>
             </article>
         </Link>
     );

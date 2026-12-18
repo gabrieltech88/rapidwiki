@@ -1,8 +1,9 @@
 import * as Popover from "@radix-ui/react-popover";
-import { Download, FileImage, FileText, LoaderCircle } from "lucide-react";
+import { Download, FileImage, FileText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { getOperationError } from "@/api/operationError";
+import { Button } from "@/design-system/Controls";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useToast } from "@/contexts/ToastContext";
 import { downloadBlob, getDownloadFileName } from "@/lib/download";
@@ -13,8 +14,8 @@ import styles from "./MindMapExport.module.css";
 type Source = { versao: number } | { revisaoId: string; confirm: () => Promise<number | null> };
 type Format = "png" | "pdf";
 
-export function MindMapExport({ id, source, buttonClass, disabled }: {
-    id: string; source: Source; buttonClass: string; disabled?: boolean;
+export function MindMapExport({ id, source, disabled }: {
+    id: string; source: Source; disabled?: boolean;
 }) {
     const { theme } = useTheme();
     const notify = useToast();
@@ -97,12 +98,13 @@ export function MindMapExport({ id, source, buttonClass, disabled }: {
     }
 
     return <Popover.Root open={open} onOpenChange={value => { if (!working) setOpen(value); }}>
-        <Popover.Trigger type="button" className={buttonClass} disabled={disabled || working}>
-            {working ? <LoaderCircle className={styles.spinner} size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
-            {working ? "Exportando…" : "Exportar"}
+        <Popover.Trigger asChild>
+            <Button disabled={disabled} loading={working}>
+                {!working && <Download size={16} aria-hidden="true" />} {working ? "Exportando…" : "Exportar"}
+            </Button>
         </Popover.Trigger>
         <Popover.Portal>
-            <Popover.Content className={styles.content} align="end" sideOffset={6} aria-label="Opções de exportação">
+            <Popover.Content data-rw-theme={theme} className={styles.content} align="end" sideOffset={6} aria-label="Opções de exportação">
                 <form onSubmit={event => { event.preventDefault(); void run(); }}>
                     <fieldset disabled={working || disabled} className={styles.options}>
                         <div className={styles.formats} role="group" aria-label="Formato">
@@ -144,9 +146,9 @@ export function MindMapExport({ id, source, buttonClass, disabled }: {
                                 </select>
                             </label>}
                         </>}
-                        <button className={buttonClass} type="submit">
+                        <Button variant="primary" type="submit">
                             <Download size={15} aria-hidden="true" /> Exportar como {format.toUpperCase()}
-                        </button>
+                        </Button>
                     </fieldset>
                     {working && <p className={styles.status} role="status">Preparando o arquivo…</p>}
                     {issue && <p className={styles.status} role="alert">{issue}</p>}

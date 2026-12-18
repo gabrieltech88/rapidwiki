@@ -94,14 +94,14 @@ export const router = createBrowserRouter([
                     {
                         path: "departments/:departmentId",
                         element: (
-                            <Department section="procedures" />
+                            <Department />
                         ),
                     },
 
                     {
                         path: "departments/:departmentId/procedures",
                         element: (
-                            <Department section="procedures" />
+                            <Department />
                         ),
                     },
 

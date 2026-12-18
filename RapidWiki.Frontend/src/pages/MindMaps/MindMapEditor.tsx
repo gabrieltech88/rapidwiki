@@ -1,11 +1,15 @@
 import { ContentVisibilityEditor } from "@/components/ContentVisibility/ContentVisibility";
 import { ArrowLeft, GitBranch, Save, Send, Trash2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, Navigate, useBlocker, useNavigate, useParams, useSearchParams } from "react-router";
+import { Navigate, useBlocker, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { MindMapParticipants } from "@/components/MindMap/MindMapPresence";
 import { MindMapExport } from "@/components/MindMap/MindMapExport";
 import { MindMapCanvas } from "@/components/MindMap/MindMapCanvas";
+import { useTheme } from "@/contexts/ThemeContext";
+import { Button, ButtonLink } from "@/design-system/Controls";
+import { ConfirmDialog } from "@/design-system/Overlays";
+import { Badge, Callout } from "@/design-system/Feedback";
 import { useAuth } from "@/hooks/useAuth";
 import { useMindMapEditor } from "@/hooks/useMindMapEditor";
 import { useMindMapQuery } from "@/hooks/useMindMapQuery";
@@ -26,16 +30,17 @@ export function MindMapEditor() {
 }
 
 function EditorLoader({ id }: { id: string }) {
+    const { theme } = useTheme();
     const [search] = useSearchParams();
     const load = useCallback((signal: AbortSignal) => getEditableMindMap(id, signal), [id]);
     const state = useMindMapQuery(load, "Não foi possível abrir o mapa para edição.");
-    if (state.loading) return <p className={styles.state} role="status">Carregando mapa mental…</p>;
+    if (state.loading) return <p className={styles.state} data-rw-theme={theme} role="status">Carregando mapa mental…</p>;
 
     if (!state.data) return (
-        <div className={styles.state} role="alert">
+        <div className={styles.state} data-rw-theme={theme} role="alert">
             <p>{state.error}</p>
-            <Link className={styles.button} to={mindMapBack(search)}>Voltar</Link>
-            <button className={styles.button} onClick={state.retry}>Tentar novamente</button>
+            <ButtonLink to={mindMapBack(search)}>Voltar</ButtonLink>
+            <Button onClick={state.retry}>Tentar novamente</Button>
         </div>
     );
 
@@ -43,6 +48,8 @@ function EditorLoader({ id }: { id: string }) {
 }
 
 function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search: URLSearchParams }) {
+    const { theme } = useTheme();
+    const [container, setContainer] = useState<HTMLDivElement | null>(null);
     const { can } = useAuth();
     const navigate = useNavigate();
     const departments = useMindMapQuery(getDepartments, "Não foi possível carregar os departamentos.");
@@ -86,70 +93,75 @@ function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search
     const accessibleDepartments = departments.data;
 
     return (
-        <div className={styles.editorPage}>
-            <Link to={back} className={styles.back}><ArrowLeft size={16} /> Voltar</Link>
+        <div className={styles.editorPage} data-rw-theme={theme} ref={setContainer}>
+            <ButtonLink to={back} variant="ghost" className={styles.back}><ArrowLeft size={16} aria-hidden="true" /> Voltar ao catálogo</ButtonLink>
             <header className={styles.editorHeader}>
                 <div className={styles.editorTitle}>
                     <h1>{title}</h1>
                     <div className={styles.editorMeta}>
-                        <span className={styles.badge}>{status}</span>
+                        <Badge tone={local ? "warning" : "success"}>{status}</Badge>
                         {local && <span role="status">{feedback}</span>}
                         <MindMapParticipants participants={collaboration.participants} self={collaboration.self} />
                     </div>
                 </div>
                 <div className={styles.editorActions}>
                     {document && <MindMapExport key={server.rascunho?.revisaoId ?? "publicado"} id={server.id}
-                        buttonClass={styles.button} disabled={busy}
+                        disabled={busy}
                         source={local && server.rascunho
                             ? { revisaoId: server.rascunho.revisaoId,
                                 confirm: () => online && !stale && !textPending ? collaboration.flush() : Promise.resolve(null) }
                             : { versao: server.versaoPublicada }} />}
                     {local && <>
-                        <button type="button" className={styles.button}
-                            disabled={busy || !dirty || stale || !online} onClick={() => void editor.save()}>
+                        <Button type="button"
+                            disabled={busy || !dirty || stale || !online || textPending} onClick={() => void editor.save()}>
                             <Save size={16} /> Salvar rascunho
-                        </button>
-                        <button type="button" className={styles.primary} disabled={busy || stale || !online} onClick={() => void editor.save(true)}>
-                            <Send size={16} /> Publicar
-                        </button>
+                        </Button>
+                        <ConfirmDialog container={container}
+                            trigger={<Button variant="primary" disabled={busy || stale || !online || textPending}>
+                                <Send size={16} aria-hidden="true" /> Publicar
+                            </Button>}
+                            title="Publicar mapa mental?" description="A revisão ficará disponível para quem tem acesso ao mapa."
+                            confirmLabel="Publicar mapa" onConfirm={() => void editor.save(true)} />
                     </>}
                     {!local && server.publicado && (
-                        <button type="button" className={styles.primary} disabled={busy || stale} onClick={() => void editor.start()}>
-                            <GitBranch size={16} /> Iniciar revisão
-                        </button>
+                        <Button variant="primary" disabled={busy || stale} onClick={() => void editor.start()}>
+                            <GitBranch size={16} aria-hidden="true" /> Iniciar revisão
+                        </Button>
                     )}
-                    {local && server.versaoPublicada > 0 && (
-                        <button type="button" className={styles.danger} disabled={busy || stale || !online} onClick={() => {
-                            if (window.confirm("Descartar esta revisão e suas alterações? A versão publicada será mantida.")) void editor.discard();
-                        }}><Undo2 size={16} /> Descartar revisão</button>
-                    )}
-                    <button type="button" className={styles.danger} disabled={busy || stale || (local !== null && !online)} onClick={() => {
-                        if (!window.confirm(`Excluir o mapa mental “${title}” e sua revisão?`)) return;
-                        void editor.remove(() => {
+                    {local && server.versaoPublicada > 0 && <ConfirmDialog container={container} variant="danger"
+                        trigger={<Button variant="ghost" disabled={busy || stale || !online}>
+                            <Undo2 size={16} aria-hidden="true" /> Descartar revisão
+                        </Button>}
+                        title="Descartar revisão?" description="As alterações da revisão serão removidas. A versão publicada continuará disponível."
+                        confirmLabel="Descartar revisão" onConfirm={() => void editor.discard()} />}
+                    <ConfirmDialog container={container} variant="danger"
+                        trigger={<Button variant="ghost" disabled={busy || stale || (local !== null && !online)}>
+                            <Trash2 size={16} aria-hidden="true" /> Excluir mapa
+                        </Button>}
+                        title="Excluir mapa mental?" description={`“${title}” e sua revisão serão removidos permanentemente.`}
+                        confirmLabel="Excluir mapa" onConfirm={() => void editor.remove(() => {
                             skipBlocker.current = true;
                             navigate(back, { replace: true });
-                        });
-                    }}><Trash2 size={16} /> Excluir mapa</button>
+                        })} />
                 </div>
             </header>
 
             {can("mapas-mentais.atualizar-revisao") && <ContentVisibilityEditor kind="mapas-mentais" id={server.id} />}
 
             {busy && <p className={styles.editorMeta} role="status">Processando operação…</p>}
-            {editor.error && <div className={styles.callout} role="alert">
-                <p>{editor.error}</p>
+            {editor.error && <Callout tone="danger" role="alert" title={editor.error}>
                 {stale && (
-                    <button className={styles.button} disabled={busy} onClick={() => {
+                    <Button disabled={busy} onClick={() => {
                         if (!dirty || window.confirm("Recarregar o mapa e descartar as alterações locais?")) void editor.reload();
-                    }}>Recarregar versão do servidor</button>
+                    }}>Recarregar versão do servidor</Button>
                 )}
-            </div>}
+            </Callout>}
 
             {local && <details className={styles.details}>
                 <summary>Detalhes do mapa</summary>
                 {departments.error && <div role="alert">
                     <p>{departments.error}</p>
-                    <button className={styles.button} onClick={departments.retry}>Tentar novamente</button>
+                    <Button onClick={departments.retry}>Tentar novamente</Button>
                 </div>}
                 {departments.loading && <p role="status">Carregando departamentos…</p>}
                 {accessibleDepartments && (
@@ -175,9 +187,9 @@ function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search
                 <h2 id="mind-map-leave-title">{busy ? "Operação em andamento" : "Alterações não salvas"}</h2>
                 <p>{busy ? "Aguarde a operação terminar antes de sair." : "Se você sair agora, suas alterações locais serão perdidas."}</p>
                 <div className={styles.editorActions}>
-                    <button className={styles.primary} onClick={() => blocker.state === "blocked" && blocker.reset()}>Continuar aqui</button>
-                    <button className={styles.button} disabled={busy}
-                        onClick={() => blocker.state === "blocked" && blocker.proceed()}>Sair sem salvar</button>
+                    <Button variant="primary" onClick={() => blocker.state === "blocked" && blocker.reset()}>Continuar aqui</Button>
+                    <Button disabled={busy}
+                        onClick={() => blocker.state === "blocked" && blocker.proceed()}>Sair sem salvar</Button>
                 </div>
             </dialog>
         </div>

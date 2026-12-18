@@ -1,9 +1,12 @@
 import { ArrowLeft, Pencil } from "lucide-react";
 import { useCallback } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 
 import { MindMapExport } from "@/components/MindMap/MindMapExport";
 import { MindMapCanvas } from "@/components/MindMap/MindMapCanvas";
+import { useTheme } from "@/contexts/ThemeContext";
+import { Button, ButtonLink } from "@/design-system/Controls";
+import { Badge, Callout } from "@/design-system/Feedback";
 import { useAuth } from "@/hooks/useAuth";
 import { useMindMapQuery } from "@/hooks/useMindMapQuery";
 import { getEditableMindMap, getPublishedMindMap } from "@/services/mindMapService";
@@ -12,6 +15,7 @@ import { mindMapBack } from "./mindMapNavigation";
 import styles from "./MindMaps.module.css";
 
 export function MindMapView() {
+    const { theme } = useTheme();
     const { mindMapId = "" } = useParams();
     const [search] = useSearchParams();
     const { can, hasRole } = useAuth();
@@ -25,29 +29,28 @@ export function MindMapView() {
     const back = mindMapBack(search);
 
     return (
-        <div className={styles.editorPage}>
-            <Link to={back} className={styles.back}><ArrowLeft size={16} /> Voltar</Link>
+        <div className={styles.editorPage} data-rw-theme={theme}>
+            <ButtonLink to={back} variant="ghost" className={styles.back}><ArrowLeft size={16} aria-hidden="true" /> Voltar ao catálogo</ButtonLink>
             {state.loading ? <p className={styles.state} role="status">Carregando mapa mental…</p>
                 : state.data ? <>
                     <header className={styles.editorHeader}>
                         <div className={styles.editorTitle}>
                             <h1>{state.data.mapa.titulo}</h1>
                             {state.data.mapa.descricao && <p>{state.data.mapa.descricao}</p>}
-                            <div className={styles.editorMeta}><span className={styles.badge}>Publicado</span> Somente leitura</div>
+                            <div className={styles.editorMeta}><Badge tone="success">Publicado</Badge> Somente leitura</div>
                         </div>
                         <div className={styles.editorActions}>
-                        <MindMapExport key={mindMapId} id={mindMapId} buttonClass={styles.button}
+                        <MindMapExport key={mindMapId} id={mindMapId}
                             source={{ versao: state.data.mapa.versaoPublicada }} />
-                        {canEdit && <Link className={styles.button} to={`/mind-maps/${mindMapId}/edit${search.size ? `?${search}` : ""}`}>
+                        {canEdit && <ButtonLink to={`/mind-maps/${mindMapId}/edit${search.size ? `?${search}` : ""}`}>
                             <Pencil size={16} /> Editar mapa
-                        </Link>}
+                        </ButtonLink>}
                         </div>
                     </header>
                     <MindMapCanvas key={mindMapId} document={state.data.conteudo} />
-                </> : <div className={styles.state} role="alert">
-                    <p>{state.error}</p>
-                    <button className={styles.button} onClick={state.retry}>Tentar novamente</button>
-                </div>}
+                </> : <Callout tone="danger" role="alert" title={state.error ?? "Não foi possível abrir o mapa mental."}>
+                    <Button onClick={state.retry}>Tentar novamente</Button>
+                </Callout>}
         </div>
     );
 }

@@ -1,6 +1,6 @@
 import { ArrowUpRight, Building2, ClipboardList, FileText, Megaphone, Search } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { ProcedureItem } from "@/components/ProcedureItem/ProcedureItem";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Button, Field, Input } from "@/design-system/Controls";
@@ -8,12 +8,13 @@ import { Pagination } from "@/design-system/DataTable";
 import { Callout, EmptyState } from "@/design-system/Feedback";
 import { useAuth } from "@/hooks/useAuth";
 import { getHomeProcedures } from "@/services/procedureService";
+import { listPage, procedureListOrigin, withListPage } from "@/routes/contentNavigation";
 import styles from "./Home.module.css";
 
 function ProcedureSearch({ shortcuts }: { shortcuts: ReactNode }) {
     const [params, setParams] = useSearchParams();
     const term = params.get("q") ?? "";
-    const page = Math.max(1, Number.parseInt(params.get("page") ?? "1", 10) || 1);
+    const page = listPage(params);
     const [retry, setRetry] = useState(0);
     const key = JSON.stringify([term, page, retry]);
     const previousTerm = useRef(term);
@@ -46,8 +47,7 @@ function ProcedureSearch({ shortcuts }: { shortcuts: ReactNode }) {
 
     function updateSearch(value: string) {
         focusResults.current = false;
-        const next = new URLSearchParams(params);
-        next.delete("page");
+        const next = withListPage(params, 1);
         if (value) next.set("q", value);
         else next.delete("q");
         setParams(next, { replace: true });
@@ -78,7 +78,7 @@ function ProcedureSearch({ shortcuts }: { shortcuts: ReactNode }) {
                             {current.data.items.map(procedure => <ProcedureItem key={procedure.id} procedure={procedure} />)}
                         </div>
                         : <EmptyState title="Nenhum procedimento encontrado" description={term ? "Experimente outro termo ou limpe a busca." : "Os procedimentos publicados que você pode acessar aparecem aqui."}
-                            action={term ? <Button onClick={() => { updateSearch(""); document.getElementById("home-search")?.focus(); }}>Limpar busca</Button> : page > 1 ? <Button onClick={() => updateSearch(term)}>Voltar à primeira página</Button> : undefined} />
+                            action={page > 1 ? <Button onClick={() => setParams(withListPage(params, 1))}>Voltar à primeira página</Button> : term ? <Button onClick={() => { updateSearch(""); document.getElementById("home-search")?.focus(); }}>Limpar busca</Button> : undefined} />
                     : <div className={styles.error}>
                         <Callout tone="danger" title="Não foi possível carregar os procedimentos." role="alert" />
                         <Button onClick={() => setRetry(value => value + 1)}>Tentar novamente</Button>
@@ -86,10 +86,7 @@ function ProcedureSearch({ shortcuts }: { shortcuts: ReactNode }) {
                 {current?.data && current.data.totalPages > 1 && (
                     <Pagination page={page} totalPages={current.data.totalPages} label="Páginas de procedimentos" onChange={value => {
                         focusResults.current = true;
-                        const next = new URLSearchParams(params);
-                        if (value === 1) next.delete("page");
-                        else next.set("page", String(value));
-                        setParams(next);
+                        setParams(withListPage(params, value));
                     }} />
                 )}
             </section>
@@ -98,6 +95,7 @@ function ProcedureSearch({ shortcuts }: { shortcuts: ReactNode }) {
 }
 
 export function Home() {
+    const location = useLocation();
     const { theme } = useTheme();
     const { can, hasRole } = useAuth();
     const canEdit = hasRole("Admin") || hasRole("Editor");
@@ -114,7 +112,7 @@ export function Home() {
     const quickLinks = shortcuts.length > 0 && (
         <nav aria-label="Atalhos da página inicial" className={styles.shortcuts}>
             {shortcuts.map(({ to, label, icon: Icon }) => (
-                <Link key={to} to={to}><Icon size={17} aria-hidden="true" /> {label}<ArrowUpRight size={14} aria-hidden="true" /></Link>
+                <Link key={to} to={to} state={to === "/procedures/new" ? procedureListOrigin(location) : undefined}><Icon size={17} aria-hidden="true" /> {label}<ArrowUpRight size={14} aria-hidden="true" /></Link>
             ))}
         </nav>
     );

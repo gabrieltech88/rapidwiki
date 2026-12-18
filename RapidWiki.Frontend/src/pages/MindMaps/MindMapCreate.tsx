@@ -1,9 +1,12 @@
 import { InitialVisibility } from "@/components/ContentVisibility/ContentVisibility";
 import { ArrowLeft, Plus } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { Navigate, useNavigate, useSearchParams } from "react-router";
 
 import { getOperationError } from "@/api/operationError";
+import { useTheme } from "@/contexts/ThemeContext";
+import { Button, ButtonLink, Checkbox } from "@/design-system/Controls";
+import { Callout } from "@/design-system/Feedback";
 import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useMindMapQuery } from "@/hooks/useMindMapQuery";
@@ -14,7 +17,7 @@ import type { Department } from "@/types/Department";
 import type { MindMapDetails } from "@/types/MindMap";
 
 import { MindMapFields } from "./MindMapFields";
-import { mindMapBack, mindMapOrigin } from "./mindMapNavigation";
+import { mindMapBack } from "./mindMapNavigation";
 import styles from "./MindMaps.module.css";
 
 export function MindMapCreate() {
@@ -26,22 +29,23 @@ export function MindMapCreate() {
 
 function CreatePage({ search }: { search: URLSearchParams }) {
     const navigate = useNavigate();
+    const { theme } = useTheme();
     const notify = useToast();
     const { data, error, loading, retry } = useMindMapQuery(getDepartments, "Não foi possível carregar os departamentos.");
     const origin = search.get("department");
     const back = mindMapBack(search);
 
     return (
-        <div className={styles.formPage}>
-            <Link to={back} className={styles.back}><ArrowLeft size={17} /> Voltar</Link>
+        <div className={styles.formPage} data-rw-theme={theme}>
+            <ButtonLink to={back} variant="ghost"><ArrowLeft size={17} aria-hidden="true" /> Voltar ao catálogo</ButtonLink>
             <header className={styles.header}>
                 <div><h1>Novo mapa mental</h1><p>Crie um rascunho para começar a organizar o conteúdo.</p></div>
             </header>
             {loading && <p role="status" className={styles.state}>Carregando departamentos…</p>}
-            {error && <div className={styles.state} role="alert"><p>{error}</p><button className={styles.button} onClick={retry}>Tentar novamente</button></div>}
+            {error && <Callout tone="danger" title={error} role="alert"><Button onClick={retry}>Tentar novamente</Button></Callout>}
             {data && <CreateForm departments={data} origin={origin} onCreated={id => {
                 notify({ type: "success", message: "Rascunho criado com sucesso." });
-                navigate(`/mind-maps/${id}/edit${mindMapOrigin(origin, search.get("from") === "drafts")}`, { replace: true });
+                navigate(`/mind-maps/${id}/edit${search.size ? `?${search}` : ""}`, { replace: true });
             }} />}
         </div>
     );
@@ -94,14 +98,13 @@ function CreateForm({ departments, origin, onCreated }: {
             <fieldset className={styles.formGroup} disabled={busy}>
                 <MindMapFields value={details} departments={departments} onChange={setDetails} />
                 <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} />
-                <label className={styles.canvasChoice}>
-                    <input type="checkbox" checked={blank} onChange={event => setBlank(event.target.checked)} />
+                <Checkbox checked={blank} onChange={event => setBlank(event.target.checked)}>
                     Começar com canvas em branco
-                </label>
-                {error && <p role="alert" className={styles.error}>{error}</p>}
-                <button className={styles.primary} type="submit">
-                    <Plus size={16} /> {busy ? "Criando rascunho…" : "Criar rascunho"}
-                </button>
+                </Checkbox>
+                {error && <Callout tone="danger" title={error} role="alert" />}
+                <Button variant="primary" type="submit" loading={busy}>
+                    <Plus size={16} aria-hidden="true" /> {busy ? "Criando rascunho…" : "Criar rascunho"}
+                </Button>
             </fieldset>
         </form>
     );
