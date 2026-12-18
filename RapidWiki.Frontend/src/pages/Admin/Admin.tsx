@@ -1,4 +1,11 @@
-import { Link, Navigate } from "react-router";
+import { Navigate, useLocation, useSearchParams } from "react-router";
+import { Dialog } from "@base-ui/react/dialog";
+import { useTheme } from "@/contexts/ThemeContext";
+import { Button, ButtonLink, Checkbox, Field, Input, Select } from "@/design-system/Controls";
+import { DataTable, Pagination } from "@/design-system/DataTable";
+import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
+import { ConfirmDialog } from "@/design-system/Overlays";
+import { listPage, withListPage } from "@/routes/contentNavigation";
 import { useAuth } from "@/hooks/useAuth";
 import { listRoles } from "@/services/roleService";
 import { RoleManagement } from "./RoleManagement";
@@ -9,26 +16,22 @@ import {
     useCallback,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from "react";
 
 import {
     Building2,
     Check,
-    ChevronLeft,
-    ChevronRight,
     Circle,
     Eye,
     EyeOff,
     Pencil,
     Plus,
-    Search,
     Trash2,
     UserCheck,
     UserPlus,
-    Users,
     UserX,
-    X,
 } from "lucide-react";
 
 import {
@@ -65,7 +68,8 @@ import styles from "./Admin.module.css";
 type AdminTab =
     | "users"
     | "departments"
-    | "communication";
+    | "communication"
+    | "identity";
 
 
 interface UserForm {
@@ -133,14 +137,29 @@ function AdminContent() {
     const { can, hasRole } = useAuth();
     const canManageNoticeCategories = can("administracao.gerenciar-categorias-avisos");
     const notify = useToast();
-    const [identityOpen, setIdentityOpen] = useState(false);
+    const { theme } = useTheme();
+    const location = useLocation();
+    const [params, setParams] = useSearchParams();
+    const [portal, setPortal] = useState<HTMLDivElement | null>(null);
+    const acionador = useRef<HTMLElement | null>(null);
+    const titulo = useRef<HTMLHeadingElement>(null);
+    const listaUsuarioRequest = useRef(0);
+    const [usersAttempt, setUsersAttempt] = useState(0);
+    const [loadedQuery, setLoadedQuery] = useState<string>();
+    const [usersLoadError, setUsersLoadError] = useState("");
+    const [departmentLoadError, setDepartmentLoadError] = useState("");
+    const [departmentAttempt, setDepartmentAttempt] = useState(0);
+    const [processing, setProcessing] = useState(false);
+    const actionPending = useRef(false);
     const [access, setAccess] = useState<Awaited<ReturnType<typeof listRoles>>>();
     const [accessError, setAccessError] = useState(false);
     const [accessAttempt, setAccessAttempt] = useState(0);
 
     useEffect(() => {
         const request = new AbortController();
-        void listRoles(request.signal).then(setAccess).catch(() => {
+        void listRoles(request.signal).then(data => {
+            if (!request.signal.aborted) setAccess(data);
+        }).catch(() => {
             if (!request.signal.aborted) setAccessError(true);
         });
         return () => request.abort();
@@ -149,13 +168,26 @@ function AdminContent() {
     const [passwordVisible, setPasswordVisible] = useState(false);
     const [passwordPolicy, setPasswordPolicy] = useState<PasswordPolicy | null>();
     const [passwordPolicyAttempt, setPasswordPolicyAttempt] = useState(0);
-    const [
-        activeTab,
-        setActiveTab,
-    ] = useState<AdminTab>(
-        "users"
-    );
+    const tab = params.get("aba");
+    const activeTab: AdminTab = tab === "departments" || tab === "identity" ||
+        (tab === "communication" && canManageNoticeCategories) ? tab : "users";
+    const page = listPage(params);
+    const userSearch = params.get("q") ?? "";
+    const pendingQuery = JSON.stringify([page, userSearch, usersAttempt]);
+    const search = activeTab === "departments" ? params.get("departamento") ?? "" : userSearch;
 
+    function setPage(value: number) {
+        setParams(previous => withListPage(previous, value));
+    }
+
+    function setActiveTab(value: AdminTab) {
+        setParams(previous => {
+            const next = new URLSearchParams(previous);
+            if (value === "users") next.delete("aba");
+            else next.set("aba", value);
+            return next;
+        });
+    }
 
     const [users, setUsers] =
         useState<AdminUser[]>([]);
@@ -189,14 +221,6 @@ function AdminContent() {
         savingDepartment,
         setSavingDepartment,
     ] = useState(false);
-
-
-    const [search, setSearch] =
-        useState("");
-
-
-    const [page, setPage] =
-        useState(1);
 
 
     const [
@@ -252,101 +276,52 @@ function AdminContent() {
 
 
     useEffect(() => {
-        async function loadDepartments() {
-            setLoadingDepartments(true);
+        const controller = new AbortController();
+        void getDepartments(controller.signal).then(data => {
+            if (!controller.signal.aborted) {
+                setDepartments(data);
+                setDepartmentLoadError("");
+            }
+        }).catch(error => {
+            if (!controller.signal.aborted) {
+                setDepartmentLoadError(getOperationError(error, "Não foi possível carregar os departamentos.") ?? "");
+            }
+        }).finally(() => {
+            if (!controller.signal.aborted) setLoadingDepartments(false);
+        });
+        return () => controller.abort();
+    }, [departmentAttempt]);
 
-            try {
-                const data =
-                    await getDepartments();
-
-                setDepartments(
-                    data ?? []
-                );
-            } finally {
-                setLoadingDepartments(
-                    false
-                );
+    const loadUsers = useCallback(async (targetPage: number, targetSearch: string, query: string) => {
+        const request = ++listaUsuarioRequest.current;
+        setLoadingUsers(true);
+        setUsersLoadError("");
+        try {
+            const result = await getUsers(targetPage, targetSearch);
+            if (request !== listaUsuarioRequest.current) return;
+            setUsers(result.items);
+            setTotalPages(result.totalPages);
+            setTotalItems(result.totalItems);
+        } catch (error) {
+            if (request === listaUsuarioRequest.current) {
+                setUsersLoadError(getOperationError(error, "Não foi possível carregar os usuários.") ?? "");
+            }
+        } finally {
+            if (request === listaUsuarioRequest.current) {
+                setLoadedQuery(query);
+                setLoadingUsers(false);
             }
         }
-
-        loadDepartments();
     }, []);
-
-
-    const loadUsers = useCallback(async (
-        targetPage: number,
-        targetSearch: string
-    ) => {
-        setLoadingUsers(true);
-
-        try {
-            const result =
-                await getUsers(
-                    targetPage,
-                    targetSearch
-                );
-
-            setUsers(
-                result.items
-            );
-
-            setTotalPages(
-                result.totalPages
-            );
-
-            setTotalItems(
-                result.totalItems
-            );
-
-            setUserError("");
-        } catch (error) {
-            console.error(
-                "Erro ao carregar usuários:",
-                error
-            );
-
-            setUsers([]);
-
-            setUserError(
-                "Não foi possível carregar os usuários."
-            );
-        } finally {
-            setLoadingUsers(false);
-        }
-    }, []);
-
 
     useEffect(() => {
-        if (
-            activeTab !==
-            "users"
-        ) {
-            return;
-        }
-
-        const timeout =
-            window.setTimeout(
-                () => {
-                    loadUsers(
-                        page,
-                        search
-                    );
-                },
-                300
-            );
-
+        if (activeTab !== "users") return;
+        const timeout = window.setTimeout(() => void loadUsers(page, userSearch, pendingQuery), 300);
         return () => {
-            window.clearTimeout(
-                timeout
-            );
+            window.clearTimeout(timeout);
+            listaUsuarioRequest.current += 1;
         };
-    }, [
-        activeTab,
-        loadUsers,
-        page,
-        search,
-    ]);
-
+    }, [activeTab, loadUsers, page, userSearch, pendingQuery]);
 
     const filteredDepartments =
         useMemo(() => {
@@ -371,19 +346,20 @@ function AdminContent() {
         ]);
 
 
-    function handleSearchChange(
-        value: string
-    ) {
-        setSearch(value);
-
-        if (
-            activeTab ===
-            "users"
-        ) {
-            setPage(1);
-        }
+    function handleSearchChange(value: string) {
+        setParams(previous => {
+            const next = new URLSearchParams(previous);
+            const key = activeTab === "departments" ? "departamento" : "q";
+            if (value) next.set(key, value);
+            else next.delete(key);
+            if (activeTab === "users") next.delete("page");
+            return next;
+        }, { replace: true });
     }
 
+    function rememberTrigger() {
+        acionador.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
 
     const creatingUser = userModalOpen && !userForm.id;
     const passwordRequirements = passwordPolicy ? getPasswordRequirements(passwordPolicy, userForm.password) : [];
@@ -403,6 +379,7 @@ function AdminContent() {
     }, [creatingUser, passwordPolicyAttempt]);
 
     function openCreateUser() {
+        rememberTrigger();
         setUserForm({
             ...EMPTY_USER_FORM,
             departmentIds: [],
@@ -420,6 +397,7 @@ function AdminContent() {
     function openEditUser(
         user: AdminUser
     ) {
+        rememberTrigger();
         setUserForm({
             id:
                 user.id,
@@ -521,6 +499,9 @@ function AdminContent() {
             setUserFieldErrors(errors);
             if (Object.keys(errors).length) {
                 notify({ type: "error", message: "Revise os campos destacados para criar o usuário." });
+                const first = Object.keys(errors)[0];
+                if (first === "departmentIds") form.querySelector<HTMLInputElement>('[name="departmentIds"]')?.focus();
+                else if (first) form.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
                 return;
             }
         } else if (
@@ -578,10 +559,7 @@ function AdminContent() {
 
 
                 notify({ type: "success", message: "Usuário atualizado com sucesso." });
-                await loadUsers(
-                    page,
-                    search
-                );
+                setUsersAttempt(value => value + 1);
             } else {
                 await createUser({
                     name:
@@ -608,12 +586,8 @@ function AdminContent() {
 
 
                 notify({ type: "success", message: "Usuário criado com sucesso." });
-                setPage(1);
-
-                await loadUsers(
-                    1,
-                    search
-                );
+                if (page > 1) setPage(1);
+                else setUsersAttempt(value => value + 1);
             }
 
 
@@ -634,7 +608,7 @@ function AdminContent() {
                 userForm.id ? "Não foi possível atualizar o usuário." : "Não foi possível criar o usuário.",
             );
             if (message) {
-                if (userForm.id) setUserError(message);
+                setUserError(message);
                 notify({ type: "error", message });
             }
         } finally {
@@ -650,15 +624,9 @@ function AdminContent() {
             ? "desativar"
             : "ativar";
 
-        const confirmed =
-            window.confirm(
-                `Deseja ${action} o usuário "${user.name}"?`
-            );
-
-        if (!confirmed) {
-            return;
-        }
-
+        if (actionPending.current) return;
+        actionPending.current = true;
+        setProcessing(true);
         try {
             await updateUserStatus(
                 user.id,
@@ -669,18 +637,19 @@ function AdminContent() {
                 message: user.active ? "Usuário desativado com sucesso." : "Usuário ativado com sucesso.",
             });
 
-            await loadUsers(
-                page,
-                search
-            );
+            setUsersAttempt(value => value + 1);
         } catch (error) {
             const message = getOperationError(error, `Não foi possível ${action} o usuário.`);
             if (message) notify({ type: "error", message });
+        } finally {
+            actionPending.current = false;
+            setProcessing(false);
         }
     }
 
 
     function openCreateDepartment() {
+        rememberTrigger();
         setDepartmentForm(
             EMPTY_DEPARTMENT_FORM
         );
@@ -696,6 +665,7 @@ function AdminContent() {
     function openEditDepartment(
         department: Department
     ) {
+        rememberTrigger();
         setDepartmentForm({
             id:
                 department.id,
@@ -711,6 +681,11 @@ function AdminContent() {
         );
     }
 
+
+    function retryDepartments() {
+        setLoadingDepartments(true);
+        setDepartmentAttempt(value => value + 1);
+    }
 
     async function refreshDepartments() {
         try {
@@ -786,17 +761,9 @@ function AdminContent() {
     async function handleDeleteDepartment(
         department: Department
     ) {
-        const confirmed =
-            window.confirm(
-                `Deseja excluir o departamento "${department.name}"?`
-            );
-
-
-        if (!confirmed) {
-            return;
-        }
-
-
+        if (actionPending.current) return;
+        actionPending.current = true;
+        setProcessing(true);
         try {
             await deleteDepartment(
                 department.id
@@ -808,611 +775,131 @@ function AdminContent() {
         } catch (error) {
             const message = getOperationError(error, "Não foi possível excluir o departamento.");
             if (message) notify({ type: "error", message });
+        } finally {
+            actionPending.current = false;
+            setProcessing(false);
         }
     }
 
 
-    if (identityOpen) {
-        return (
-            <div className={styles.page}>
-                <header className={styles.header}><h1>Identidade e acesso</h1></header>
-                <button className={styles.secondaryButton} type="button" onClick={() => setIdentityOpen(false)}>
-                    Voltar à administração
-                </button>
-                {accessError && <p role="alert">Não foi possível carregar as roles.
-                    <button type="button" onClick={() => {
-                        setAccessError(false);
-                        setAccessAttempt(value => value + 1);
-                    }}>Tentar novamente</button></p>}
-                {access ? <RoleManagement {...access} onChange={setAccess} /> : !accessError && <p role="status">Carregando roles…</p>}
-            </div>
-        );
-    }
+    const adminOrigin = { adminOrigin: "/admin" + location.search + location.hash };
 
     return (
-        <div className={styles.page}>
-            <header
-                className={
-                    styles.header
-                }
-            >
-                <div>
-                    <h1>
-                        Administração
-                    </h1>
-
-                    <p>
-                        Gerencie usuários,
-                        permissões e departamentos
-                        do RapidWiki.
-                    </p>
-                </div>
+        <div className={styles.page} data-rw-theme={theme} ref={setPortal}>
+            <header className={styles.header}>
+                <h1 tabIndex={-1} ref={titulo}>Administração</h1>
             </header>
-
-
-            <div
-                className={
-                    styles.tabs
-                }
-            >
-                <button
-                    type="button"
-                    data-active={
-                        activeTab ===
-                        "users"
-                    }
-                    onClick={() => {
-                        setActiveTab(
-                            "users"
-                        );
-
-                        setSearch("");
-
-                        setPage(1);
-                    }}
-                >
-                    <Users size={16} />
-
-                    Usuários
-                </button>
-
-
-                <button
-                    type="button"
-                    data-active={
-                        activeTab ===
-                        "departments"
-                    }
-                    onClick={() => {
-                        setActiveTab(
-                            "departments"
-                        );
-
-                        setSearch("");
-                    }}
-                >
-                    <Building2
-                        size={16}
-                    />
-
-                    Departamentos
-                </button>
-                <button type="button" onClick={() => setIdentityOpen(true)}>Identidade e acesso</button>
-                {hasRole("Admin") && <Link to="/admin/saude-api">Saúde da API</Link>}
+            <nav className={styles.tabs} aria-label="Áreas administrativas">
+                <Button variant="ghost" aria-pressed={activeTab === "users"} onClick={() => setActiveTab("users")}>Usuários</Button>
+                <Button variant="ghost" aria-pressed={activeTab === "departments"} onClick={() => setActiveTab("departments")}>Departamentos</Button>
+                <Button variant="ghost" aria-pressed={activeTab === "identity"} onClick={() => setActiveTab("identity")}>Cargos e permissões</Button>
+                {canManageNoticeCategories && <Button variant="ghost" aria-pressed={activeTab === "communication"}
+                    onClick={() => setActiveTab("communication")}>Categorias de avisos</Button>}
                 {(can("administracao.gerenciar-ambientes-gmud") || can("administracao.gerenciar-impactos-gmud")) &&
-                    <Link to="/admin/gmud">GMUD</Link>}
-                {canManageNoticeCategories && (
-                    <button type="button" data-active={activeTab === "communication"}
-                        aria-pressed={activeTab === "communication"}
-                        onClick={() => setActiveTab("communication")}>
-                        Comunicação
-                    </button>
-                )}
-            </div>
+                    <ButtonLink variant="ghost" to="/admin/gmud" state={adminOrigin}>Catálogos de GMUD</ButtonLink>}
+                {hasRole("Admin") && <ButtonLink variant="ghost" to="/admin/saude-api" state={adminOrigin}>Saúde da API</ButtonLink>}
+            </nav>
 
-
+            {activeTab === "identity" && <>
+                {accessError && <Callout tone="danger" role="alert" title="Não foi possível carregar os cargos.">
+                    <Button onClick={() => { setAccessError(false); setAccessAttempt(value => value + 1); }}>Tentar novamente</Button>
+                </Callout>}
+                {access ? <RoleManagement {...access} onChange={setAccess} /> : !accessError && <p role="status">Carregando cargos…</p>}
+            </>}
             {activeTab === "communication" && canManageNoticeCategories && <NoticeCategories />}
 
-            <div hidden={activeTab === "communication" && canManageNoticeCategories}>
-            <div
-                className={
-                    styles.toolbar
-                }
-            >
-                <div
-                    className={
-                        styles.search
-                    }
-                >
-                    <Search size={15} />
+            {(activeTab === "users" || activeTab === "departments") && <div className={styles.toolbar}>
+                <Field label={activeTab === "users" ? "Buscar usuários" : "Buscar departamentos"}>
+                    {props => <Input {...props} type="search" value={search} onChange={event => handleSearchChange(event.target.value)} />}
+                </Field>
+                {search && <Button variant="ghost" onClick={() => handleSearchChange("")}>Limpar busca</Button>}
+                {activeTab === "users" ? <Button variant="primary" onClick={openCreateUser}>
+                    <UserPlus size={17} aria-hidden="true" /> Novo usuário
+                </Button> : <Button variant="primary" onClick={openCreateDepartment}>
+                    <Plus size={17} aria-hidden="true" /> Novo departamento
+                </Button>}
+            </div>}
 
-                    <input
-                        value={search}
-                        onChange={(
-                            event
-                        ) =>
-                            handleSearchChange(
-                                event.target.value
-                            )
-                        }
-                        placeholder={
-                            activeTab ===
-                            "users"
-                                ? "Buscar usuário por nome..."
-                                : "Buscar departamento..."
-                        }
-                    />
-                </div>
+            {activeTab === "users" && <>
+                {loadingUsers || loadedQuery !== pendingQuery ? <p role="status">Carregando usuários…</p> :
+                    usersLoadError ? <Callout tone="danger" role="alert" title={usersLoadError}>
+                        <Button onClick={() => setUsersAttempt(value => value + 1)}>Tentar novamente</Button>
+                    </Callout> : users.length === 0 ? <EmptyState title="Nenhum usuário encontrado"
+                        description={search ? "Experimente outro nome na busca." : "Os usuários cadastrados aparecem aqui."} /> :
+                    <>
+                        <p role="status" className={styles.hint}>{totalItems} usuário(s)</p>
+                        <DataTable caption="Usuários cadastrados">
+                            <thead><tr><th scope="col">Usuário</th><th scope="col">Cargo e situação</th>
+                                <th scope="col">Departamentos</th><th scope="col">Ações</th></tr></thead>
+                            <tbody>{users.map(user => <tr key={user.id}>
+                                <th scope="row"><strong>{user.name}</strong><span className={styles.hint}>{user.email}</span></th>
+                                <td><div className={styles.badges}>
+                                    <Badge>{user.role === "User" ? "Leitor" : user.role}</Badge>
+                                    <Badge tone={user.active ? "success" : "neutral"}>{user.active ? "Ativo" : "Inativo"}</Badge>
+                                    {user.manager && <Badge tone="info">Gerente</Badge>}
+                                </div></td>
+                                <td>{user.departments.length ? user.departments.map(item => item.name).join(", ") : "Nenhum"}</td>
+                                <td><div className={styles.actions}>
+                                    <Button onClick={() => openEditUser(user)} aria-label={`Editar ${user.name}`}>
+                                        <Pencil size={15} aria-hidden="true" /> Editar
+                                    </Button>
+                                    <ConfirmDialog container={portal} variant={user.active ? "danger" : "primary"}
+                                        title={user.active ? "Desativar usuário?" : "Ativar usuário?"}
+                                        description={user.active ? `“${user.name}” perderá o acesso à RapidWiki.` : `“${user.name}” poderá acessar a RapidWiki com suas permissões atuais.`}
+                                        confirmLabel={user.active ? "Desativar usuário" : "Ativar usuário"}
+                                        trigger={<Button variant="ghost" disabled={processing}
+                                            aria-label={`${user.active ? "Desativar" : "Ativar"} ${user.name}`}>
+                                            {user.active ? <UserX size={15} aria-hidden="true" /> : <UserCheck size={15} aria-hidden="true" />}
+                                            {user.active ? "Desativar" : "Ativar"}
+                                        </Button>}
+                                        onConfirm={() => void handleUpdateUserStatus(user)} />
+                                </div></td>
+                            </tr>)}</tbody>
+                        </DataTable>
+                    </>}
+                {!usersLoadError && (page > 1 || totalPages > 1) && <Pagination
+                    label="Páginas de usuários" page={page} totalPages={Math.max(totalPages, 1)} onChange={setPage} />}
+            </>}
 
-
-                {activeTab ===
-                "users" ? (
-                    <button
-                        className={
-                            styles.primaryButton
-                        }
-                        type="button"
-                        onClick={
-                            openCreateUser
-                        }
-                    >
-                        <UserPlus
-                            size={15}
-                        />
-
-                        Novo usuário
-                    </button>
-                ) : (
-                    <button
-                        className={
-                            styles.primaryButton
-                        }
-                        type="button"
-                        onClick={
-                            openCreateDepartment
-                        }
-                    >
-                        <Plus size={15} />
-
-                        Novo departamento
-                    </button>
-                )}
-            </div>
-
-
-            {activeTab ===
-            "users" ? (
-                <>
-                    <section
-                        className={
-                            styles.panel
-                        }
-                    >
-                        <div
-                            className={
-                                styles.tableHeader
-                            }
-                        >
-                            <span>
-                                Usuário
-                            </span>
-
-                            <span>
-                                Permissão
-                            </span>
-
-                            <span>
-                                Departamentos
-                            </span>
-
-                            <span />
-                        </div>
-
-
-                        {loadingUsers ? (
-                            <div
-                                className={
-                                    styles.panelMessage
-                                }
-                            >
-                                Carregando usuários...
-                            </div>
-                        ) : users.length >
-                          0 ? (
-                            users.map(
-                                (user) => (
-                                    <div
-                                        key={
-                                            user.id
-                                        }
-                                        className={
-                                            styles.tableRow
-                                        }
-                                    >
-                                        <div
-                                            className={
-                                                styles.userInfo
-                                            }
-                                        >
-                                            <div
-                                                className={
-                                                    styles.avatar
-                                                }
-                                            >
-                                                {user.name
-                                                    .charAt(
-                                                        0
-                                                    )
-                                                    .toUpperCase()}
-                                            </div>
-
-                                            <div>
-                                                <strong>
-                                                    {
-                                                        user.name
-                                                    }
-                                                </strong>
-
-                                                <span>
-                                                    {
-                                                        user.email
-                                                    }
-                                                </span>
-                                            </div>
-                                        </div>
-
-
-                                        <span
-                                            className={
-                                                styles.role
-                                            }
-                                        >
-                                            {
-                                                user.role
-                                            }
-                                            {user.manager && " · Validador de GMUD"}
-                                        </span>
-
-
-                                        <div
-                                            className={
-                                                styles.departments
-                                            }
-                                        >
-                                            {user
-                                                .departments
-                                                .length >
-                                            0 ? (
-                                                user.departments.map(
-                                                    (
-                                                        department
-                                                    ) => (
-                                                        <span
-                                                            key={
-                                                                department.id
-                                                            }
-                                                        >
-                                                            {
-                                                                department.name
-                                                            }
-                                                        </span>
-                                                    )
-                                                )
-                                            ) : (
-                                                <span
-                                                    className={
-                                                        styles.empty
-                                                    }
-                                                >
-                                                    Nenhum
-                                                </span>
-                                            )}
-                                        </div>
-
-
-                                        <div
-                                            className={
-                                                styles.actions
-                                            }
-                                        >
-                                            <button
-                                                type="button"
-                                                title="Editar usuário"
-                                                onClick={() =>
-                                                    openEditUser(
-                                                        user
-                                                    )
-                                                }
-                                            >
-                                                <Pencil
-                                                    size={
-                                                        14
-                                                    }
-                                                />
-                                            </button>
-
-                                            <button
-                                                type="button"
-                                                title={
-                                                    user.active
-                                                        ? "Desativar usuário"
-                                                        : "Ativar usuário"
-                                                }
-                                                onClick={() =>
-                                                    handleUpdateUserStatus(
-                                                        user
-                                                    )
-                                                }
-                                            >
-                                                {user.active ? (
-                                                    <UserX
-                                                        size={
-                                                            14
-                                                        }
-                                                    />
-                                                ) : (
-                                                    <UserCheck
-                                                        size={
-                                                            14
-                                                        }
-                                                    />
-                                                )}
-                                            </button>
-                                        </div>
-                                    </div>
-                                )
-                            )
-                        ) : (
-                            <div
-                                className={
-                                    styles.panelMessage
-                                }
-                            >
-                                Nenhum usuário encontrado.
-                            </div>
-                        )}
-                    </section>
-
-
-                    {!loadingUsers &&
-                        totalItems >
-                            0 && (
-                            <div
-                                className={
-                                    styles.pagination
-                                }
-                            >
-                                <button
-                                    type="button"
-                                    disabled={
-                                        page <=
-                                        1
-                                    }
-                                    onClick={() =>
-                                        setPage(
-                                            (
-                                                current
-                                            ) =>
-                                                current -
-                                                1
-                                        )
-                                    }
-                                >
-                                    <ChevronLeft
-                                        size={
-                                            15
-                                        }
-                                    />
-
-                                    Anterior
-                                </button>
-
-                                <span>
-                                    Página{" "}
-                                    {page} de{" "}
-                                    {Math.max(
-                                        totalPages,
-                                        1
-                                    )}
-                                </span>
-
-                                <button
-                                    type="button"
-                                    disabled={
-                                        page >=
-                                        totalPages
-                                    }
-                                    onClick={() =>
-                                        setPage(
-                                            (
-                                                current
-                                            ) =>
-                                                current +
-                                                1
-                                        )
-                                    }
-                                >
-                                    Próxima
-
-                                    <ChevronRight
-                                        size={
-                                            15
-                                        }
-                                    />
-                                </button>
-                            </div>
-                        )}
-                </>
-            ) : (
-                <section
-                    className={
-                        styles.departmentGrid
-                    }
-                >
-                    {loadingDepartments ? (
-                        <div>
-                            Carregando departamentos...
-                        </div>
-                    ) : (
-                        filteredDepartments.map(
-                            (
-                                department
-                            ) => (
-                                <article
-                                    key={
-                                        department.id
-                                    }
-                                    className={
-                                        styles.departmentCard
-                                    }
-                                >
-                                    <div
-                                        className={
-                                            styles.departmentIcon
-                                        }
-                                    >
-                                        <Building2
-                                            size={
-                                                18
-                                            }
-                                        />
-                                    </div>
-
-                                    <div
-                                        className={
-                                            styles.departmentContent
-                                        }
-                                    >
-                                        <strong>
-                                            {
-                                                department.name
-                                            }
-                                        </strong>
-
-                                        <span>
-                                            Departamento
-                                        </span>
-                                    </div>
-
-                                    <div
-                                        className={
-                                            styles.actions
-                                        }
-                                    >
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                openEditDepartment(
-                                                    department
-                                                )
-                                            }
-                                        >
-                                            <Pencil
-                                                size={
-                                                    14
-                                                }
-                                            />
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                handleDeleteDepartment(
-                                                    department
-                                                )
-                                            }
-                                        >
-                                            <Trash2
-                                                size={
-                                                    14
-                                                }
-                                            />
-                                        </button>
-                                    </div>
-                                </article>
-                            )
-                        )
-                    )}
-                </section>
+            {activeTab === "departments" && (
+                loadingDepartments ? <p role="status">Carregando departamentos…</p> :
+                    departmentLoadError ? <Callout tone="danger" role="alert" title={departmentLoadError}>
+                        <Button onClick={retryDepartments}>Tentar novamente</Button>
+                    </Callout> : filteredDepartments.length === 0 ? <EmptyState title="Nenhum departamento encontrado"
+                        description={search ? "Experimente outro nome na busca." : "Os departamentos cadastrados aparecem aqui."} /> :
+                        <ul className={styles.categoryList}>
+                            {filteredDepartments.map(department => <li key={department.id} className={styles.categoryRow}>
+                                <strong><Building2 size={17} aria-hidden="true" /> {department.name}</strong>
+                                <div className={styles.actions}>
+                                    <Button onClick={() => openEditDepartment(department)} aria-label={`Editar ${department.name}`}>
+                                        <Pencil size={15} aria-hidden="true" /> Editar
+                                    </Button>
+                                    <ConfirmDialog container={portal} variant="danger" title="Excluir departamento?"
+                                        description={`Confirme a exclusão de “${department.name}”.`}
+                                        confirmLabel="Excluir departamento"
+                                        trigger={<Button variant="ghost" disabled={processing} aria-label={`Excluir ${department.name}`}>
+                                            <Trash2 size={15} aria-hidden="true" /> Excluir
+                                        </Button>}
+                                        onConfirm={() => { titulo.current?.focus(); void handleDeleteDepartment(department); }} />
+                                </div>
+                            </li>)}
+                        </ul>
             )}
 
-
-            {userModalOpen && (
-                <div
-                    className={
-                        styles.modalBackdrop
-                    }
-                    onMouseDown={() => {
-                        if (
-                            !savingUser
-                        ) {
-                            setUserModalOpen(
-                                false
-                            );
-                        }
-                    }}
-                >
-                    <form
-                        className={styles.modal}
-                        noValidate
-                        onSubmit={(event) => {
+            <Dialog.Root open={userModalOpen} onOpenChange={open => { if (!savingUser) setUserModalOpen(open); }}>
+                <Dialog.Portal container={portal}>
+                    <Dialog.Backdrop className={styles.backdrop} />
+                    <Dialog.Popup className={styles.dialog} finalFocus={() => acionador.current?.isConnected ? acionador.current : titulo.current}>
+                        <Dialog.Title>{userForm.id ? "Editar usuário" : "Novo usuário"}</Dialog.Title>
+                        <Dialog.Description>Configure os dados, o cargo e os departamentos do usuário.</Dialog.Description>
+                        <form className={styles.form} noValidate onSubmit={event => {
                             event.preventDefault();
                             void handleSaveUser(event.currentTarget);
-                        }}
-                        onMouseDown={(
-                            event
-                        ) =>
-                            event.stopPropagation()
-                        }
-                    >
-                        <div
-                            className={
-                                styles.modalHeader
-                            }
-                        >
-                            <div>
-                                <h2>
-                                    {userForm.id
-                                        ? "Editar usuário"
-                                        : "Novo usuário"}
-                                </h2>
-
-                                <p>
-                                    Configure os
-                                    dados, permissão
-                                    e departamentos
-                                    do usuário.
-                                </p>
-                            </div>
-
-                            <button
-                                type="button"
-                                disabled={
-                                    savingUser
-                                }
-                                onClick={() =>
-                                    setUserModalOpen(
-                                        false
-                                    )
-                                }
-                            >
-                                <X
-                                    size={
-                                        18
-                                    }
-                                />
-                            </button>
-                        </div>
-
-
-                        <div
-                            className={
-                                styles.form
-                            }
-                        >
+                        }}>
+                        <fieldset className={styles.formFields} disabled={savingUser}>
                             <div className={styles.label}>
                                 <label htmlFor="admin-user-name">Nome</label>
-                                <input id="admin-user-name" name="name" autoComplete="off" required
+                                <Input id="admin-user-name" name="name" autoComplete="off" required
                                     value={userForm.name}
                                     onChange={event => updateUserField("name", event.target.value)}
                                     placeholder="Nome do usuário"
@@ -1424,7 +911,7 @@ function AdminContent() {
 
                             <div className={styles.label}>
                                 <label htmlFor="admin-user-email">E-mail</label>
-                                <input id="admin-user-email" name="email" type="email" autoComplete="off" required
+                                <Input id="admin-user-email" name="email" type="email" autoComplete="off" required
                                     value={userForm.email}
                                     onChange={event => updateUserField("email", event.target.value)}
                                     placeholder="usuario@empresa.com"
@@ -1436,7 +923,7 @@ function AdminContent() {
 
                             <div className={styles.label}>
                                 <label htmlFor="admin-user-phone">Telefone (opcional)</label>
-                                <input id="admin-user-phone" name="phone" type="tel" autoComplete="off"
+                                <Input id="admin-user-phone" name="phone" type="tel" autoComplete="off"
                                     maxLength={PHONE_MAX_LENGTH}
                                     value={userForm.phone}
                                     onChange={event => updateUserField("phone", event.target.value)}
@@ -1451,7 +938,7 @@ function AdminContent() {
                                 <div className={styles.passwordField}>
                                     <label className={styles.label} htmlFor="new-user-password">Senha</label>
                                     <div className={styles.passwordInput}>
-                                        <input id="new-user-password" name="password"
+                                        <Input id="new-user-password" name="password"
                                             type={passwordVisible ? "text" : "password"} autoComplete="new-password" required
                                             value={userForm.password}
                                             onChange={event => updateUserField("password", event.target.value)}
@@ -1461,12 +948,12 @@ function AdminContent() {
                                                 ? "new-user-password-error new-user-password-requirements"
                                                 : "new-user-password-requirements"}
                                         />
-                                        <button type="button" className={styles.passwordToggle}
+                                        <Button type="button" variant="ghost" iconOnly
                                             onClick={() => setPasswordVisible(visible => !visible)}
                                             aria-label={passwordVisible ? "Ocultar senha" : "Mostrar senha"}
                                             aria-controls="new-user-password">
                                             {passwordVisible ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
-                                        </button>
+                                        </Button>
                                     </div>
                                     <UserFieldError id="new-user-password-error" message={userFieldErrors.password} />
                                     <div className={styles.passwordRequirements} id="new-user-password-requirements">
@@ -1474,10 +961,10 @@ function AdminContent() {
                                         {passwordPolicy === null && (
                                             <div>
                                                 Não foi possível carregar os requisitos da senha.{" "}
-                                                <button type="button" className={styles.retryPolicy} onClick={() => {
+                                                <Button type="button" variant="ghost" onClick={() => {
                                                     setPasswordPolicy(undefined);
                                                     setPasswordPolicyAttempt(attempt => attempt + 1);
-                                                }}>Tentar novamente</button>
+                                                }}>Tentar novamente</Button>
                                             </div>
                                         )}
                                         {passwordRequirements.length > 0 && (
@@ -1496,8 +983,8 @@ function AdminContent() {
                             )}
 
                             <div className={styles.label}>
-                                <label htmlFor="admin-user-role">Permissão</label>
-                                <select id="admin-user-role" name="role" value={userForm.role}
+                                <label htmlFor="admin-user-role">Cargo de acesso</label>
+                                <Select id="admin-user-role" name="role" value={userForm.role}
                                     onChange={event => updateUserField("role", event.target.value)}
                                     aria-invalid={Boolean(userFieldErrors.role)}
                                     aria-describedby={userFieldErrors.role ? "new-user-role-error" : undefined}>
@@ -1507,30 +994,15 @@ function AdminContent() {
                                     {access?.roles.map(role => <option key={role.id} value={role.nome}>
                                         {role.nome === "User" ? "Leitor" : role.nome}
                                     </option>)}
-                                </select>
+                                </Select>
                                 <UserFieldError id="new-user-role-error" message={userFieldErrors.role} />
                             </div>
 
-                            {/* Fora de .form > label, que empilha rótulo e campo. */}
-                            <div>
-                                <label className={styles.checkbox}>
-                                    <input
-                                        type="checkbox"
-                                        checked={userForm.manager}
-                                        onChange={(event) =>
-                                            setUserForm((current) => ({
-                                                ...current,
-                                                manager: event.target.checked,
-                                            }))
-                                        }
-                                    />
-
-                                    <span>
-                                        Validador de GMUD
-                                    </span>
-                                </label>
-                            </div>
-
+                            <Checkbox checked={userForm.manager} onChange={event => {
+                                const manager = event.target.checked;
+                                setUserForm(current => ({ ...current, manager }));
+                            }}>Gerente da empresa</Checkbox>
+                            <p className={styles.hint}>Permite aprovar GMUDs emergenciais conforme as regras do fluxo.</p>
 
                             <div
                                 className={styles.departmentSelector}
@@ -1543,253 +1015,56 @@ function AdminContent() {
                                     Departamentos
                                 </span>
 
-                                <div
-                                    className={
-                                        styles.checkboxGrid
-                                    }
-                                >
-                                    {departments.map(
-                                        (
-                                            department
-                                        ) => (
-                                            <label
-                                                key={
-                                                    department.id
-                                                }
-                                                className={
-                                                    styles.checkbox
-                                                }
-                                            >
-                                                <input
-                                                    type="checkbox"
-                                                    checked={userForm.departmentIds.includes(
-                                                        department.id
-                                                    )}
-                                                    onChange={() =>
-                                                        toggleDepartment(
-                                                            department.id
-                                                        )
-                                                    }
-                                                />
+                                <div className={styles.checkboxGrid}>
+                                    {departments.map(department => <Checkbox key={department.id} name="departmentIds"
+                                        checked={userForm.departmentIds.includes(department.id)}
+                                        onChange={() => toggleDepartment(department.id)}>{department.name}</Checkbox>)}
+                                    {loadingDepartments && <p role="status">Carregando departamentos…</p>}
+                                    {!loadingDepartments && !departmentLoadError && departments.length === 0 &&
+                                        <p className={styles.hint}>Nenhum departamento disponível.</p>}
 
-                                                <span>
-                                                    {
-                                                        department.name
-                                                    }
-                                                </span>
-                                            </label>
-                                        )
-                                    )}
                                 </div>
+                                {!loadingDepartments && departmentLoadError && <Callout tone="danger" role="alert" title={departmentLoadError}>
+                                    <Button onClick={retryDepartments}>Tentar novamente</Button>
+                                </Callout>}
                                 <UserFieldError id="new-user-departments-error" message={userFieldErrors.departmentIds} />
                             </div>
 
-                            {userForm.id && userError && (
-                                <div
-                                    className={
-                                        styles.error
-                                    }
-                                >
-                                    {
-                                        userError
-                                    }
-                                </div>
-                            )}
+                        </fieldset>
+                        {userError && <Callout tone="danger" title={userError} role="alert" />}
+                        <div className={styles.modalFooter}>
+                            <Dialog.Close render={<Button disabled={savingUser} />}>Cancelar</Dialog.Close>
+                            <Button type="submit" variant="primary" loading={savingUser} disabled={!userForm.id && !passwordPolicy}>
+                                {savingUser ? "Salvando…" : userForm.id ? "Salvar alterações" : "Criar usuário"}
+                            </Button>
                         </div>
+                        </form>
+                    </Dialog.Popup>
+                </Dialog.Portal>
+            </Dialog.Root>
 
-
-                        <div
-                            className={
-                                styles.modalFooter
-                            }
-                        >
-                            <button
-                                type="button"
-                                className={
-                                    styles.secondaryButton
-                                }
-                                disabled={
-                                    savingUser
-                                }
-                                onClick={() =>
-                                    setUserModalOpen(
-                                        false
-                                    )
-                                }
-                            >
-                                Cancelar
-                            </button>
-
-                            <button
-                                type="submit"
-                                className={styles.primaryButton}
-                                disabled={savingUser || (!userForm.id && !passwordPolicy)}
-                            >
-                                {savingUser
-                                    ? "Salvando..."
-                                    : userForm.id
-                                      ? "Salvar alterações"
-                                      : "Criar usuário"}
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            )}
-
-
-            {departmentModalOpen && (
-                <div
-                    className={
-                        styles.modalBackdrop
-                    }
-                    onMouseDown={() => {
-                        if (
-                            !savingDepartment
-                        ) {
-                            setDepartmentModalOpen(
-                                false
-                            );
-                        }
-                    }}
-                >
-                    <div
-                        className={
-                            styles.modalSmall
-                        }
-                        onMouseDown={(
-                            event
-                        ) =>
-                            event.stopPropagation()
-                        }
-                    >
-                        <div
-                            className={
-                                styles.modalHeader
-                            }
-                        >
-                            <div>
-                                <h2>
-                                    {departmentForm.id
-                                        ? "Editar departamento"
-                                        : "Novo departamento"}
-                                </h2>
+            <Dialog.Root open={departmentModalOpen} onOpenChange={open => { if (!savingDepartment) setDepartmentModalOpen(open); }}>
+                <Dialog.Portal container={portal}>
+                    <Dialog.Backdrop className={styles.backdrop} />
+                    <Dialog.Popup className={styles.dialog} finalFocus={() => acionador.current?.isConnected ? acionador.current : titulo.current}>
+                        <Dialog.Title>{departmentForm.id ? "Editar departamento" : "Novo departamento"}</Dialog.Title>
+                        <form className={styles.form} onSubmit={event => {
+                            event.preventDefault();
+                            void handleSaveDepartment();
+                        }}>
+                            <Field label="Nome" required>{props => <Input {...props} value={departmentForm.name}
+                                disabled={savingDepartment} onChange={event => setDepartmentForm({ ...departmentForm, name: event.target.value })} />}</Field>
+                            {departmentError && <Callout tone="danger" title={departmentError} role="alert" />}
+                            <div className={styles.modalFooter}>
+                                <Dialog.Close render={<Button disabled={savingDepartment} />}>Cancelar</Dialog.Close>
+                                <Button variant="primary" type="submit" loading={savingDepartment}>
+                                    {savingDepartment ? "Salvando…" : departmentForm.id ? "Salvar alterações" : "Criar departamento"}
+                                </Button>
                             </div>
-
-                            <button
-                                type="button"
-                                disabled={
-                                    savingDepartment
-                                }
-                                onClick={() =>
-                                    setDepartmentModalOpen(
-                                        false
-                                    )
-                                }
-                            >
-                                <X
-                                    size={
-                                        18
-                                    }
-                                />
-                            </button>
-                        </div>
-
-
-                        <div
-                            className={
-                                styles.form
-                            }
-                        >
-                            <label>
-                                Nome
-
-                                <input
-                                    value={
-                                        departmentForm.name
-                                    }
-                                    disabled={
-                                        savingDepartment
-                                    }
-                                    onChange={(
-                                        event
-                                    ) =>
-                                        setDepartmentForm(
-                                            (
-                                                current
-                                            ) => ({
-                                                ...current,
-
-                                                name:
-                                                    event
-                                                        .target
-                                                        .value,
-                                            })
-                                        )
-                                    }
-                                    placeholder="Ex: Suporte"
-                                />
-                            </label>
-
-
-                            {departmentError && (
-                                <div
-                                    className={
-                                        styles.error
-                                    }
-                                >
-                                    {
-                                        departmentError
-                                    }
-                                </div>
-                            )}
-                        </div>
-
-
-                        <div
-                            className={
-                                styles.modalFooter
-                            }
-                        >
-                            <button
-                                type="button"
-                                className={
-                                    styles.secondaryButton
-                                }
-                                disabled={
-                                    savingDepartment
-                                }
-                                onClick={() =>
-                                    setDepartmentModalOpen(
-                                        false
-                                    )
-                                }
-                            >
-                                Cancelar
-                            </button>
-
-                            <button
-                                type="button"
-                                className={
-                                    styles.primaryButton
-                                }
-                                disabled={
-                                    savingDepartment
-                                }
-                                onClick={
-                                    handleSaveDepartment
-                                }
-                            >
-                                {savingDepartment
-                                    ? "Salvando..."
-                                    : departmentForm.id
-                                      ? "Salvar alterações"
-                                      : "Criar departamento"}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-            </div>
+                        </form>
+                    </Dialog.Popup>
+                </Dialog.Portal>
+            </Dialog.Root>
         </div>
     );
 }

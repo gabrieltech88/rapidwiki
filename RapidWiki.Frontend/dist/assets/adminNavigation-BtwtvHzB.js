@@ -1,0 +1,1 @@
+function e(e){if(typeof e!=`object`||!e||!(`adminOrigin`in e))return`/admin`;let t=e.adminOrigin;return typeof t==`string`&&!/[\t\r\n]/.test(t)&&/^\/admin(?:[?#].*)?$/.test(t)?t:`/admin`}export{e as t};

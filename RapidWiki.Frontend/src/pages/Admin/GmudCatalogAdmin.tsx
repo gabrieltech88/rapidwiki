@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate } from "react-router";
+import { Navigate, useLocation, useSearchParams } from "react-router";
+import { Button, ButtonLink, Checkbox, Field, Input } from "@/design-system/Controls";
+import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
+import { ConfirmDialog } from "@/design-system/Overlays";
 import { isAxiosError } from "axios";
 import { getOperationError } from "@/api/operationError";
 import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
 import { deleteGmudOption, listGmudOptions, saveGmudOption, setGmudOptionStatus } from "@/services/gmudCatalogService";
 import type { GmudCatalogInput, GmudCatalogKind, GmudCatalogOption } from "@/types/GmudCatalog";
+import { useTheme } from "@/contexts/ThemeContext";
+import { adminBack } from "./adminNavigation";
 import styles from "./Admin.module.css";
 
 const initial: GmudCatalogInput = { nome: "", haveraIndisponibilidade: false, impactaClientes: false };
@@ -21,6 +26,20 @@ function CatalogPanel({ tipo }: { tipo: GmudCatalogKind }) {
     const [saving, setSaving] = useState(false);
     const dialog = useRef<HTMLDialogElement>(null);
     const notify = useToast();
+    const [container, setContainer] = useState<HTMLElement | null>(null);
+    const [params, setParams] = useSearchParams();
+    const { state } = useLocation();
+    const filter = params.get("busca") ?? "";
+    function updateFilter(value: string) {
+        setParams(previous => {
+            const next = new URLSearchParams(previous);
+            if (value) next.set("busca", value);
+            else next.delete("busca");
+            return next;
+        }, { replace: true, state });
+    }
+    const filtered = (items ?? []).filter(item => item.nome.toLowerCase().includes(filter.trim().toLowerCase()));
+
 
     useEffect(() => {
         const controller = new AbortController();
@@ -38,6 +57,7 @@ function CatalogPanel({ tipo }: { tipo: GmudCatalogKind }) {
     }
 
     async function run(operation: () => Promise<void>, success: string, conflict: string, editing = false) {
+        if (saving) return;
         setSaving(true);
         try {
             await operation();
@@ -71,37 +91,44 @@ function CatalogPanel({ tipo }: { tipo: GmudCatalogKind }) {
     }
 
     return (
-        <section className={styles.panel} aria-label={names[tipo]}>
+        <section className={styles.panel} ref={setContainer} aria-label={names[tipo]}>
             <div className={styles.categoryToolbar}>
                 <h2>{names[tipo]}</h2>
-                <button type="button" className={styles.primaryButton} onClick={() => open()} disabled={!items || saving}>
+                <Button type="button" variant="primary" onClick={() => open()} disabled={!items || saving}>
                     Nova opção
-                </button>
+                </Button>
             </div>
-            {loadError ? <div role="alert">
-                <p>{loadError}</p>
-                <button type="button" onClick={() => { setLoadError(""); setAttempt(value => value + 1); }}>Tentar novamente</button>
-            </div> : !items ? <p role="status">Carregando opções…</p>
-                : items.length === 0 ? <p>Nenhuma opção cadastrada.</p> : (
+            <Field label="Buscar opções">{props => <Input {...props} type="search" value={filter}
+                onChange={event => updateFilter(event.target.value)} />}</Field>
+            {loadError ? <Callout tone="danger" role="alert" title={loadError}>
+                <Button onClick={() => { setLoadError(""); setAttempt(value => value + 1); }}>Tentar novamente</Button>
+            </Callout> : !items ? <p role="status">Carregando opções…</p>
+                : filtered.length === 0 ? <EmptyState title="Nenhuma opção encontrada"
+                    description={filter ? "Experimente outro nome." : "Cadastre a primeira opção deste catálogo."} /> : (
                     <ul className={styles.categoryList}>
-                        {items.map(item => <li className={styles.categoryRow} key={item.id}>
-                            <div><strong>{item.nome}</strong><div>{item.ativa ? "Ativa" : "Inativa"}</div></div>
+                        {filtered.map(item => <li className={styles.categoryRow} key={item.id}>
+                            <div className={styles.stack}><strong>{item.nome}</strong><div className={styles.badges}>
+                                <Badge tone={item.ativa ? "success" : "neutral"}>{item.ativa ? "Ativa" : "Inativa"}</Badge>
+                                {tipo === "impacto" && <>
+                                    <Badge>{item.haveraIndisponibilidade ? "Com indisponibilidade" : "Sem indisponibilidade"}</Badge>
+                                    <Badge>{item.impactaClientes ? "Impacta clientes" : "Sem impacto a clientes"}</Badge>
+                                </>}
+                            </div></div>
                             <div className={styles.categoryActions}>
-                                <button type="button" className={styles.secondaryButton} disabled={saving}
-                                    aria-label={`Editar ${item.nome}`} onClick={() => open(item)}>Editar</button>
-                                <button type="button" className={styles.secondaryButton} disabled={saving}
+                                <Button type="button" disabled={saving}
+                                    aria-label={`Editar ${item.nome}`} onClick={() => open(item)}>Editar</Button>
+                                <Button type="button" disabled={saving}
                                     onClick={() => void run(async () => {
                                         remember(await setGmudOptionStatus(tipo, item.id, !item.ativa));
                                     }, item.ativa ? "Opção desativada." : "Opção reativada.",
-                                    "A opção foi alterada. Recarregue a lista.")}>{item.ativa ? "Desativar" : "Reativar"}</button>
-                                <button type="button" className={styles.secondaryButton} disabled={saving}
-                                    onClick={() => {
-                                        if (!window.confirm(`Excluir “${item.nome}”?`)) return;
-                                        void run(async () => {
-                                            await deleteGmudOption(tipo, item.id);
-                                            setItems(current => current?.filter(row => row.id !== item.id));
-                                        }, "Opção excluída.", "A opção está em uso. Desative-a para preservar o histórico.");
-                                    }}>Excluir</button>
+                                    "A opção foi alterada. Recarregue a lista.")}>{item.ativa ? "Desativar" : "Reativar"}</Button>
+                                <ConfirmDialog container={container} variant="danger"
+                                    title="Excluir opção?" description={`“${item.nome}” será removida do catálogo.`} confirmLabel="Excluir opção"
+                                    trigger={<Button variant="ghost" disabled={saving} aria-label={`Excluir ${item.nome}`}>Excluir</Button>}
+                                    onConfirm={() => void run(async () => {
+                                        await deleteGmudOption(tipo, item.id);
+                                        setItems(current => current?.filter(row => row.id !== item.id));
+                                    }, "Opção excluída.", "A opção está em uso. Desative-a para preservar o histórico.")} />
                             </div>
                         </li>)}
                     </ul>
@@ -113,24 +140,26 @@ function CatalogPanel({ tipo }: { tipo: GmudCatalogKind }) {
                 <form className={styles.form} onSubmit={save}>
                     <h2 id="gmud-catalog-editor">{editing ? "Editar opção" : "Nova opção"}</h2>
                     <label>Nome
-                        <input required maxLength={120} autoFocus value={input.nome} disabled={saving}
+                        <Input required maxLength={120} autoFocus value={input.nome} disabled={saving}
                             onChange={event => setInput({ ...input, nome: event.target.value })} />
                     </label>
                     {tipo === "impacto" && <>
-                        <label><input type="checkbox" checked={input.haveraIndisponibilidade} disabled={saving}
-                            onChange={event => setInput({ ...input, haveraIndisponibilidade: event.target.checked })} />
-                        Haverá indisponibilidade</label>
-                        <label><input type="checkbox" checked={input.impactaClientes} disabled={saving}
-                            onChange={event => setInput({ ...input, impactaClientes: event.target.checked })} />
-                        Pode impactar clientes</label>
+                        <Checkbox checked={input.haveraIndisponibilidade} disabled={saving}
+                            onChange={event => setInput({ ...input, haveraIndisponibilidade: event.target.checked })}>
+                            Haverá indisponibilidade
+                        </Checkbox>
+                        <Checkbox checked={input.impactaClientes} disabled={saving}
+                            onChange={event => setInput({ ...input, impactaClientes: event.target.checked })}>
+                            Pode impactar clientes
+                        </Checkbox>
                     </>}
-                    {editError && <p role="alert">{editError}</p>}
+                    {editError && <Callout tone="danger" role="alert" title={editError} />}
                     <div className={styles.categoryActions}>
-                        <button type="button" className={styles.secondaryButton} disabled={saving}
+                        <Button type="button" disabled={saving}
                             onClick={() => {
                                 if (input === (editing ?? initial) || window.confirm("Descartar alterações?")) dialog.current?.close();
-                            }}>Cancelar</button>
-                        <button type="submit" className={styles.primaryButton} disabled={saving || !input.nome.trim()}>Salvar</button>
+                            }}>Cancelar</Button>
+                        <Button type="submit" variant="primary" disabled={saving || !input.nome.trim()}>Salvar</Button>
                     </div>
                 </form>
             </dialog>
@@ -142,20 +171,28 @@ export function GmudCatalogAdmin() {
     const { can } = useAuth();
     const canManageEnvironments = can("administracao.gerenciar-ambientes-gmud");
     const canManageImpacts = can("administracao.gerenciar-impactos-gmud");
-    const [selected, setSelected] = useState<GmudCatalogKind>("ambiente");
+    const { theme } = useTheme();
+    const { state } = useLocation();
+    const [params, setParams] = useSearchParams();
+    const selected = params.get("catalogo") === "impacto" ? "impacto" : "ambiente";
+    const setSelected = (tipo: GmudCatalogKind) => setParams(previous => {
+        const next = new URLSearchParams(previous);
+        next.set("catalogo", tipo);
+        return next;
+    }, { state });
     if (!canManageEnvironments && !canManageImpacts) return <Navigate to="/" replace />;
     const tipo = !canManageEnvironments ? "impacto" : !canManageImpacts ? "ambiente" : selected;
     return (
-        <div className={styles.page}>
+        <div className={styles.page} data-rw-theme={theme}>
             <header className={styles.header}>
-                <Link to="/admin">Administração</Link>
-                <h1>GMUD</h1>
+                <ButtonLink variant="ghost" to={adminBack(state)}>Voltar à administração</ButtonLink>
+                <h1>Catálogos de GMUD</h1>
             </header>
             {canManageEnvironments && canManageImpacts && <div className={styles.tabs}>
-                <button type="button" data-active={tipo === "ambiente"} aria-pressed={tipo === "ambiente"}
-                    onClick={() => setSelected("ambiente")}>Ambientes afetados</button>
-                <button type="button" data-active={tipo === "impacto"} aria-pressed={tipo === "impacto"}
-                    onClick={() => setSelected("impacto")}>Opções de impacto</button>
+                <Button type="button" data-active={tipo === "ambiente"} aria-pressed={tipo === "ambiente"}
+                    onClick={() => setSelected("ambiente")}>Ambientes afetados</Button>
+                <Button type="button" data-active={tipo === "impacto"} aria-pressed={tipo === "impacto"}
+                    onClick={() => setSelected("impacto")}>Opções de impacto</Button>
             </div>}
             <CatalogPanel key={tipo} tipo={tipo} />
         </div>
