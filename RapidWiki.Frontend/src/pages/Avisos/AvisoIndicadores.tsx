@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { erroAviso, listarVersoesAviso, obterHistoricoCiencia, obterIndicadoresAviso } from "@/services/avisoService";
 import type { HistoricoCiencia, IndicadoresAviso, VersaoAvisoResumo } from "@/types/Aviso";
-import shared from "@/pages/Gmud/Gmud.module.css";
+import { ArrowLeft } from "lucide-react";
+import { useTheme } from "@/contexts/ThemeContext";
+import { Button, ButtonLink, Field, Select } from "@/design-system/Controls";
+import { DataTable, Pagination } from "@/design-system/DataTable";
+import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
+import { paginaAvisos } from "./avisoNavigation";
 import styles from "./Avisos.module.css";
 
 const formatador = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -20,6 +25,9 @@ export function AvisoIndicadores() {
 }
 
 function Indicadores({ id }: { id: string }) {
+    const { theme } = useTheme();
+    const { state } = useLocation();
+    const [retry, setRetry] = useState(0);
     const [versoes, setVersoes] = useState<Consulta<VersaoAvisoResumo[]>>();
     useEffect(() => {
         const request = new AbortController();
@@ -27,35 +35,51 @@ function Indicadores({ id }: { id: string }) {
             .then(dados => { if (!request.signal.aborted) setVersoes({ dados }); })
             .catch(error => { if (!request.signal.aborted) setVersoes(estadoErro(error)); });
         return () => request.abort();
-    }, [id]);
+    }, [id, retry]);
 
-    return <section className={shared.page}>
-        <Link to={`/avisos/${id}`} className={shared.back}>Voltar ao aviso</Link>
-        <header className={shared.header}><div className={shared.title}><h1>Versões e indicadores</h1></div></header>
+    return <section className={styles.page} data-rw-theme={theme}>
+        <ButtonLink variant="ghost" to={`/avisos/${id}`} state={state}><ArrowLeft size={16} aria-hidden="true" /> Voltar ao aviso</ButtonLink>
+        <header className={styles.header}><h1>Versões e indicadores</h1></header>
         {!versoes && <p role="status">Carregando versões…</p>}
-        {versoes?.erro && <p role="alert" className={shared.alert}>{versoes.erro}</p>}
+        {versoes?.erro && <Callout tone="danger" role="alert" title={versoes.erro}><Button onClick={() => setRetry(value => value + 1)}>Tentar novamente</Button></Callout>}
         {versoes?.dados && <SelecaoVersao id={id} versoes={versoes.dados} />}
     </section>;
 }
 
 function SelecaoVersao({ id, versoes }: { id: string; versoes: VersaoAvisoResumo[] }) {
-    const [numero, setNumero] = useState(versoes[0]?.numero);
-    if (!numero) return <p>Nenhuma versão publicada.</p>;
+    const [params] = useSearchParams();
+    const navigate = useNavigate();
+    const { state, hash } = useLocation();
+    const setParams = (next: URLSearchParams) => {
+        void navigate({ search: next.toString(), hash }, { state });
+    };
+    const numero = versoes.find(item => String(item.numero) === params.get("versao"))?.numero ?? versoes[0]?.numero;
+    const pagina = paginaAvisos(params);
+    if (!numero) return <EmptyState title="Nenhuma versão publicada" description="Os indicadores ficam disponíveis após a publicação." />;
     return <>
-        <div className={shared.field}>
-            <label htmlFor="versao-indicadores">Versão publicada</label>
-            <select id="versao-indicadores" value={numero} onChange={event => setNumero(Number(event.target.value))}>
+        <Field label="Versão publicada">
+            {props => <Select {...props} value={numero} onChange={event => {
+                const next = new URLSearchParams(params);
+                next.set("versao", event.target.value);
+                next.delete("pagina");
+                setParams(next);
+            }}>
                 {versoes.map(item => <option value={item.numero} key={item.numero}>
                     Versão {item.numero} · {formatador.format(new Date(item.criadaEm))}
                 </option>)}
-            </select>
-        </div>
-        <Relatorio key={numero} id={id} versao={numero} />
+            </Select>}
+        </Field>
+        <Relatorio key={numero} id={id} versao={numero} pagina={pagina} setPagina={value => {
+            const next = new URLSearchParams(params);
+            if (value === 1) next.delete("pagina");
+            else next.set("pagina", String(value));
+            setParams(next);
+        }} />
     </>;
 }
 
-function Relatorio({ id, versao }: { id: string; versao: number }) {
-    const [pagina, setPagina] = useState(1);
+function Relatorio({ id, versao, pagina, setPagina }: { id: string; versao: number; pagina: number; setPagina: (value: number) => void }) {
+    const [retry, setRetry] = useState(0);
     const [historico, setHistorico] = useState<string>();
     const [resultado, setResultado] = useState<{ pagina: number; estado: Consulta<IndicadoresAviso> }>();
     const estado = resultado?.pagina === pagina ? resultado.estado : undefined;
@@ -69,16 +93,16 @@ function Relatorio({ id, versao }: { id: string; versao: number }) {
                 if (!request.signal.aborted && falha) setResultado({ pagina, estado: falha });
             });
         return () => request.abort();
-    }, [id, versao, pagina]);
+    }, [id, versao, pagina, retry]);
 
     const dados = estado?.dados;
     return <>
         {!estado && <p role="status">Carregando indicadores…</p>}
-        {estado?.erro && <p role="alert" className={shared.alert}>{estado.erro}</p>}
+        {estado?.erro && <Callout tone="danger" role="alert" title={estado.erro}><Button onClick={() => setRetry(value => value + 1)}>Tentar novamente</Button></Callout>}
         {dados && <>
-            <article className={shared.section}>
+            <article className={styles.panel}>
                 <h2>{dados.versao.titulo}</h2>
-                <p>Prioridade {dados.versao.prioridade}</p>
+                <Badge>Prioridade {dados.versao.prioridade}</Badge>
                 <p className={styles.content}>{dados.conteudo}</p>
                 <dl className={styles.metrics}>
                     <div><dt>Destinatários</dt><dd>{dados.destinatarios}</dd></div>
@@ -90,9 +114,9 @@ function Relatorio({ id, versao }: { id: string; versao: number }) {
                 </dl>
                 {!dados.requerCiencia && <p>Esta versão não solicita ciência.</p>}
             </article>
-            <div className={styles.tableWrap}>
-                <table className={styles.table}>
-                    <caption>Destinatários da publicação</caption>
+            {dados.pessoas.length === 0 ? <EmptyState title="Nenhum destinatário nesta página"
+                description="As visualizações e confirmações individuais aparecem aqui." /> :
+            <DataTable caption="Destinatários da publicação">
                     <thead><tr><th scope="col">Pessoa</th><th scope="col">Visualização</th>
                         <th scope="col">Ciência</th><th scope="col">Ações</th></tr></thead>
                     <tbody>
@@ -100,24 +124,20 @@ function Relatorio({ id, versao }: { id: string; versao: number }) {
                             <tr key={pessoa.usuarioId}>
                                 <th scope="row">{pessoa.nome}</th>
                                 <td>{pessoa.visualizadaEm ? formatador.format(new Date(pessoa.visualizadaEm)) : "Sem visualização"}</td>
-                                <td>{cienciaTexto(pessoa.confirmadaEm, dados.requerCiencia)}</td>
-                                <td><button type="button" className={shared.button} aria-expanded={historico === pessoa.usuarioId}
+                                <td><Badge tone={pessoa.confirmadaEm ? "success" : dados.requerCiencia ? "warning" : "neutral"}>
+                                    {cienciaTexto(pessoa.confirmadaEm, dados.requerCiencia)}
+                                </Badge></td>
+                                <td><Button aria-expanded={historico === pessoa.usuarioId}
                                     aria-label={`Histórico de ${pessoa.nome}`}
-                                    onClick={() => setHistorico(atual => atual === pessoa.usuarioId ? undefined : pessoa.usuarioId)}>Histórico</button></td>
+                                    onClick={() => setHistorico(atual => atual === pessoa.usuarioId ? undefined : pessoa.usuarioId)}>Histórico</Button></td>
                             </tr>
                         ))}
                     </tbody>
-                </table>
-            </div>
+            </DataTable>}
             {historico && <HistoricoPessoa key={historico} id={id} usuarioId={historico} />}
         </>}
-        {(pagina > 1 || dados?.temProxima) && <nav className={shared.actions} aria-label="Páginas de destinatários">
-            <button type="button" className={shared.button} disabled={pagina === 1}
-                onClick={() => { setPagina(pagina - 1); setHistorico(undefined); }}>Anterior</button>
-            <span>Página {pagina}</span>
-            <button type="button" className={shared.button} disabled={!dados?.temProxima}
-                onClick={() => { setPagina(pagina + 1); setHistorico(undefined); }}>Próxima</button>
-        </nav>}
+        {(pagina > 1 || dados?.temProxima) && <Pagination page={pagina} hasNext={dados?.temProxima}
+            label="Páginas de destinatários" onChange={value => { setPagina(value); setHistorico(undefined); }} />}
     </>;
 }
 
@@ -127,19 +147,18 @@ function cienciaTexto(data: string | null, solicitada = true) {
 
 function HistoricoPessoa({ id, usuarioId }: { id: string; usuarioId: string }) {
     const [estado, setEstado] = useState<Consulta<HistoricoCiencia>>();
+    const [retry, setRetry] = useState(0);
     useEffect(() => {
         const request = new AbortController();
         void obterHistoricoCiencia(id, usuarioId, request.signal)
             .then(dados => { if (!request.signal.aborted) setEstado({ dados }); })
             .catch(error => { if (!request.signal.aborted) setEstado(estadoErro(error)); });
         return () => request.abort();
-    }, [id, usuarioId]);
+    }, [id, usuarioId, retry]);
 
     if (!estado) return <p role="status">Carregando histórico…</p>;
-    if (estado.erro !== undefined) return <p role="alert" className={shared.alert}>{estado.erro}</p>;
-    return <div className={styles.tableWrap}>
-        <table className={styles.table}>
-            <caption>Histórico de {estado.dados.nome}</caption>
+    if (estado.erro !== undefined) return <Callout tone="danger" role="alert" title={estado.erro}><Button onClick={() => setRetry(value => value + 1)}>Tentar novamente</Button></Callout>;
+    return <DataTable caption={`Histórico de ${estado.dados.nome}`}>
             <thead><tr><th scope="col">Versão</th><th scope="col">Visualização</th><th scope="col">Ciência</th></tr></thead>
             <tbody>
                 {estado.dados.versoes.map(item => <tr key={item.versao}>
@@ -148,6 +167,5 @@ function HistoricoPessoa({ id, usuarioId }: { id: string; usuarioId: string }) {
                     <td>{item.confirmadaEm ? formatador.format(new Date(item.confirmadaEm)) : "Sem confirmação"}</td>
                 </tr>)}
             </tbody>
-        </table>
-    </div>;
+    </DataTable>;
 }

@@ -1,11 +1,13 @@
 import clsx from "clsx";
 import { Check, CheckCheck } from "lucide-react";
-import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 
 import { getOperationError } from "@/api/operationError";
 import { notificationPermissions, useNotifications } from "@/contexts/NotificationsContext";
 import { useToast } from "@/contexts/ToastContext";
+import { Button } from "@/design-system/Controls";
+import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
 import { useAuth } from "@/hooks/useAuth";
 import { markAllNotificationsRead, markNotificationRead, openNotification } from "@/services/notificationService";
 import type { NotificationPage } from "@/types/Notification";
@@ -25,10 +27,15 @@ export function NotificationList({ data, error, onOpen }: NotificationListProps)
     const { refresh } = useNotifications();
     const notify = useToast();
     const navigate = useNavigate();
+    const location = useLocation();
+    const lista = useRef<HTMLDivElement>(null);
+    const processando = useRef(false);
     const [busy, setBusy] = useState(false);
     const canMark = can(notificationPermissions.mark);
 
     async function act(action: () => Promise<void>, success?: string) {
+        if (processando.current) return;
+        processando.current = true;
         setBusy(true);
         try {
             await action();
@@ -38,62 +45,72 @@ export function NotificationList({ data, error, onOpen }: NotificationListProps)
             if (message) notify({ type: "error", message });
         } finally {
             refresh();
+            processando.current = false;
             setBusy(false);
         }
     }
 
-    if (error) return (
-        <div className={styles.message}>
-            <p role="alert">{error}</p>
-            <button type="button" className={styles.action} onClick={refresh}>Tentar novamente</button>
-        </div>
-    );
-    if (!data) return <p className={styles.message} role="status">Carregando notificações…</p>;
+    if (!data && !error) return <p className={styles.message} role="status">Carregando notificações…</p>;
 
     return (
-        <div>
+        <div className={styles.body} ref={lista} tabIndex={-1}>
+            {error && <Callout tone="danger" title={error} role="alert">
+                <Button onClick={refresh}>Tentar novamente</Button>
+            </Callout>}
+            {data && <>
             {canMark && data.unreadCount > 0 && (
                 <div className={styles.actions}>
-                    <button type="button" className={styles.action} disabled={busy}
-                        onClick={() => void act(markAllNotificationsRead, "Notificações marcadas como lidas.")}>
+                    <Button aria-disabled={busy}
+                        onClick={() => void act(async () => {
+                            await markAllNotificationsRead();
+                            lista.current?.focus({ preventScroll: true });
+                        }, "Notificações marcadas como lidas.")}>
                         <CheckCheck size={16} aria-hidden="true" /> Marcar todas como lidas
-                    </button>
+                    </Button>
                 </div>
             )}
             {data.items.length === 0 ? (
-                <p className={styles.message}>Nenhuma notificação nesta página.</p>
+                <EmptyState title="Nenhuma notificação nesta página" description="Quando houver novas entregas, elas aparecerão aqui." />
             ) : (
                 <ul className={styles.items}>
                     {data.items.map((item) => (
-                        <li key={item.id} className={clsx(styles.item, !item.isRead && styles.unread)}>
+                        <li key={item.id} tabIndex={-1} className={clsx(styles.item, !item.isRead && styles.unread)}>
                             <div className={styles.details}>
                                 {item.canOpen && canMark ? (
-                                    <button type="button" className={styles.subject} disabled={busy}
+                                    <Button variant="ghost" className={styles.subject} aria-disabled={busy}
                                         onClick={() => void act(async () => {
                                             const path = await openNotification(item.id);
                                             onOpen?.();
-                                            void navigate(path);
+                                            const state = location.pathname === "/notifications"
+                                                ? { avisoOrigem: location.pathname + location.search + location.hash } : undefined;
+                                            void navigate(path, { state });
                                         })}>
                                         {item.subject}
-                                    </button>
+                                    </Button>
                                 ) : <strong>{item.subject}</strong>}
                                 <p>{item.preview}</p>
                                 <small>
-                                    {!item.isRead && "Não lida · "}
+                                    {!item.isRead && <Badge tone="info">Não lida</Badge>}
                                     <time dateTime={item.createdAt}>{dateFormat.format(new Date(item.createdAt))}</time>
                                 </small>
                             </div>
                             {!item.isRead && canMark && (
-                                <button type="button" className={styles.iconButton}
-                                    aria-label={`Marcar como lida: ${item.subject}`}
-                                    disabled={busy} onClick={() => void act(() => markNotificationRead(item.id), "Notificação marcada como lida.")}>
+                                <Button iconOnly variant="ghost" aria-label={`Marcar como lida: ${item.subject}`}
+                                    aria-disabled={busy} onClick={event => {
+                                        const row = event.currentTarget.closest("li");
+                                        void act(async () => {
+                                            await markNotificationRead(item.id);
+                                            if (row?.contains(document.activeElement)) row.focus({ preventScroll: true });
+                                        }, "Notificação marcada como lida.");
+                                    }}>
                                     <Check size={18} aria-hidden="true" />
-                                </button>
+                                </Button>
                             )}
                         </li>
                     ))}
                 </ul>
             )}
+            </>}
         </div>
     );
 }

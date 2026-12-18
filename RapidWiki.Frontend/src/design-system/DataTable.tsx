@@ -14,9 +14,10 @@ export function DataTable({ caption, children }: { caption: string; children: Re
     );
 }
 
-export function Pagination({ page, totalPages, onChange, label = "Paginação" }: {
+export function Pagination({ page, totalPages, hasNext, onChange, label = "Paginação" }: {
     page: number;
-    totalPages: number;
+    totalPages?: number;
+    hasNext?: boolean;
     onChange: (page: number) => void;
     label?: string;
 }) {
@@ -26,9 +27,9 @@ export function Pagination({ page, totalPages, onChange, label = "Paginação" }
                 <ChevronLeft size={18} aria-hidden="true" />
             </Button>
             <span className={styles.page} role="status" aria-atomic="true">
-                Página <strong>{page}</strong> de {totalPages}
+                Página <strong>{page}</strong>{totalPages !== undefined && ` de ${totalPages}`}
             </span>
-            <Button iconOnly aria-label="Próxima página" aria-disabled={page >= totalPages} onClick={() => onChange(page + 1)}>
+            <Button iconOnly aria-label="Próxima página" aria-disabled={!(hasNext ?? (totalPages !== undefined && page < totalPages))} onClick={() => onChange(page + 1)}>
                 <ChevronRight size={18} aria-hidden="true" />
             </Button>
         </nav>

@@ -1,7 +1,9 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import type { OpcaoAviso, OpcoesAviso, PublicoAviso } from "@/types/Aviso";
 import styles from "./Avisos.module.css";
-import shared from "@/pages/Gmud/Gmud.module.css";
+import { Checkbox, Field, Input } from "@/design-system/Controls";
+import { Pagination } from "@/design-system/DataTable";
+import { EmptyState } from "@/design-system/Feedback";
 
 function marcar(ids: string[], id: string, checked: boolean) {
     return checked ? [...ids.filter(item => item !== id), id] : ids.filter(item => item !== id);
@@ -13,15 +15,14 @@ function GrupoPublico({ label, opcoes, ids, onChange }: {
     ids: string[];
     onChange: (ids: string[]) => void;
 }) {
-    const inputId = useId();
     return (
-        <div className={shared.field}>
-            <label htmlFor={inputId}>{label}</label>
-            <select id={inputId} multiple size={Math.min(6, Math.max(2, opcoes.length))}
-                value={ids} onChange={event => onChange(Array.from(event.currentTarget.selectedOptions, item => item.value))}>
-                {opcoes.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
-            </select>
-        </div>
+        <fieldset className={styles.group}>
+            <legend>{label} ({ids.length})</legend>
+            {opcoes.length ? <div className={styles.options}>
+                {opcoes.map(item => <Checkbox key={item.id} checked={ids.includes(item.id)}
+                    onChange={event => onChange(marcar(ids, item.id, event.target.checked))}>{item.nome}</Checkbox>)}
+            </div> : <p className={styles.hint}>Nenhuma opção disponível.</p>}
+        </fieldset>
     );
 }
 
@@ -59,13 +60,11 @@ export function PublicoAvisoFields({ publico, opcoes, admin, onChange }: {
     }
 
     return (
-        <fieldset className={shared.section}>
+        <fieldset className={styles.section}>
             <legend>Público</legend>
-            {admin && <label className={styles.check}>
-                <input type="checkbox" checked={publico.geral}
-                    onChange={event => onChange({ ...publico, geral: event.target.checked })} />
+            {admin && <Checkbox checked={publico.geral} onChange={event => onChange({ ...publico, geral: event.target.checked })}>
                 Aviso geral
-            </label>}
+            </Checkbox>}
             {publico.geral ? <p>Todas as contas ativas no momento da publicação.</p> : <>
                 <div className={styles.columns}>
                     <GrupoPublico label="Departamentos" opcoes={opcoes.departamentos} ids={publico.departamentos}
@@ -73,39 +72,30 @@ export function PublicoAvisoFields({ publico, opcoes, admin, onChange }: {
                     <GrupoPublico label="Cargos" opcoes={opcoes.cargos} ids={publico.cargos}
                         onChange={cargos => onChange({ ...publico, cargos })} />
                 </div>
-                <p className={shared.sectionHint}>Quem corresponde aos filtros já aparece selecionado. Marque ou desmarque pessoas para ajustar o público.</p>
-                <div className={shared.field}>
-                    <label htmlFor="busca-destinatarios">Buscar pessoas</label>
-                    <input id="busca-destinatarios" type="search" value={busca}
-                        onChange={event => { setBusca(event.target.value); setPagina(1); }} />
-                </div>
-                <label className={styles.check}>
-                    <input type="checkbox" checked={somenteSelecionados}
-                        onChange={event => { setSomenteSelecionados(event.target.checked); setPagina(1); }} />
+                <p className={styles.hint}>Quem corresponde aos filtros já aparece selecionado. Marque ou desmarque pessoas para ajustar o público.</p>
+                <Field label="Buscar pessoas">
+                    {props => <Input {...props} type="search" value={busca}
+                        onChange={event => { setBusca(event.target.value); setPagina(1); }} />}
+                </Field>
+                <Checkbox checked={somenteSelecionados} onChange={event => { setSomenteSelecionados(event.target.checked); setPagina(1); }}>
                     Mostrar apenas selecionados
-                </label>
+                </Checkbox>
                 <p role="status">{selecionados.size} destinatários selecionados</p>
-                {visiveis.length === 0 && <p>Nenhuma pessoa encontrada.</p>}
+                {visiveis.length === 0 && <EmptyState title="Nenhuma pessoa encontrada" description="Ajuste a busca ou confira os grupos selecionados." />}
                 <ul className={styles.people}>
                     {visiveis.map(pessoa => (
                         <li key={pessoa.id}>
-                            <label className={styles.check}>
-                                <input type="checkbox" checked={selecionados.has(pessoa.id)}
-                                    onChange={event => alternar(pessoa.id, event.target.checked)} />
+                            <Checkbox checked={selecionados.has(pessoa.id)} onChange={event => alternar(pessoa.id, event.target.checked)}>
                                 {pessoa.nome}
-                                <span className={shared.sectionHint}>
+                                <span className={styles.hint}>
                                     {opcoes.departamentos.filter(dep => pessoa.departamentos.includes(dep.id)).map(dep => dep.nome).join(", ")}
                                 </span>
-                            </label>
+                            </Checkbox>
                         </li>
                     ))}
                 </ul>
-                {pessoas.length > porPagina && <div className={shared.actions}>
-                    <button type="button" className={shared.button} disabled={atual === 1} onClick={() => setPagina(atual - 1)}>Anterior</button>
-                    <span>Página {atual}</span>
-                    <button type="button" className={shared.button} disabled={atual * porPagina >= pessoas.length}
-                        onClick={() => setPagina(atual + 1)}>Próxima</button>
-                </div>}
+                {pessoas.length > porPagina && <Pagination page={atual} totalPages={Math.ceil(pessoas.length / porPagina)}
+                    label="Páginas de pessoas" onChange={setPagina} />}
             </>}
         </fieldset>
     );
