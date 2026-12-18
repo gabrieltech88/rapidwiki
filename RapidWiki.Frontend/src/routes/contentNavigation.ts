@@ -7,17 +7,28 @@ export function procedureListOrigin({ pathname, search, hash }: Location) {
 export function procedureListBack(state: unknown): string | undefined {
     if (typeof state !== "object" || state === null || !("procedureList" in state)) return;
     const path = state.procedureList;
-    if (typeof path !== "string" || !/^(?:\/|\/(?:procedures\/)?drafts|\/departments\/[\w-]+(?:\/procedures)?)(?:[?#].*)?$/.test(path)) return;
+    if (typeof path !== "string" || /[\t\r\n]/.test(path)) return;
+    const pathname = path.split(/[?#]/, 1)[0];
+    if (!/^(?:\/|\/(?:procedures\/)?drafts\/?|\/departments\/[\w-]+(?:\/procedures)?\/?)$/.test(pathname)) return;
     return path;
 }
 
+// Shared upper bound for the paginated content endpoints.
+const maxListPage = 268435455;
+
+function normalizeListPage(page: number) {
+    return Number.isSafeInteger(page) && page >= 1 && page <= maxListPage ? page : 1;
+}
+
 export function listPage(params: URLSearchParams) {
-    return Math.max(1, Math.min(268435455, Math.trunc(Number(params.get("page"))) || 1));
+    const value = params.get("page");
+    return value && /^[0-9]+$/.test(value) ? normalizeListPage(Number(value)) : 1;
 }
 
 export function withListPage(params: URLSearchParams, page: number) {
     const next = new URLSearchParams(params);
-    if (page === 1) next.delete("page");
-    else next.set("page", String(page));
+    const normalized = normalizeListPage(page);
+    if (normalized === 1) next.delete("page");
+    else next.set("page", String(normalized));
     return next;
 }

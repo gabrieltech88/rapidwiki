@@ -1,6 +1,6 @@
 import { Network, Plus } from "lucide-react";
 import { useCallback, useState, type FormEvent } from "react";
-import { Link, Navigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 
 import { DepartmentSections, DraftSections } from "@/components/DepartmentSections/DepartmentSections";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -20,6 +20,7 @@ const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZ
 
 export function MindMapCatalog({ draftsOnly = false }: { draftsOnly?: boolean }) {
     const { theme } = useTheme();
+    const { hash } = useLocation();
     const { departmentId } = useParams();
     const [params, setParams] = useSearchParams();
     const { can, hasRole } = useAuth();
@@ -88,7 +89,7 @@ export function MindMapCatalog({ draftsOnly = false }: { draftsOnly?: boolean })
                         : "Explore processos e conhecimentos em mapas visuais deste departamento."}</p>
                 </div>
                 {canEdit && (
-                    <ButtonLink variant="primary" to={`/mind-maps/new${mindMapOrigin(departmentId, drafts, params)}`}>
+                    <ButtonLink variant="primary" to={`/mind-maps/new${mindMapOrigin(departmentId, drafts, params, hash)}`}>
                         <Plus size={17} aria-hidden="true" /> Novo mapa mental
                     </ButtonLink>
                 )}
@@ -129,7 +130,7 @@ export function MindMapCatalog({ draftsOnly = false }: { draftsOnly?: boolean })
                     {catalog.data.items.map(item => (
                         <li key={item.id}>
                             <Link className={styles.card}
-                                to={`/mind-maps/${item.id}${drafts ? "/edit" : ""}${mindMapOrigin(departmentId, drafts, params)}`}>
+                                to={`/mind-maps/${item.id}${drafts ? "/edit" : ""}${mindMapOrigin(departmentId, drafts, params, hash)}`}>
                                 <span className={styles.cardIcon}><Network size={20} aria-hidden="true" /></span>
                                 <div className={styles.cardBody}>
                                     <Badge tone={drafts ? "neutral" : "success"}>
