@@ -91,6 +91,8 @@ Ao abrir o link de validação sem sessão, o login retoma o detalhe da GMUD. O 
 - **Datas da GMUD:** o seletor compartilhado usa calendário com horário de 24 horas e aceita digitação em dd/MM/aaaa HH:mm. Os campos mantêm o horário local durante a edição e usam a conversão existente para UTC ao enviar. Início, fim e deadline podem ficar vazios no rascunho e são exigidos no envio para validação.
 - **Administração:** o modal de usuário tem o campo opcional **Telefone**, usado na comunicação da GMUD, e a caixa **Gerente (aprova GMUD emergencial)**, e a lista mostra "· Gerente" ao lado do perfil.
 
+O painel de andamento mostra a próxima etapa, o responsável técnico e os validadores pendentes. As regras avaliadas pela API ficam acessíveis pelo atalho **Ver impedimentos desta etapa**. Os atalhos de seção levam ao plano e ao histórico sem sair da tela. O retorno pela interface recupera os filtros e a página da lista de GMUDs.
+
 ## Editor, imagens e visualização
 
 - O `SimpleEditor` usa Tiptap e extensões de formatação, listas, tabelas, links e imagens. A edição grava `JSON.stringify(editor.getJSON())` no campo de conteúdo e carrega JSON existente ou Markdown legado.
