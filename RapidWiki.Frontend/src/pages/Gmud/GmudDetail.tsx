@@ -16,8 +16,13 @@ import {
     Trash2,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 
+import { useTheme } from "@/contexts/ThemeContext";
+import { Button, ButtonLink, Select, Textarea } from "@/design-system/Controls";
+import { DataTable } from "@/design-system/DataTable";
+import { Callout } from "@/design-system/Feedback";
+import { gmudListBack, useGmudSectionNavigation } from "./gmudNavigation";
 import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -127,9 +132,9 @@ function Texto({ titulo, valor }: { titulo: string; valor: string }) {
     );
 }
 
-function Secao({ titulo, acoes, children }: { titulo: string; acoes?: ReactNode; children: ReactNode }) {
+function Secao({ id, titulo, acoes, children }: { id?: string; titulo: string; acoes?: ReactNode; children: ReactNode }) {
     return (
-        <section className={styles.section}>
+        <section id={id} tabIndex={id ? -1 : undefined} className={styles.section}>
             <div className={styles.sectionHeader}>
                 <h2>{titulo}</h2>
                 {acoes}
@@ -158,14 +163,13 @@ function TabelaPassos({ passos, podeRegistrar, ocupado, onRegistrar }: {
     }
 
     return (
-        <div className={styles.tableWrapper}>
-            <table className={styles.table}>
+        <DataTable caption="Passos do plano de execução">
                 <thead>
                     <tr>
-                        <th>#</th>
-                        <th>Passo</th>
-                        <th>Responsável</th>
-                        <th>Status</th>
+                        <th scope="col">#</th>
+                        <th scope="col">Passo</th>
+                        <th scope="col">Responsável</th>
+                        <th scope="col">Status</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -181,7 +185,7 @@ function TabelaPassos({ passos, podeRegistrar, ocupado, onRegistrar }: {
                             </td>
                             <td>
                                 {podeRegistrar ? (
-                                    <select
+                                    <Select
                                         value={passo.status}
                                         disabled={ocupado}
                                         onChange={(event) => onRegistrar(passo, event.target.value as StatusPassoGmud)}
@@ -190,7 +194,7 @@ function TabelaPassos({ passos, podeRegistrar, ocupado, onRegistrar }: {
                                         {opcoes(STATUS_PASSO).map((opcao) => (
                                             <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
                                         ))}
-                                    </select>
+                                    </Select>
                                 ) : (
                                     <span className={clsx(styles.badge, TOM_PASSO[passo.status])}>{STATUS_PASSO[passo.status]}</span>
                                 )}
@@ -199,14 +203,21 @@ function TabelaPassos({ passos, podeRegistrar, ocupado, onRegistrar }: {
                         </tr>
                     ))}
                 </tbody>
-            </table>
-        </div>
+            </DataTable>
     );
 }
 
 export function GmudDetail() {
     const { gmudId = "" } = useParams();
     const navigate = useNavigate();
+    const irParaSecao = useGmudSectionNavigation();
+    const { state } = useLocation();
+    const voltarPara = gmudListBack(state);
+    const { theme } = useTheme();
+    const [portal, setPortal] = useState<HTMLDivElement | null>(null);
+    const acionador = useRef<HTMLElement | null>(null);
+    const fecharDialogo = useRef<HTMLButtonElement>(null);
+    const executando = useRef(false);
     const notify = useToast();
     const { can, hasRole } = useAuth();
     const canWrite = can("departamentos.listar-para-procedimento") && (hasRole("Admin") || hasRole("Editor"));
@@ -250,6 +261,7 @@ export function GmudDetail() {
     const gmud = estado?.id === gmudId ? estado.gmud : undefined;
 
     function abrir(novo: Dialogo) {
+        acionador.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setDialogo(novo);
         setErroDialogo(null);
         setTexto("");
@@ -270,6 +282,8 @@ export function GmudDetail() {
 
     /** Executa uma ação direta (sem diálogo) e recarrega a GMUD. */
     async function executar(acao: () => Promise<void>, sucesso: string, fallback: string) {
+        if (executando.current) return;
+        executando.current = true;
         setOcupado(true);
         setFalha(null);
 
@@ -280,18 +294,16 @@ export function GmudDetail() {
         } catch (error) {
             const detalhe = paraFalha(error, fallback);
 
-            if (detalhe.regras.length > 0) {
-                setFalha(detalhe);
-            } else {
-                notify({ type: "error", message: detalhe.mensagem });
-            }
+            setFalha(detalhe);
+            notify({ type: "error", message: detalhe.mensagem });
         } finally {
+            executando.current = false;
             setOcupado(false);
         }
     }
 
     async function confirmarDialogo() {
-        if (!gmud || !dialogo) {
+        if (!gmud || !dialogo || executando.current) {
             return;
         }
 
@@ -347,6 +359,7 @@ export function GmudDetail() {
                 break;
         }
 
+        executando.current = true;
         setOcupado(true);
         setErroDialogo(null);
 
@@ -356,7 +369,7 @@ export function GmudDetail() {
             setDialogo(null);
 
             if (dialogo.tipo === "excluir") {
-                navigate("/gmuds", { replace: true });
+                navigate(voltarPara, { replace: true });
                 return;
             }
 
@@ -365,25 +378,24 @@ export function GmudDetail() {
         } catch (error) {
             setErroDialogo(paraFalha(error, "Não foi possível concluir a ação."));
         } finally {
+            executando.current = false;
             setOcupado(false);
         }
     }
 
     if (!estado || estado.id !== gmudId) {
-        return <Carregando />;
+        return <div data-rw-theme={theme}><Carregando /></div>;
     }
 
     if (!gmud) {
         return (
-            <div className={styles.page}>
-                <Link to="/gmuds" className={styles.back}>
-                    <ArrowLeft size={15} aria-hidden="true" /> GMUDs
-                </Link>
-                <div className={styles.empty}>
-                    <AlertCircle size={22} aria-hidden="true" />
-                    <p>{estado.erro}</p>
-                    <button type="button" className={styles.button} onClick={() => void buscar()}>Tentar novamente</button>
-                </div>
+            <div className={styles.page} data-rw-theme={theme}>
+                <ButtonLink to={voltarPara} variant="ghost">
+                    <ArrowLeft size={15} aria-hidden="true" /> Voltar às GMUDs
+                </ButtonLink>
+                <Callout role="alert" tone="danger" title={estado.erro ?? "Não foi possível carregar a GMUD."}>
+                    <Button onClick={() => void buscar()}>Tentar novamente</Button>
+                </Callout>
             </div>
         );
     }
@@ -399,10 +411,17 @@ export function GmudDetail() {
     const mostrarAvaliacao = gmud.status === "ValidacaoExecucao" || gmud.status === "Concluida";
     // Quem ainda falta responder, para o solicitante cobrar fora da wiki.
     const aguardando = gmud.status === "EmValidacao"
-        ? gmud.validadores.filter((validador) => validador.statusValidacao !== "DeAcordo")
+        ? gmud.validadores.filter((validador) => validador.statusValidacao === "Pendente")
         : gmud.status === "ValidacaoExecucao"
             ? gmud.validadores.filter((validador) => validador.statusAvaliacao === "Pendente")
             : [];
+    const rejeitaram = gmud.status === "EmValidacao"
+        ? gmud.validadores.filter((validador) => validador.statusValidacao === "NaoDeAcordo")
+        : [];
+    const responsaveisConclusao = [
+        aguardando.length > 0 ? "Comentários dos validadores" : "",
+        gmud.aprovacaoPendente ? "Aprovação do gerente" : "",
+    ].filter(Boolean);
     const pendenciasEnvio = gmud.regrasEnvio.filter((regra) => regra.situacao === "Erro").length;
     const prazoAberto = acoes.podeRegistrarOcorrencia;
     const opcoesDepartamento = departamentos ?? [];
@@ -443,7 +462,9 @@ export function GmudDetail() {
         },
         encerrar: {
             titulo: "Encerrar execução",
-            descricao: "Registre como a mudança terminou. Em seguida, cada validador comenta a execução; com o último comentário, a GMUD é concluída.",
+            descricao: gmud.aprovacaoPendente
+                ? "Registre o resultado. A conclusão depende dos comentários dos validadores e da aprovação do gerente."
+                : "Registre o resultado. A GMUD é concluída quando todos os validadores comentam a execução.",
             confirmar: "Encerrar execução",
             rotuloTexto: resultado === "Sucesso" ? "Observações e lições aprendidas (opcional)" : "Observações e lições aprendidas",
         },
@@ -463,17 +484,19 @@ export function GmudDetail() {
         },
         avaliacao: {
             titulo: dialogo.tipo === "avaliacao" && dialogo.status === "ComRessalvas" ? "Execução com ressalvas" : "Execução sem ressalvas",
-            descricao: "Comente como foi a execução. Quando todos os validadores comentarem, a GMUD é concluída.",
+            descricao: gmud.aprovacaoPendente
+                ? "Registre seu comentário. A conclusão também depende da aprovação do gerente."
+                : "Registre seu comentário. A GMUD é concluída quando todos os validadores comentam.",
             confirmar: "Registrar",
             rotuloTexto: "Comentário sobre a execução",
         },
     }[dialogo.tipo];
 
     return (
-        <div className={styles.page}>
-            <Link to="/gmuds" className={styles.back}>
-                <ArrowLeft size={15} aria-hidden="true" /> GMUDs
-            </Link>
+        <div className={styles.page} data-rw-theme={theme} ref={setPortal}>
+            <ButtonLink to={voltarPara} variant="ghost">
+                <ArrowLeft size={15} aria-hidden="true" /> Voltar às GMUDs
+            </ButtonLink>
 
             <header className={styles.header}>
                 <div>
@@ -494,88 +517,122 @@ export function GmudDetail() {
                 </div>
             </header>
 
-            <div className={`${styles.actions} ${styles.actionsBar}`}>
-                <GmudPdfButton key={gmud.id} id={gmud.id} />
-                {acoes.podeEditar && (
-                    <Link to={`/gmuds/${gmud.id}/editar`} className={styles.button}>
-                        <Pencil size={14} aria-hidden="true" /> Editar
-                    </Link>
+            <Secao id="andamento" titulo="Andamento da mudança">
+                <dl className={styles.details}>
+                    <Item rotulo="Próxima etapa">{{
+                        Rascunho: gmud.tipo === "Emergencial" ? "Início da execução" : "Envio para validação",
+                        EmValidacao: "Concordância dos validadores",
+                        Aprovada: "Início da execução",
+                        EmExecucao: "Registro dos passos e encerramento",
+                        ValidacaoExecucao: responsaveisConclusao.join(" · ") || "Conclusão automática",
+                        Concluida: prazoAberto ? "Registro de ocorrências disponível" : "Concluída",
+                        Cancelada: "Cancelada",
+                    }[gmud.status]}</Item>
+                    <Item rotulo="Responsável técnico">{gmud.responsavelTecnico?.nome ?? "A definir"}</Item>
+                    <Item rotulo="Início previsto">{formatarDataHora(gmud.inicioPrevisto)}</Item>
+                </dl>
+                {aguardando.length > 0 && <p className={styles.sectionHint}>
+                    {gmud.status === "EmValidacao" ? "Validação do plano pendente para" : "Comentário da execução pendente para"}{" "}
+                    <strong>{aguardando.map((validador) => validador.usuario.nome).join(", ")}</strong>.
+                </p>}
+                {rejeitaram.length > 0 && <p className={styles.sectionHint}>
+                    Não de acordo registrado por{" "}
+                    <strong>{rejeitaram.map((validador) => validador.usuario.nome).join(", ")}</strong>.
+                </p>}
+                {regrasVisiveis?.regras.some(regra => regra.situacao === "Erro") && (
+                    <a className={styles.jumpLink} onClick={irParaSecao} href="#regras">Ver impedimentos desta etapa</a>
                 )}
-                {acoes.podeEnviar && (
-                    <button
-                        type="button"
-                        className={styles.primaryButton}
-                        disabled={ocupado}
-                        onClick={() => void executar(() => enviarGmud(gmud.id), "GMUD enviada para validação.", "Não foi possível enviar a GMUD.")}
-                    >
-                        <Send size={14} aria-hidden="true" /> Enviar para validação
-                    </button>
-                )}
-                {acoes.podeValidar && (
-                    <>
-                        <button type="button" className={styles.primaryButton} disabled={ocupado} onClick={() => abrir({ tipo: "validacao", status: "DeAcordo" })}>
-                            <ThumbsUp size={14} aria-hidden="true" /> De acordo
-                        </button>
-                        <button type="button" className={styles.dangerButton} disabled={ocupado} onClick={() => abrir({ tipo: "validacao", status: "NaoDeAcordo" })}>
-                            <ThumbsDown size={14} aria-hidden="true" /> Não de acordo
-                        </button>
-                    </>
-                )}
-                {acoes.podeAvaliar && (
-                    <>
-                        <button type="button" className={styles.primaryButton} disabled={ocupado} onClick={() => abrir({ tipo: "avaliacao", status: "SemRessalvas" })}>
-                            <MessageSquare size={14} aria-hidden="true" /> Execução sem ressalvas
-                        </button>
-                        <button type="button" className={styles.button} disabled={ocupado} onClick={() => abrir({ tipo: "avaliacao", status: "ComRessalvas" })}>
-                            <MessageSquare size={14} aria-hidden="true" /> Execução com ressalvas
-                        </button>
-                    </>
-                )}
-                {acoes.podeAprovarEmergencial && (
-                    <button type="button" className={styles.primaryButton} disabled={ocupado} onClick={() => abrir({ tipo: "aprovar" })}>
-                        <CheckCircle2 size={14} aria-hidden="true" /> Aprovar como gerente
-                    </button>
-                )}
-                {acoes.podeIniciarExecucao && (
-                    <button type="button" className={styles.primaryButton} disabled={ocupado} onClick={() => abrir({ tipo: "iniciar" })}>
-                        <Play size={14} aria-hidden="true" /> Iniciar execução
-                    </button>
-                )}
-                {acoes.podeEncerrarExecucao && (
-                    <button type="button" className={styles.primaryButton} disabled={ocupado} onClick={() => abrir({ tipo: "encerrar" })}>
-                        <ClipboardCheck size={14} aria-hidden="true" /> Encerrar execução
-                    </button>
-                )}
-                {acoes.podeCriarCorrecao && (
-                    <Link to={`/gmuds/nova?origem=${gmud.id}`} className={styles.button}>
-                        <GitBranchPlus size={14} aria-hidden="true" /> Nova GMUD de correção
-                    </Link>
-                )}
-                {acoes.podeCancelar && (
-                    <button type="button" className={styles.dangerButton} disabled={ocupado} onClick={() => abrir({ tipo: "cancelar" })}>
-                        Cancelar GMUD
-                    </button>
-                )}
-                {acoes.podeExcluir && (
-                    <button type="button" className={styles.dangerButton} disabled={ocupado} onClick={() => abrir({ tipo: "excluir" })}>
-                        <Trash2 size={14} aria-hidden="true" /> Excluir rascunho
-                    </button>
-                )}
-            </div>
+                {ocupado && <p className={styles.sectionHint} role="status">Registrando alteração…</p>}
+                <div className={`${styles.actions} ${styles.actionGroup}`}>
+                    {acoes.podeEnviar && (
+                        <Button
+                            type="button"
+                            variant="primary"
+                            disabled={ocupado}
+                            onClick={() => void executar(() => enviarGmud(gmud.id), "GMUD enviada para validação.", "Não foi possível enviar a GMUD.")}
+                        >
+                            <Send size={14} aria-hidden="true" /> Enviar para validação
+                        </Button>
+                    )}
+                    {acoes.podeValidar && (
+                        <>
+                            <Button type="button" variant="primary" disabled={ocupado} onClick={() => abrir({ tipo: "validacao", status: "DeAcordo" })}>
+                                <ThumbsUp size={14} aria-hidden="true" /> De acordo
+                            </Button>
+                            <Button type="button" variant="ghost" disabled={ocupado} onClick={() => abrir({ tipo: "validacao", status: "NaoDeAcordo" })}>
+                                <ThumbsDown size={14} aria-hidden="true" /> Não de acordo
+                            </Button>
+                        </>
+                    )}
+                    {acoes.podeAvaliar && (
+                        <>
+                            <Button type="button" variant="primary" disabled={ocupado} onClick={() => abrir({ tipo: "avaliacao", status: "SemRessalvas" })}>
+                                <MessageSquare size={14} aria-hidden="true" /> Execução sem ressalvas
+                            </Button>
+                            <Button type="button" disabled={ocupado} onClick={() => abrir({ tipo: "avaliacao", status: "ComRessalvas" })}>
+                                <MessageSquare size={14} aria-hidden="true" /> Execução com ressalvas
+                            </Button>
+                        </>
+                    )}
+                    {acoes.podeAprovarEmergencial && (
+                        <Button type="button" variant="primary" disabled={ocupado} onClick={() => abrir({ tipo: "aprovar" })}>
+                            <CheckCircle2 size={14} aria-hidden="true" /> Aprovar como gerente
+                        </Button>
+                    )}
+                    {acoes.podeIniciarExecucao && (
+                        <Button type="button" variant="primary" disabled={ocupado} onClick={() => abrir({ tipo: "iniciar" })}>
+                            <Play size={14} aria-hidden="true" /> Iniciar execução
+                        </Button>
+                    )}
+                    {acoes.podeEncerrarExecucao && (
+                        <Button type="button" variant="primary" disabled={ocupado} onClick={() => abrir({ tipo: "encerrar" })}>
+                            <ClipboardCheck size={14} aria-hidden="true" /> Encerrar execução
+                        </Button>
+                    )}
+                </div>
+                <div className={`${styles.actions} ${styles.actionGroup}`}>
+                    <GmudPdfButton key={gmud.id} id={gmud.id} />
+                    {acoes.podeEditar && (
+                        <ButtonLink to={`/gmuds/${gmud.id}/editar`} state={state}>
+                            <Pencil size={14} aria-hidden="true" /> Editar
+                        </ButtonLink>
+                    )}
+                    {acoes.podeCriarCorrecao && (
+                        <ButtonLink to={`/gmuds/nova?origem=${gmud.id}`} state={state}>
+                            <GitBranchPlus size={14} aria-hidden="true" /> Nova GMUD de correção
+                        </ButtonLink>
+                    )}
+                    {acoes.podeCancelar && (
+                        <Button type="button" variant="ghost" disabled={ocupado} onClick={() => abrir({ tipo: "cancelar" })}>
+                            Cancelar GMUD
+                        </Button>
+                    )}
+                    {acoes.podeExcluir && (
+                        <Button type="button" variant="ghost" disabled={ocupado} onClick={() => abrir({ tipo: "excluir" })}>
+                            <Trash2 size={14} aria-hidden="true" /> Excluir rascunho
+                        </Button>
+                    )}
+                </div>
+                {falha && <Callout tone="danger" title={falha.mensagem} role="alert">
+                    <RegrasLista regras={falha.regras.filter(regra => regra.situacao !== "Ok")} />
+                </Callout>}
+            </Secao>
 
+            <nav className={styles.sectionNav} aria-label="Seções da GMUD">
+                <a onClick={irParaSecao} href="#validadores">Validadores</a>
+                <a onClick={irParaSecao} href="#descricao">Descrição</a>
+                <a onClick={irParaSecao} href="#equipe">Impacto e equipe</a>
+                <a onClick={irParaSecao} href="#janela">Janela e risco</a>
+                <a onClick={irParaSecao} href="#execucao">Execução</a>
+                <a onClick={irParaSecao} href="#comunicacao">Comunicação</a>
+                <a onClick={irParaSecao} href="#historico">Histórico</a>
+            </nav>
             <div className={styles.layout}>
-                {falha && (
-                    <div className={`${styles.alert} ${styles.alertDanger}`} role="alert">
-                        <p>{falha.mensagem}</p>
-                        <RegrasLista regras={falha.regras.filter((regra) => regra.situacao !== "Ok")} />
-                    </div>
-                )}
-
                 {gmud.gmudOrigem && (
                     <div className={`${styles.alert} ${styles.alertInfo}`}>
                         <p>
                             GMUD de correção da{" "}
-                            <Link to={`/gmuds/${gmud.gmudOrigem.id}`}><strong>{gmud.gmudOrigem.codigo ?? "GMUD original"}</strong></Link>
+                            <Link to={`/gmuds/${gmud.gmudOrigem.id}`} state={state}><strong>{gmud.gmudOrigem.codigo ?? "GMUD original"}</strong></Link>
                             {" "}— {gmud.gmudOrigem.titulo}.
                         </p>
                     </div>
@@ -591,7 +648,7 @@ export function GmudDetail() {
                 )}
 
                 {regrasVisiveis && regrasVisiveis.regras.length > 0 && (
-                    <Secao titulo={regrasVisiveis.titulo}>
+                    <Secao id="regras" titulo={regrasVisiveis.titulo}>
                         {gmud.status === "Rascunho" && (
                             <p className={styles.sectionHint}>
                                 {pendenciasEnvio === 0
@@ -615,28 +672,16 @@ export function GmudDetail() {
                     </Secao>
                 )}
 
-                <Secao titulo="Validadores">
-                    {aguardando.length > 0 && (
-                        <div className={`${styles.alert} ${styles.alertInfo}`}>
-                            <p>
-                                <strong>
-                                    {gmud.status === "EmValidacao" ? "Aguardando o De acordo de: " : "Aguardando o comentário da execução de: "}
-                                </strong>
-                                {aguardando.map((validador) => validador.usuario.nome).join(", ")}.
-                            </p>
-                        </div>
-                    )}
-
+                <Secao id="validadores" titulo="Validadores">
                     {gmud.validadores.length === 0 ? (
                         <p className={styles.sectionHint}>Nenhum validador apontado.</p>
                     ) : (
-                        <div className={`${styles.tableWrapper} ${styles.spacedTop}`}>
-                            <table className={styles.table}>
+                        <DataTable caption="Validação do plano e da execução">
                                 <thead>
                                     <tr>
-                                        <th>Validador</th>
-                                        {gmud.tipo === "Normal" && <th>Validação do plano</th>}
-                                        {mostrarAvaliacao && <th>Comentário da execução</th>}
+                                        <th scope="col">Validador</th>
+                                        {gmud.tipo === "Normal" && <th scope="col">Validação do plano</th>}
+                                        {mostrarAvaliacao && <th scope="col">Comentário da execução</th>}
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -664,12 +709,11 @@ export function GmudDetail() {
                                         </tr>
                                     ))}
                                 </tbody>
-                            </table>
-                        </div>
+                            </DataTable>
                     )}
                 </Secao>
 
-                <Secao titulo="Descrição">
+                <Secao id="descricao" titulo="Descrição">
                     <dl className={styles.details}>
                         <Item rotulo="Prioridade">{PRIORIDADE[gmud.prioridade]}</Item>
                         <Item rotulo="Protocolos IXC">{gmud.protocolosIxc.length > 0 ? gmud.protocolosIxc.join(", ") : "—"}</Item>
@@ -690,9 +734,9 @@ export function GmudDetail() {
                     <Texto titulo="Justificativa" valor={gmud.justificativa} />
                 </Secao>
 
-                <Secao titulo="Impacto e equipe responsável">
-                    {gmud.impactoOpcaoNome && <Item rotulo="Opção de impacto">{gmud.impactoOpcaoNome}</Item>}
+                <Secao id="equipe" titulo="Impacto e equipe responsável">
                     <dl className={styles.details}>
+                        {gmud.impactoOpcaoNome && <Item rotulo="Opção de impacto">{gmud.impactoOpcaoNome}</Item>}
                         <Item rotulo="Indisponibilidade">
                             {gmud.haveraIndisponibilidade ? `Sim, ${formatarDuracao(gmud.duracaoIndisponibilidadeMinutos)}` : "Não"}
                         </Item>
@@ -718,7 +762,7 @@ export function GmudDetail() {
                     <Texto titulo="Recursos necessários para implementação" valor={gmud.recursosNecessarios} />
                 </Secao>
 
-                <Secao titulo="Janela e risco">
+                <Secao id="janela" titulo="Janela e risco">
                     <dl className={styles.details}>
                         <Item rotulo="Início previsto">{formatarDataHora(gmud.inicioPrevisto)}</Item>
                         <Item rotulo="Fim previsto">{formatarDataHora(gmud.fimPrevisto)}</Item>
@@ -733,7 +777,7 @@ export function GmudDetail() {
                     <Texto titulo="Risco da não implementação" valor={gmud.riscoNaoImplementacao} />
                 </Secao>
 
-                <Secao titulo="Plano de execução">
+                <Secao id="execucao" titulo="Plano de execução">
                     <TabelaPassos
                         passos={gmud.passosExecucao}
                         podeRegistrar={acoes.podeRegistrarPassos}
@@ -746,19 +790,18 @@ export function GmudDetail() {
                     />
                 </Secao>
 
-                <Secao titulo="Comunicação">
+                <Secao id="comunicacao" titulo="Comunicação">
                     {gmud.comunicacoes.length === 0 ? (
                         <p className={styles.sectionHint}>Nenhuma comunicação prevista.</p>
                     ) : (
-                        <div className={styles.tableWrapper}>
-                            <table className={styles.table}>
+                        <DataTable caption="Comunicações previstas">
                                 <thead>
                                     <tr>
-                                        <th>Parte</th>
-                                        <th>Contato</th>
-                                        <th>Canal</th>
-                                        <th>Momento</th>
-                                        <th>Enviada</th>
+                                        <th scope="col">Parte</th>
+                                        <th scope="col">Contato</th>
+                                        <th scope="col">Canal</th>
+                                        <th scope="col">Momento</th>
+                                        <th scope="col">Enviada</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -774,6 +817,7 @@ export function GmudDetail() {
                                                         <input
                                                             type="checkbox"
                                                             checked={comunicacao.enviada}
+                                                            aria-label={`Comunicação enviada para ${comunicacao.parte}`}
                                                             disabled={ocupado}
                                                             onChange={(event) => void executar(
                                                                 () => registrarComunicacaoGmud(gmud.id, comunicacao.id, event.target.checked),
@@ -791,8 +835,7 @@ export function GmudDetail() {
                                         </tr>
                                     ))}
                                 </tbody>
-                            </table>
-                        </div>
+                            </DataTable>
                     )}
                 </Secao>
 
@@ -822,9 +865,9 @@ export function GmudDetail() {
                     <Secao
                         titulo={`Ocorrências (${gmud.ocorrencias.length})`}
                         acoes={prazoAberto && (
-                            <button type="button" className={styles.button} disabled={ocupado} onClick={() => abrir({ tipo: "ocorrencia" })}>
+                            <Button type="button" disabled={ocupado} onClick={() => abrir({ tipo: "ocorrencia" })}>
                                 <AlertCircle size={14} aria-hidden="true" /> Registrar ocorrência
-                            </button>
+                            </Button>
                         )}
                     >
                         <p className={styles.sectionHint}>
@@ -853,7 +896,7 @@ export function GmudDetail() {
                     <Secao titulo="GMUDs de correção">
                         <div className={`${styles.list} ${styles.listSpaced}`}>
                             {gmud.correcoes.map((correcao) => (
-                                <Link key={correcao.id} to={`/gmuds/${correcao.id}`} className={styles.card}>
+                                <Link key={correcao.id} to={`/gmuds/${correcao.id}`} state={state} className={styles.card}>
                                     <div className={styles.cardTop}>
                                         <span className={styles.code}>{correcao.codigo ?? "Sem código"}</span>
                                         <h2>{correcao.titulo}</h2>
@@ -865,18 +908,18 @@ export function GmudDetail() {
                     </Secao>
                 )}
 
-                <Secao titulo="Histórico">
+                <Secao id="historico" titulo="Histórico">
                     <ol className={styles.timeline}>
                         {[...gmud.historico].reverse().map((registro) => (
                             <li key={registro.id} className={styles.timelineItem}>
                                 <div className={styles.timelineHead}>
-                                    <strong>{registro.usuario.nome}</strong>
+                                    <strong>{ACAO[registro.acao]}</strong>
+                                    <span>{registro.usuario.nome}</span>
                                     <span className={styles.badge}>{PAPEL[registro.papel]}</span>
-                                    <span>{ACAO[registro.acao]}</span>
                                     {registro.statusAnterior && registro.statusAnterior !== registro.statusNovo && (
                                         <StatusBadge status={registro.statusNovo} />
                                     )}
-                                    <span className={styles.muted}>{formatarDataHora(registro.data)}</span>
+                                    <time className={styles.muted} dateTime={registro.data}>{formatarDataHora(registro.data)}</time>
                                 </div>
                                 {registro.comentario && <p className={styles.timelineComment}>{registro.comentario}</p>}
                             </li>
@@ -886,9 +929,9 @@ export function GmudDetail() {
             </div>
 
             <Dialog.Root open={dialogo !== null} onOpenChange={(aberto) => !aberto && !ocupado && setDialogo(null)}>
-                <Dialog.Portal>
+                <Dialog.Portal container={portal}>
                     <Dialog.Backdrop className={styles.backdrop} />
-                    <Dialog.Popup className={styles.dialog}>
+                    <Dialog.Popup className={styles.dialog} initialFocus={fecharDialogo} finalFocus={acionador}>
                         {configuracaoDialogo && (
                             <form
                                 onSubmit={(event) => {
@@ -899,7 +942,7 @@ export function GmudDetail() {
                                 <Dialog.Title>{configuracaoDialogo.titulo}</Dialog.Title>
                                 <Dialog.Description className={styles.dialogDescription}>{configuracaoDialogo.descricao}</Dialog.Description>
 
-                                <div className={styles.dialogBody}>
+                                <fieldset className={styles.dialogBody} disabled={ocupado}>
                                     {dialogo?.tipo === "encerrar" && (
                                         <>
                                             <div className={styles.grid2}>
@@ -910,11 +953,11 @@ export function GmudDetail() {
                                                 </div>
                                                 <div className={styles.field}>
                                                     <label htmlFor="resultado">Resultado</label>
-                                                    <select id="resultado" value={resultado} onChange={(event) => setResultado(event.target.value as ResultadoGmud)}>
+                                                    <Select id="resultado" value={resultado} onChange={(event) => setResultado(event.target.value as ResultadoGmud)}>
                                                         {opcoes(RESULTADO).map((opcao) => (
                                                             <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
                                                         ))}
-                                                    </select>
+                                                    </Select>
                                                 </div>
                                             </div>
                                             <RegrasLista regras={gmud.regrasEncerramento} />
@@ -925,20 +968,20 @@ export function GmudDetail() {
                                         <div className={styles.grid2}>
                                             <div className={styles.field}>
                                                 <label htmlFor="tipoOcorrencia">Tipo</label>
-                                                <select id="tipoOcorrencia" value={tipoOcorrencia} onChange={(event) => setTipoOcorrencia(event.target.value as TipoOcorrencia)}>
+                                                <Select id="tipoOcorrencia" value={tipoOcorrencia} onChange={(event) => setTipoOcorrencia(event.target.value as TipoOcorrencia)}>
                                                     {opcoes(TIPO_OCORRENCIA).map((opcao) => (
                                                         <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
                                                     ))}
-                                                </select>
+                                                </Select>
                                             </div>
                                             <div className={styles.field}>
                                                 <label htmlFor="setorOcorrencia">Setor afetado (opcional)</label>
-                                                <select id="setorOcorrencia" value={departamentoOcorrencia} onChange={(event) => setDepartamentoOcorrencia(event.target.value)}>
+                                                <Select id="setorOcorrencia" value={departamentoOcorrencia} onChange={(event) => setDepartamentoOcorrencia(event.target.value)}>
                                                     <option value="">Não informar</option>
                                                     {opcoesDepartamento.map((departamento) => (
                                                         <option key={departamento.id} value={departamento.id}>{departamento.nome}</option>
                                                     ))}
-                                                </select>
+                                                </Select>
                                             </div>
                                         </div>
                                     )}
@@ -946,7 +989,7 @@ export function GmudDetail() {
                                     {configuracaoDialogo.rotuloTexto && (
                                         <div className={styles.field}>
                                             <label htmlFor="textoDialogo">{configuracaoDialogo.rotuloTexto}</label>
-                                            <textarea
+                                            <Textarea
                                                 id="textoDialogo"
                                                 rows={4}
                                                 value={texto}
@@ -964,19 +1007,19 @@ export function GmudDetail() {
                                             )}
                                         </div>
                                     )}
-                                </div>
+                                </fieldset>
 
                                 <div className={styles.dialogActions}>
-                                    <Dialog.Close className={styles.button} disabled={ocupado}>Voltar</Dialog.Close>
-                                    <button
+                                    <Dialog.Close render={<Button ref={fecharDialogo} disabled={ocupado} />}>Voltar</Dialog.Close>
+                                    <Button
                                         type="submit"
-                                        className={["cancelar", "excluir"].includes(dialogo?.tipo ?? "") || (dialogo?.tipo === "validacao" && dialogo.status === "NaoDeAcordo")
-                                            ? styles.dangerButton
-                                            : styles.primaryButton}
-                                        disabled={ocupado || (textoObrigatorio && !texto.trim())}
+                                        variant={["cancelar", "excluir"].includes(dialogo?.tipo ?? "") || (dialogo?.tipo === "validacao" && dialogo.status === "NaoDeAcordo")
+                                            ? "danger"
+                                            : "primary"}
+                                        loading={ocupado} disabled={textoObrigatorio && !texto.trim()}
                                     >
                                         {ocupado ? "Aguarde…" : configuracaoDialogo.confirmar}
-                                    </button>
+                                    </Button>
                                 </div>
                             </form>
                         )}

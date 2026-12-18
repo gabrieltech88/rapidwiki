@@ -4,8 +4,12 @@ import { DateTimePicker } from "@/components/DateTimePicker/DateTimePicker";
 import { Dialog } from "@base-ui/react/dialog";
 import { ArrowDown, ArrowLeft, ArrowUp, Plus, Search, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, Navigate, useBlocker, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 
+import { useTheme } from "@/contexts/ThemeContext";
+import { Button, ButtonLink, Input, Select, Textarea } from "@/design-system/Controls";
+import { Callout } from "@/design-system/Feedback";
+import { gmudListBack, useGmudSectionNavigation } from "./gmudNavigation";
 import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
 import { CANAL, deInputLocal, formatarDuracao, MOMENTO, opcoes, paraInputLocal, PRIORIDADE, RISCO, TIPO_GMUD } from "@/lib/gmud";
@@ -258,9 +262,9 @@ function paraFormulario(form: FormState): GmudFormulario {
     };
 }
 
-function Secao({ titulo, dica, children }: { titulo: string; dica?: string; children: ReactNode }) {
+function Secao({ id, titulo, dica, children }: { id: string; titulo: string; dica?: string; children: ReactNode }) {
     return (
-        <section className={styles.section}>
+        <section id={id} tabIndex={id ? -1 : undefined} className={styles.section}>
             <h2>{titulo}</h2>
             {dica && <p className={styles.sectionHint}>{dica}</p>}
             <div className={styles.sectionBody}>{children}</div>
@@ -299,39 +303,39 @@ function ListaRepetivel<T extends { chave: string }>({ itens, rotulo, vazio, onC
                         )}
                     </div>
                     <div className={styles.repeatControls}>
-                        <button
+                        <Button
                             type="button"
-                            className={styles.iconButton}
+                            iconOnly
                             disabled={indice === 0}
                             onClick={() => mover(indice, indice - 1)}
                             aria-label={`Mover ${rotulo} ${indice + 1} para cima`}
                         >
                             <ArrowUp size={14} aria-hidden="true" />
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             type="button"
-                            className={styles.iconButton}
+                            iconOnly
                             disabled={indice === itens.length - 1}
                             onClick={() => mover(indice, indice + 1)}
                             aria-label={`Mover ${rotulo} ${indice + 1} para baixo`}
                         >
                             <ArrowDown size={14} aria-hidden="true" />
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                             type="button"
-                            className={styles.iconButton}
+                            iconOnly
                             onClick={() => onChange(itens.filter((atual) => atual.chave !== item.chave))}
                             aria-label={`Remover ${rotulo} ${indice + 1}`}
                         >
                             <Trash2 size={14} aria-hidden="true" />
-                        </button>
+                        </Button>
                     </div>
                 </div>
             ))}
 
-            <button type="button" className={`${styles.button} ${styles.addButton}`} onClick={() => onChange([...itens, criar()])}>
+            <Button type="button" className={styles.addButton} onClick={() => onChange([...itens, criar()])}>
                 <Plus size={14} aria-hidden="true" /> Adicionar {rotulo}
-            </button>
+            </Button>
         </div>
     );
 }
@@ -373,7 +377,7 @@ function ListaTextos({ id, rotulo, placeholder, maxLength, dica, rotuloItem, val
         <div className={styles.field}>
             <label htmlFor={id}>{rotulo}</label>
             <div className={styles.inlineAdd}>
-                <input
+                <Input
                     id={id}
                     value={novo}
                     maxLength={maxLength}
@@ -391,9 +395,9 @@ function ListaTextos({ id, rotulo, placeholder, maxLength, dica, rotuloItem, val
                     aria-invalid={Boolean(erro)}
                     aria-describedby={erro ? `${id}-erro` : undefined}
                 />
-                <button type="button" className={styles.button} onClick={adicionar} disabled={!novo.trim()}>
+                <Button type="button" onClick={adicionar} disabled={!novo.trim()}>
                     <Plus size={14} aria-hidden="true" /> Adicionar
-                </button>
+                </Button>
             </div>
             {erro && <span id={`${id}-erro`} className={styles.fieldError}>{erro}</span>}
             {valores.length > 0 ? (
@@ -401,13 +405,13 @@ function ListaTextos({ id, rotulo, placeholder, maxLength, dica, rotuloItem, val
                     {valores.map((valor) => (
                         <li key={valor} className={styles.chip}>
                             <span className={styles.chipText}>{valor}</span>
-                            <button
+                            <Button
                                 type="button"
                                 onClick={() => onChange(valores.filter((atual) => atual !== valor))}
                                 aria-label={`Remover ${rotuloItem} ${valor}`}
                             >
                                 <X size={12} aria-hidden="true" />
-                            </button>
+                            </Button>
                         </li>
                     ))}
                 </ul>
@@ -476,7 +480,7 @@ function BuscaUsuarioAvisado({ usuarios, jaIncluidos, onEscolher }: {
             <label htmlFor="buscaAvisado">Avisar usuário da wiki</label>
             <div className={styles.searchBox}>
                 <Search size={14} aria-hidden="true" />
-                <input
+                <Input
                     id="buscaAvisado"
                     type="search"
                     value={termo}
@@ -497,10 +501,10 @@ function BuscaUsuarioAvisado({ usuarios, jaIncluidos, onEscolher }: {
                     <ul className={styles.searchResults} aria-label="Usuários encontrados">
                         {resultados.map((usuario) => (
                             <li key={usuario.id}>
-                                <button type="button" onClick={() => escolher(usuario)}>
+                                <Button type="button" onClick={() => escolher(usuario)}>
                                     <strong>{usuario.nome}</strong>
                                     <span>{[usuario.email, usuario.telefone].filter(Boolean).join(" · ")}</span>
-                                </button>
+                                </Button>
                             </li>
                         ))}
                     </ul>
@@ -531,7 +535,7 @@ function SeletorUsuarios({ id, rotulo, dica, usuarios, valores, onChange }: {
     return (
         <div className={styles.field}>
             <label htmlFor={id}>{rotulo}</label>
-            <select
+            <Select
                 id={id}
                 value=""
                 onChange={(event) => event.target.value && onChange([...valores, event.target.value])}
@@ -540,19 +544,19 @@ function SeletorUsuarios({ id, rotulo, dica, usuarios, valores, onChange }: {
                 {disponiveis.map((usuario) => (
                     <option key={usuario.id} value={usuario.id}>{usuario.nome}</option>
                 ))}
-            </select>
+            </Select>
             {valores.length > 0 ? (
                 <ul className={styles.chips} aria-label={rotulo}>
                     {valores.map((valor) => (
                         <li key={valor} className={styles.chip}>
                             {nomes.get(valor) ?? "Usuário indisponível"}
-                            <button
+                            <Button
                                 type="button"
                                 onClick={() => onChange(valores.filter((atual) => atual !== valor))}
                                 aria-label={`Remover ${nomes.get(valor) ?? "usuário"} de ${rotulo.toLowerCase()}`}
                             >
                                 <X size={12} aria-hidden="true" />
-                            </button>
+                            </Button>
                         </li>
                     ))}
                 </ul>
@@ -579,7 +583,7 @@ function Passos({ itens, usuarios, onChange }: {
                 <>
                     <div className={styles.field}>
                         <label htmlFor={`${passo.chave}-descricao`}>Descrição</label>
-                        <textarea
+                        <Textarea
                             id={`${passo.chave}-descricao`}
                             className={styles.stepDescription}
                             rows={3}
@@ -590,7 +594,7 @@ function Passos({ itens, usuarios, onChange }: {
                     </div>
                     <div className={`${styles.field} ${styles.narrow}`}>
                         <label htmlFor={`${passo.chave}-responsavel`}>Responsável</label>
-                        <input
+                        <Input
                             id={`${passo.chave}-responsavel`}
                             value={passo.responsavel}
                             onChange={(event) => alterar({ responsavel: event.target.value })}
@@ -599,7 +603,7 @@ function Passos({ itens, usuarios, onChange }: {
                     </div>
                     <div className={`${styles.field} ${styles.narrow}`}>
                         <label htmlFor={`${passo.chave}-responsavel-usuario`}>Conta cadastrada (opcional)</label>
-                        <select
+                        <Select
                             id={`${passo.chave}-responsavel-usuario`}
                             value={passo.responsavelUsuarioId}
                             onChange={(event) => {
@@ -618,7 +622,7 @@ function Passos({ itens, usuarios, onChange }: {
                             {usuarios.map((usuario) => (
                                 <option key={usuario.id} value={usuario.id}>{usuario.nome}</option>
                             ))}
-                        </select>
+                        </Select>
                         <span className={styles.fieldHint}>A seleção liga explicitamente o passo a uma conta ativa; não altera quem pode executar a GMUD.</span>
                     </div>
                 </>
@@ -636,12 +640,19 @@ export function GmudForm() {
     const [searchParams] = useSearchParams();
     const origemId = gmudId ? null : searchParams.get("origem");
     const navigate = useNavigate();
+    const irParaSecao = useGmudSectionNavigation();
+    const { state } = useLocation();
+    const lista = gmudListBack(state);
+    const { theme } = useTheme();
+    const [portal, setPortal] = useState<HTMLDivElement | null>(null);
+    const [retry, setRetry] = useState(0);
+    const tituloRef = useRef<HTMLInputElement>(null);
     const notify = useToast();
     const { can, hasRole, user } = useAuth();
     const canWrite = can(gmudId ? "gmuds.atualizar" : "gmuds.criar") &&
         (hasRole("Admin") || hasRole("Editor"));
 
-    const chaveCarga = `${gmudId ?? "nova"}|${origemId ?? ""}`;
+    const chaveCarga = `${gmudId ?? "nova"}|${origemId ?? ""}|${retry}`;
     const [carga, setCarga] = useState<{ chave: string; resultado: Carga }>();
     const [usuarios, setUsuarios] = useState<UsuarioGmud[]>([]);
     const [catalogo, setCatalogo] = useState<GmudCatalog>({ ambientes: [], impactos: [] });
@@ -658,7 +669,11 @@ export function GmudForm() {
     const origem = resultado?.tipo === "pronto" ? resultado.origem : undefined;
     const alterado = resultado?.tipo === "pronto" && JSON.stringify(form) !== salvo;
 
-    const deveBloquear = useCallback(() => alterado && !navegandoAposSalvar.current, [alterado]);
+    const deveBloquear = useCallback<Exclude<Parameters<typeof useBlocker>[0], boolean>>(
+        ({ currentLocation, nextLocation }) => alterado && !navegandoAposSalvar.current &&
+            (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
+        [alterado],
+    );
     const blocker = useBlocker(deveBloquear);
 
     useEffect(() => {
@@ -692,8 +707,10 @@ export function GmudForm() {
                 origemId ? getGmud(origemId, controller.signal) : Promise.resolve(undefined),
             ]);
 
-            setUsuarios(listaUsuarios);
-            if (!controller.signal.aborted) setCatalogo(opcoes);
+            if (!controller.signal.aborted) {
+                setUsuarios(listaUsuarios);
+                setCatalogo(opcoes);
+            }
 
             // Usuário avisado que deixou de estar ativo vira parte digitada: a API só aceita usuários ativos.
             const ativos = new Set(listaUsuarios.map((usuario) => usuario.id));
@@ -728,6 +745,7 @@ export function GmudForm() {
 
         carregar()
             .then((resultadoCarga) => {
+                if (controller.signal.aborted) return;
                 if (resultadoCarga.tipo === "pronto") {
                     setForm(resultadoCarga.form);
                     setSalvo(origemId ? JSON.stringify(VAZIO) : JSON.stringify(resultadoCarga.form));
@@ -764,7 +782,9 @@ export function GmudForm() {
         }
 
         if (!form.titulo.trim()) {
+            setRegras([]);
             setErro("Informe o título da GMUD.");
+            tituloRef.current?.focus();
             return;
         }
 
@@ -787,7 +807,7 @@ export function GmudForm() {
             navegandoAposSalvar.current = true;
 
             try {
-                navigate(`/gmuds/${id}`);
+                navigate(`/gmuds/${id}`, { state });
             } finally {
                 navegandoAposSalvar.current = false;
             }
@@ -801,31 +821,31 @@ export function GmudForm() {
     }
 
     if (!canWrite) {
-        return <Navigate to={gmudId ? `/gmuds/${gmudId}` : "/gmuds"} replace />;
+        return <Navigate to={gmudId ? `/gmuds/${gmudId}` : lista} state={state} replace />;
     }
 
     if (!resultado) {
-        return <Carregando />;
+        return <div data-rw-theme={theme}><Carregando /></div>;
     }
 
     if (resultado.tipo === "erro") {
         return (
-            <div className={styles.page}>
-                <Link to="/gmuds" className={styles.back}>
-                    <ArrowLeft size={15} aria-hidden="true" /> GMUDs
-                </Link>
-                <div className={styles.empty}>
-                    <p>{resultado.mensagem}</p>
-                </div>
+            <div className={styles.page} data-rw-theme={theme}>
+                <ButtonLink to={gmudId ? `/gmuds/${gmudId}` : lista} state={state} variant="ghost">
+                    <ArrowLeft size={15} aria-hidden="true" /> Voltar
+                </ButtonLink>
+                <Callout tone="danger" title={resultado.mensagem} role="alert">
+                    <Button onClick={() => setRetry(value => value + 1)}>Tentar novamente</Button>
+                </Callout>
             </div>
         );
     }
 
     if (gmud && !gmud.acoes.podeEditar) {
-        return <Navigate to={`/gmuds/${gmud.id}`} replace />;
+        return <Navigate to={`/gmuds/${gmud.id}`} state={state} replace />;
     }
 
-    const voltarPara = gmud ? `/gmuds/${gmud.id}` : origem ? `/gmuds/${origem.id}` : "/gmuds";
+    const voltarPara = gmud ? `/gmuds/${gmud.id}` : origem ? `/gmuds/${origem.id}` : lista;
     const editandoAprovada = gmud?.status === "Aprovada";
     const usuariosPorId = new Map(usuarios.map((usuario) => [usuario.id, usuario]));
     const opcoesUsuarios = usuarios.map((usuario) => (
@@ -842,14 +862,14 @@ export function GmudForm() {
         : [Number(form.duracaoIndisponibilidadeMinutos), ...DURACOES];
 
     return (
-        <div className={styles.page}>
+        <div className={styles.page} data-rw-theme={theme} ref={setPortal}>
             <Dialog.Root
                 open={blocker.state === "blocked"}
                 onOpenChange={(aberto) => {
                     if (!aberto && blocker.state === "blocked") blocker.reset();
                 }}
             >
-                <Dialog.Portal>
+                <Dialog.Portal container={portal}>
                     <Dialog.Backdrop className={styles.backdrop} />
                     <Dialog.Popup className={styles.dialog} initialFocus={continuarRef}>
                         <Dialog.Title>Descartar alterações?</Dialog.Title>
@@ -857,18 +877,18 @@ export function GmudForm() {
                             As alterações feitas nesta GMUD desde o último salvamento serão perdidas.
                         </Dialog.Description>
                         <div className={styles.dialogActions}>
-                            <Dialog.Close ref={continuarRef} className={styles.button}>Continuar editando</Dialog.Close>
-                            <button type="button" className={styles.dangerButton} onClick={() => blocker.proceed?.()}>
+                            <Dialog.Close render={<Button ref={continuarRef} />}>Continuar editando</Dialog.Close>
+                            <Button type="button" variant="danger" onClick={() => blocker.proceed?.()}>
                                 Descartar alterações
-                            </button>
+                            </Button>
                         </div>
                     </Dialog.Popup>
                 </Dialog.Portal>
             </Dialog.Root>
 
-            <Link to={voltarPara} className={styles.back}>
-                <ArrowLeft size={15} aria-hidden="true" /> Voltar
-            </Link>
+            <ButtonLink to={voltarPara} state={state} variant="ghost">
+                <ArrowLeft size={15} aria-hidden="true" /> {gmud || origem ? "Voltar à GMUD" : "Voltar às GMUDs"}
+            </ButtonLink>
 
             <header className={styles.header}>
                 <div>
@@ -877,8 +897,9 @@ export function GmudForm() {
                     </div>
                     <p className={styles.subtitle}>
                         {gmud?.codigo && <span className={styles.code}>{gmud.codigo} · </span>}
-                        Salve como rascunho quantas vezes precisar. O envio para validação fica na página da GMUD, que mostra
-                        o que ainda falta preencher.
+                        {editandoAprovada
+                            ? "Revise os dados e o plano antes de reenviar para validação."
+                            : "Salve o rascunho. Na página da GMUD, confira as pendências da próxima etapa."}
                     </p>
                 </div>
             </header>
@@ -886,7 +907,7 @@ export function GmudForm() {
             {origem && (
                 <div className={`${styles.alert} ${styles.alertInfo} ${styles.alertSpaced}`}>
                     <p>
-                        Corrige a <Link to={`/gmuds/${origem.id}`}><strong>{origem.codigo ?? "GMUD"}</strong></Link> — {origem.titulo}.
+                        Corrige a <Link to={`/gmuds/${origem.id}`} state={state}><strong>{origem.codigo ?? "GMUD"}</strong></Link> — {origem.titulo}.
                         Ambientes, protocolos, equipe responsável e comunicação foram copiados da original; revise e descreva o novo plano.
                     </p>
                 </div>
@@ -900,12 +921,24 @@ export function GmudForm() {
                 </div>
             )}
 
+            <nav className={styles.sectionNav} aria-label="Seções do formulário">
+                <a onClick={irParaSecao} href="#identificacao">Identificação</a>
+                <a onClick={irParaSecao} href="#descricao">Descrição</a>
+                <a onClick={irParaSecao} href="#impacto">Impacto</a>
+                <a onClick={irParaSecao} href="#equipe">Equipe</a>
+                <a onClick={irParaSecao} href="#risco">Risco</a>
+                <a onClick={irParaSecao} href="#janela">Janela</a>
+                <a onClick={irParaSecao} href="#execucao">Execução</a>
+                <a onClick={irParaSecao} href="#comunicacao">Comunicação</a>
+            </nav>
+            {salvando && <p role="status">Salvando GMUD…</p>}
             <form className={styles.form} onSubmit={salvar} inert={salvando} noValidate>
-                <Secao titulo="Identificação">
+                <Secao id="identificacao" titulo="Identificação">
                     <div className={styles.field}>
                         <label htmlFor="titulo">Título</label>
-                        <input
+                        <Input
                             id="titulo"
+                            ref={tituloRef}
                             value={form.titulo}
                             maxLength={TITULO_MAXIMO}
                             onChange={(event) => alterar("titulo", event.target.value)}
@@ -917,7 +950,7 @@ export function GmudForm() {
                     <div className={styles.grid2}>
                         <div className={styles.field}>
                             <label htmlFor="tipo">Tipo</label>
-                            <select
+                            <Select
                                 id="tipo"
                                 value={form.tipo}
                                 disabled={Boolean(gmud && gmud.status !== "Rascunho")}
@@ -926,7 +959,7 @@ export function GmudForm() {
                                 {opcoes(TIPO_GMUD).map((opcao) => (
                                     <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
                                 ))}
-                            </select>
+                            </Select>
                             <span className={styles.fieldHint}>
                                 {form.tipo === "Emergencial"
                                     ? "Executada sem validação prévia; os validadores comentam depois e um gerente aprova."
@@ -935,7 +968,7 @@ export function GmudForm() {
                         </div>
                         <div className={styles.field}>
                             <label htmlFor="prioridade">Prioridade</label>
-                            <select
+                            <Select
                                 id="prioridade"
                                 value={form.prioridade}
                                 onChange={(event) => alterar("prioridade", event.target.value as PrioridadeGmud)}
@@ -943,7 +976,7 @@ export function GmudForm() {
                                 {opcoes(PRIORIDADE).map((opcao) => (
                                     <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
                                 ))}
-                            </select>
+                            </Select>
                         </div>
                     </div>
                     <ListaTextos
@@ -969,14 +1002,14 @@ export function GmudForm() {
                     />
                 </Secao>
 
-                <Secao titulo="Descrição">
+                <Secao id="descricao" titulo="Descrição">
                     <div className={styles.field}>
                         <label htmlFor="oQueSeraFeito">O que será feito</label>
-                        <textarea id="oQueSeraFeito" rows={3} value={form.oQueSeraFeito} onChange={(event) => alterar("oQueSeraFeito", event.target.value)} />
+                        <Textarea id="oQueSeraFeito" rows={3} value={form.oQueSeraFeito} onChange={(event) => alterar("oQueSeraFeito", event.target.value)} />
                     </div>
                     <div className={styles.field}>
                         <label htmlFor="justificativa">Justificativa</label>
-                        <textarea id="justificativa" rows={3} value={form.justificativa} onChange={(event) => alterar("justificativa", event.target.value)} />
+                        <Textarea id="justificativa" rows={3} value={form.justificativa} onChange={(event) => alterar("justificativa", event.target.value)} />
                     </div>
                     <fieldset className={styles.fieldset}>
                         <legend className={styles.fieldLabel}>Ambientes afetados</legend>
@@ -1001,10 +1034,10 @@ export function GmudForm() {
                     </fieldset>
                 </Secao>
 
-                <Secao titulo="Impacto">
+                <Secao id="impacto" titulo="Impacto">
                     <div className={styles.field}>
                         <label htmlFor="impactoOpcao">Opção de impacto</label>
-                        <select id="impactoOpcao" value={form.impactoOpcaoId} onChange={event => {
+                        <Select id="impactoOpcao" value={form.impactoOpcaoId} onChange={event => {
                             const id = event.target.value;
                             const opcao = catalogo.impactos.find(item => item.id === id);
                             alterar("impactoOpcaoId", id);
@@ -1022,7 +1055,7 @@ export function GmudForm() {
                                         ? gmud.impactoOpcaoNome ?? item.nome : item.nome}
                                 </option>
                             ))}
-                        </select>
+                        </Select>
                     </div>
                     <div className={styles.grid2}>
                         <div className={styles.field}>
@@ -1040,7 +1073,7 @@ export function GmudForm() {
                             {form.haveraIndisponibilidade && (
                                 <>
                                     <label htmlFor="duracao">Duração estimada</label>
-                                    <select
+                                    <Select
                                         id="duracao"
                                         value={form.duracaoIndisponibilidadeMinutos}
                                         onChange={(event) => alterar("duracaoIndisponibilidadeMinutos", event.target.value)}
@@ -1049,7 +1082,7 @@ export function GmudForm() {
                                         {duracoes.map((minutos) => (
                                             <option key={minutos} value={minutos}>{formatarDuracao(minutos)}</option>
                                         ))}
-                                    </select>
+                                    </Select>
                                     <span className={styles.fieldHint}>Em horas, em blocos de 30 minutos.</span>
                                 </>
                             )}
@@ -1069,7 +1102,7 @@ export function GmudForm() {
                             {form.impactaClientes && (
                                 <>
                                     <label htmlFor="clientes">Quantidade estimada de clientes</label>
-                                    <input
+                                    <Input
                                         id="clientes"
                                         type="number"
                                         min={1}
@@ -1078,7 +1111,7 @@ export function GmudForm() {
                                         onChange={(event) => alterar("quantidadeClientes", event.target.value)}
                                     />
                                     <label htmlFor="observacaoClientes">Observação</label>
-                                    <textarea
+                                    <Textarea
                                         id="observacaoClientes"
                                         rows={2}
                                         value={form.observacaoClientes}
@@ -1091,16 +1124,16 @@ export function GmudForm() {
                     </div>
                 </Secao>
 
-                <Secao
+                <Secao id="equipe"
                     titulo="Equipe responsável"
                     dica="O responsável técnico e os executores operam a execução do serviço. Os validadores confirmam se estão de acordo antes da execução e comentam a execução depois de realizada a mudança."
                 >
                     <div className={`${styles.field} ${styles.narrow}`}>
                         <label htmlFor="responsavel">Responsável técnico</label>
-                        <select id="responsavel" value={form.responsavelTecnicoId} onChange={(event) => alterar("responsavelTecnicoId", event.target.value)}>
+                        <Select id="responsavel" value={form.responsavelTecnicoId} onChange={(event) => alterar("responsavelTecnicoId", event.target.value)}>
                             <option value="">Selecione</option>
                             {opcoesUsuarios}
-                        </select>
+                        </Select>
                     </div>
                     <div className={styles.grid2}>
                         <SeletorUsuarios
@@ -1130,7 +1163,7 @@ export function GmudForm() {
                     />
                     <div className={styles.field}>
                         <label htmlFor="recursosNecessarios">Recursos necessários para implementação</label>
-                        <textarea
+                        <Textarea
                             id="recursosNecessarios"
                             rows={3}
                             value={form.recursosNecessarios}
@@ -1140,19 +1173,19 @@ export function GmudForm() {
                     </div>
                 </Secao>
 
-                <Secao titulo="Risco">
+                <Secao id="risco" titulo="Risco">
                     <div className={`${styles.field} ${styles.narrow}`}>
                         <label htmlFor="risco">Nível de risco</label>
-                        <select id="risco" value={form.risco} onChange={(event) => alterar("risco", event.target.value as NivelRisco)}>
+                        <Select id="risco" value={form.risco} onChange={(event) => alterar("risco", event.target.value as NivelRisco)}>
                             {opcoes(RISCO).map((opcao) => (
                                 <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
                             ))}
-                        </select>
+                        </Select>
                     </div>
                     <div className={styles.grid2}>
                         <div className={styles.field}>
                             <label htmlFor="riscoExecucao">Risco da execução da mudança</label>
-                            <textarea
+                            <Textarea
                                 id="riscoExecucao"
                                 rows={3}
                                 value={form.riscoExecucao}
@@ -1162,7 +1195,7 @@ export function GmudForm() {
                         </div>
                         <div className={styles.field}>
                             <label htmlFor="riscoNaoImplementacao">Risco da não implementação</label>
-                            <textarea
+                            <Textarea
                                 id="riscoNaoImplementacao"
                                 rows={3}
                                 value={form.riscoNaoImplementacao}
@@ -1173,7 +1206,7 @@ export function GmudForm() {
                     </div>
                 </Secao>
 
-                <Secao titulo="Janela" dica="Horários no seu fuso. O deadline é o limite para tudo estar de volta ao normal.">
+                <Secao id="janela" titulo="Janela" dica="Horários no seu fuso. O deadline é o limite para tudo estar de volta ao normal.">
                     <div className={styles.dateFields}>
                         <div className={styles.field}>
                             <label htmlFor="inicio">Início previsto</label>
@@ -1207,7 +1240,7 @@ export function GmudForm() {
                         <div className={styles.grid2}>
                             <div className={styles.field}>
                                 <label htmlFor="backupResponsavel">Responsável pelo backup de dados</label>
-                                <input id="backupResponsavel" value={form.backupResponsavel} onChange={(event) => alterar("backupResponsavel", event.target.value)} />
+                                <Input id="backupResponsavel" value={form.backupResponsavel} onChange={(event) => alterar("backupResponsavel", event.target.value)} />
                             </div>
                             <div className={styles.field}>
                                 <label htmlFor="backupEm">Backup de dados em</label>
@@ -1218,11 +1251,11 @@ export function GmudForm() {
                     )}
                 </Secao>
 
-                <Secao titulo="Plano de execução" dica="Passos na ordem em que serão executados.">
+                <Secao id="execucao" titulo="Plano de execução" dica="Passos na ordem em que serão executados.">
                     <Passos itens={form.passosExecucao} usuarios={usuarios} onChange={(passos) => alterar("passosExecucao", passos)} />
                 </Secao>
 
-                <Secao titulo="Comunicação" dica="Quem precisa ser avisado e quando. Se a mudança pode impactar clientes, inclua pelo menos uma comunicação.">
+                <Secao id="comunicacao" titulo="Comunicação" dica="Quem precisa ser avisado e quando. Se a mudança pode impactar clientes, inclua pelo menos uma comunicação.">
                     <BuscaUsuarioAvisado
                         usuarios={usuarios}
                         jaIncluidos={form.comunicacoes.map((comunicacao) => comunicacao.usuarioId).filter(Boolean)}
@@ -1247,7 +1280,7 @@ export function GmudForm() {
                                 <div className={styles.grid4}>
                                     <div className={styles.field}>
                                         <label htmlFor={`${comunicacao.chave}-parte`}>Parte</label>
-                                        <input
+                                        <Input
                                             id={`${comunicacao.chave}-parte`}
                                             value={comunicacao.parte}
                                             readOnly={Boolean(comunicacao.usuarioId)}
@@ -1258,7 +1291,7 @@ export function GmudForm() {
                                     </div>
                                     <div className={styles.field}>
                                         <label htmlFor={`${comunicacao.chave}-contato`}>Contato</label>
-                                        <input
+                                        <Input
                                             id={`${comunicacao.chave}-contato`}
                                             value={comunicacao.contato}
                                             onChange={(event) => alterarComunicacao({ contato: event.target.value })}
@@ -1267,7 +1300,7 @@ export function GmudForm() {
                                     </div>
                                     <div className={styles.field}>
                                         <label htmlFor={`${comunicacao.chave}-canal`}>Canal</label>
-                                        <select
+                                        <Select
                                             id={`${comunicacao.chave}-canal`}
                                             value={comunicacao.canal}
                                             onChange={(event) => {
@@ -1280,11 +1313,11 @@ export function GmudForm() {
                                             {opcoes(CANAL).map((opcao) => (
                                                 <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
                                             ))}
-                                        </select>
+                                        </Select>
                                     </div>
                                     <div className={styles.field}>
                                         <label htmlFor={`${comunicacao.chave}-momento`}>Momento</label>
-                                        <select
+                                        <Select
                                             id={`${comunicacao.chave}-momento`}
                                             value={comunicacao.momento}
                                             onChange={(event) => alterarComunicacao({ momento: event.target.value as MomentoComunicacao | "" })}
@@ -1293,7 +1326,7 @@ export function GmudForm() {
                                             {opcoes(MOMENTO).map((opcao) => (
                                                 <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
                                             ))}
-                                        </select>
+                                        </Select>
                                     </div>
                                 </div>
                             );
@@ -1302,18 +1335,17 @@ export function GmudForm() {
                 </Secao>
 
                 {(erro || regras.length > 0) && (
-                    <div className={`${styles.alert} ${styles.alertDanger}`} role="alert">
-                        <p>{erro}</p>
+                    <Callout tone="danger" role="alert" title={erro || "Revise as pendências antes de salvar."}>
                         {regras.length > 0 && <RegrasLista regras={regras.filter((regra) => regra.situacao !== "Ok")} />}
-                    </div>
+                    </Callout>
                 )}
 
                 <div className={styles.formFooter}>
                     <p>{alterado ? "Alterações não salvas." : "Nenhuma alteração pendente."}</p>
-                    <Link to={voltarPara} className={styles.button}>Cancelar</Link>
-                    <button type="submit" className={styles.primaryButton} disabled={salvando}>
-                        {salvando ? "Salvando…" : editandoAprovada ? "Salvar e reenviar para aprovação" : "Salvar"}
-                    </button>
+                    <ButtonLink to={voltarPara} state={state}>Cancelar</ButtonLink>
+                    <Button type="submit" variant="primary" disabled={salvando}>
+                        {salvando ? "Salvando…" : editandoAprovada ? "Salvar e reenviar para validação" : gmud ? "Salvar alterações" : "Salvar rascunho"}
+                    </Button>
                 </div>
             </form>
         </div>
