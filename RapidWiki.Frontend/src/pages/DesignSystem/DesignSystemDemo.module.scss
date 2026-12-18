@@ -108,6 +108,7 @@
 
         &[aria-current] {
             background: var(--rw-selected);
+            box-shadow: inset 2px 0 var(--rw-link);
             color: var(--rw-link);
             font-weight: 650;
         }

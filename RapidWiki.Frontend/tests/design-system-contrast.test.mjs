@@ -30,6 +30,11 @@ function verify(color, background, minimum, tokens) {
 
 for (const theme of ["light", "dark"]) {
     const tokens = themes[theme];
+    test(`${theme}: surfaces and borders use neutral grays`, () => {
+        for (const name of ["canvas", "surface", "surface-subtle", "hover", "selected", "border", "border-control"]) {
+            assert.match(tokens[name] ?? "", /^([0-9a-f]{2})\1\1$/);
+        }
+    });
     test(`${theme}: text, interactive labels and semantic statuses meet 4.5:1`, () => {
         for (const text of ["text", "text-secondary", "text-muted"]) {
             for (const background of ["canvas", "surface", "surface-subtle", "hover"]) {
@@ -45,7 +50,7 @@ for (const theme of ["light", "dark"]) {
             }
         }
         for (const tone of ["info", "success", "warning", "danger"]) {
-            verify(tone, tone + "-soft", 4.5, tokens);
+            verify(tone, tone === "info" ? "surface-subtle" : tone + "-soft", 4.5, tokens);
         }
         verify("danger", "surface", 4.5, tokens);
     });
