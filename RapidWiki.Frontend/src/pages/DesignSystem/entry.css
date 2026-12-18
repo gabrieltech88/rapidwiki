@@ -1,0 +1,17 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-inline-size: 0;
+    background: #f5f7fa;
+}
+
+html[data-theme="dark"] body {
+    background: #10141d;
+}
+
+html {
+    scroll-padding-block-start: 5.25rem;
+}
