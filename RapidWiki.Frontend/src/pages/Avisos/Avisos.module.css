@@ -1,72 +1,50 @@
-.columns {
+.page { max-width: 66rem; margin-inline: auto; min-width: 0; display: grid; gap: var(--rw-space-4); }
+.page h1, .page h2, .section legend { font-family: var(--rw-font-heading); overflow-wrap: anywhere; }
+.page h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: var(--rw-line-heading); margin: 0; }
+.page h2, .section legend { font-size: var(--rw-font-section); margin: 0; }
+.page > a { justify-self: start; }
+.header, .actions, .badges, .tabs { display: flex; align-items: center; flex-wrap: wrap; gap: var(--rw-space-2); }
+.header { justify-content: space-between; }
+.tabs { padding-bottom: var(--rw-space-3); border-bottom: 1px solid var(--rw-border); }
+.tabs [aria-current] { background: var(--rw-selected); }
+.filters, .columns { display: grid; gap: var(--rw-space-3); }
+.filters { grid-template-columns: minmax(12rem, 2fr) repeat(2, minmax(8rem, 1fr)) auto auto; align-items: end; }
+.columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form, .list, .stack { display: grid; gap: var(--rw-space-3); min-width: 0; }
+.field { display: grid; gap: var(--rw-space-1); min-width: 0; }
+.field label, .group legend { font-size: var(--rw-font-sm); font-weight: 600; }
+.section, .panel, .group {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-    gap: var(--spacing-md);
-    margin-block: var(--spacing-md);
-}
-
-.check {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: var(--spacing-sm);
-    padding-block: var(--spacing-sm);
-    overflow-wrap: anywhere;
-}
-
-.people {
+    gap: var(--rw-space-3);
     margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.people li {
-    border-bottom: 1px solid var(--color-border-primary);
-}
-
-.content {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    line-height: 1.6;
-}
-
-.publico {
     min-width: 0;
-    padding: 0;
-    margin: 0;
-    border: 0;
+    padding: var(--rw-space-4);
+    border: 1px solid var(--rw-border);
+    border-radius: var(--rw-radius-panel);
+    background: var(--rw-surface);
 }
-
-.metrics {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--spacing-lg);
+.section legend, .group legend { padding-inline: var(--rw-space-2); font-weight: 650; }
+.list h2 { font-size: 1.25rem; }
+.list h2 a { color: var(--rw-link); }
+.list h2 svg { vertical-align: middle; }
+.subtitle, .hint { color: var(--rw-text-muted); font-size: var(--rw-font-sm); margin: 0; }
+.content { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.publico { min-width: 0; margin: 0; padding: 0; border: none; }
+.options { max-height: 12rem; overflow: auto; }
+.options label { padding-inline: var(--rw-space-1); }
+.people, .resourceList { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--rw-space-2); }
+.people li { padding: 0 var(--rw-space-2); border-bottom: 1px solid var(--rw-border); overflow-wrap: anywhere; }
+.people .hint { display: block; font-weight: 400; }
+.resourceList button[aria-pressed="true"] { background: var(--rw-selected); }
+.stack input[type="search"] { flex: 1 1 14rem; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--rw-space-2); margin: 0; }
+.metrics div { padding: var(--rw-space-3); border-radius: var(--rw-radius-control); background: var(--rw-surface-subtle); }
+.metrics dt { font-size: var(--rw-font-sm); color: var(--rw-text-secondary); }
+.metrics dd { margin: 0; font: 650 1.25rem var(--rw-font-heading); }
+@media (max-width: 54rem) {
+    .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .filters > :first-child { grid-column: 1 / -1; }
 }
-
-.metrics dd {
-    margin: 0;
-    font-weight: 600;
-}
-
-.tableWrap {
-    overflow-x: auto;
-    margin-block: var(--spacing-lg);
-}
-
-.table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.table caption {
-    text-align: left;
-    font-weight: 600;
-    padding-block: var(--spacing-sm);
-}
-
-.table th,
-.table td {
-    text-align: left;
-    padding: var(--spacing-sm);
-    border-bottom: 1px solid var(--color-border-primary);
+@media (max-width: 32rem) {
+    .columns { grid-template-columns: minmax(0, 1fr); }
 }

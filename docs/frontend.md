@@ -155,3 +155,5 @@ Em **Gerenciar avisos**, editores, gestores e administradores encontram os comun
 No formulário de um aviso manual, marque **Solicitar confirmação de ciência** antes de publicar para acompanhar a confirmação dos destinatários. A abertura do detalhe registra uma visualização. Use **Confirmar ciência** para confirmar a versão que está na tela. A aba **Ciência pendente** inclui as versões atuais ainda não confirmadas, mesmo quando a publicação original tem mais de 60 dias.
 
 Em **Versões e indicadores**, o autor e quem tiver autorização de gestão e consulta podem selecionar uma versão para ver o texto publicado, os totais, os percentuais e as datas por destinatário. A ação **Histórico** de cada pessoa mostra suas interações ao longo das versões.
+
+O retorno ao mural recupera a seção, os filtros e a página de origem. O formulário permite buscar procedimentos publicados ou GMUDs quando a conta pode consultá-los. Também é possível informar o identificador do recurso. A versão e a página dos indicadores ficam na URL. A central mantém a lista e o foco durante a atualização da página atual em segundo plano.

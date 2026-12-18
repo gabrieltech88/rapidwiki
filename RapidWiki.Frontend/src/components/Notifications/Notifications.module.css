@@ -1,133 +1,48 @@
-.iconButton,
-.action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--spacing-xs);
-    min-height: 36px;
-    border: 1px solid var(--color-border-primary);
-    border-radius: var(--radius-md);
-    padding: var(--spacing-xs) var(--spacing-sm);
-    color: var(--color-text-primary);
-    background: var(--color-background);
-}
-
+.chromeBell { position: relative; }
 .badge {
     position: absolute;
-    top: -4px;
-    right: -5px;
+    inset: -4px -5px auto auto;
     min-width: 18px;
     padding: 1px 4px;
-    border-radius: 999px;
+    border-radius: var(--rw-radius-pill);
     background: var(--rw-primary);
     color: var(--rw-on-primary);
-    font-size: 0.7rem;
+    font-size: var(--rw-font-xs);
     font-weight: 700;
     line-height: 16px;
 }
-
 .panel {
     z-index: 30;
-    width: min(24rem, calc(100vw - 24px));
+    width: min(25rem, calc(100vw - 24px));
     max-height: var(--radix-popover-content-available-height);
     overflow: auto;
-    border: 1px solid var(--color-border-primary);
-    border-radius: var(--radius-md);
-    background: var(--color-background);
-    color: var(--color-text-primary);
-    box-shadow: 0 10px 32px rgb(0 0 0 / 18%);
+    border: 1px solid var(--rw-border);
+    border-radius: var(--rw-radius-panel);
+    background: var(--rw-surface);
+    color: var(--rw-text);
+    box-shadow: var(--rw-shadow);
 }
-
-.panelHeader,
-.pagination,
-.actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: var(--spacing-sm);
-    padding: var(--spacing-sm) var(--spacing-md);
-}
-
-.panelHeader {
-    border-bottom: 1px solid var(--color-border-primary);
-}
-
-.actions {
-    justify-content: flex-end;
-}
-
-.items {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
+.panelHeader, .actions, .history header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--rw-space-2); justify-content: space-between; }
+.panelHeader, .message, .panel .body { padding: var(--rw-space-3); }
+.panelHeader { border-bottom: 1px solid var(--rw-border); }
+.panelHeader strong, .history h1 { font-family: var(--rw-font-heading); }
+.actions { justify-content: flex-end; }
+.body, .history, .items { display: grid; gap: var(--rw-space-3); min-width: 0; }
+.items { margin: 0; padding: 0; list-style: none; }
 .item {
     display: flex;
-    align-items: flex-start;
-    gap: var(--spacing-sm);
-    padding: var(--spacing-md);
-    border-bottom: 1px solid var(--color-border-primary);
-    border-inline-start: 3px solid transparent;
+    align-items: start;
+    gap: var(--rw-space-2);
+    padding: var(--rw-space-3);
+    border: 1px solid var(--rw-border);
+    border-inline-start: 3px solid var(--rw-border);
+    border-radius: var(--rw-radius-control);
+    background: var(--rw-surface);
 }
-
-.unread {
-    border-inline-start-color: var(--color-primary);
-}
-
-.details {
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.details p {
-    margin: var(--spacing-xs) 0;
-    white-space: pre-line;
-}
-
-.details small,
-.history header p {
-    color: var(--color-text-secondary);
-}
-
-.subject {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-weight: 700;
-    text-align: start;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-}
-
-.iconButton:hover,
-.action:hover {
-    background: var(--color-hover);
-}
-
-.iconButton:focus-visible,
-.action:focus-visible,
-.subject:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-}
-
-.message {
-    padding: var(--spacing-md);
-    margin: 0;
-}
-
-.message p {
-    margin-top: 0;
-}
-
-.history {
-    max-width: 52rem;
-    margin-inline: auto;
-}
-
-.chromeBell { position: relative; }
+.unread { border-inline-start-color: var(--rw-primary); background: var(--rw-surface-subtle); }
+.details { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.details p { margin: var(--rw-space-1) 0; white-space: pre-line; color: var(--rw-text-secondary); }
+.details small { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rw-space-2); color: var(--rw-text-muted); }
+.details .subject { text-align: start; padding-inline: var(--rw-space-1); text-decoration: underline; }
+.history { max-width: 52rem; margin-inline: auto; }
+.history h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: var(--rw-line-heading); margin: 0; }

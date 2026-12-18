@@ -1,10 +1,16 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
 import { confirmarCiencia, registrarVisualizacao, erroAviso, excluirAviso, fixarAviso, listarAvisos, obterAviso, publicarAviso } from "@/services/avisoService";
 import { permissoesAviso, prioridadesAviso, type AbaAvisos, type AvisoDetalhe, type AvisoResumo, type PaginaAvisos } from "@/types/Aviso";
-import shared from "@/pages/Gmud/Gmud.module.css";
+import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
+import { useTheme } from "@/contexts/ThemeContext";
+import { Button, ButtonLink, Field, Input, Select } from "@/design-system/Controls";
+import { Pagination } from "@/design-system/DataTable";
+import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
+import { ConfirmDialog } from "@/design-system/Overlays";
+import { avisoOrigem, paginaAvisos } from "./avisoNavigation";
 import styles from "./Avisos.module.css";
 
 const abas: { id: AbaAvisos; texto: string }[] = [
@@ -19,25 +25,32 @@ function dataLocal(iso: string) {
 }
 
 function Metadados({ aviso }: { aviso: AvisoResumo }) {
-    const status = aviso.publicadoEm ? dataLocal(aviso.publicadoEm)
-        : aviso.agendadoPara ? `Agendado para ${dataLocal(aviso.agendadoPara)}`
-            : `Rascunho de ${dataLocal(aviso.criadoEm)}`;
     return <>
-        <div className={shared.badges}>
-            <span className={shared.badge}>{aviso.categoria}</span>
-            <span className={shared.badge}>{aviso.prioridade}</span>
-            {aviso.geral && <span className={shared.badge}>Geral</span>}
-            {aviso.fixado && <span className={shared.badge}>Fixado</span>}
-            {aviso.cienciaPendente && <span className={shared.badge}>Ciência pendente</span>}
+        <div className={styles.badges}>
+            <Badge tone={aviso.publicadoEm ? "success" : aviso.agendadoPara ? "info" : "neutral"}>
+                {aviso.publicadoEm ? "Publicado" : aviso.agendadoPara ? "Agendado" : "Rascunho"}
+            </Badge>
+            <Badge>{aviso.categoria}</Badge>
+            <Badge tone={aviso.prioridade === "Urgente" ? "danger" : aviso.prioridade === "Importante" ? "warning" : "neutral"}>
+                {aviso.prioridade}
+            </Badge>
+            <Badge>{aviso.geral ? "Público geral" : "Público selecionado"}</Badge>
+            {aviso.fixado && <Badge tone="info">Fixado</Badge>}
+            {aviso.cienciaPendente && <Badge tone="warning">Ciência pendente</Badge>}
         </div>
-        <p className={shared.subtitle}>{aviso.autor} · {status}</p>
-        {aviso.falhaAgendamento && <p role="alert" className={shared.alert}>
-            Agendamento devolvido a rascunho. {aviso.falhaAgendamento}
-        </p>}
+        <p className={styles.subtitle}>{aviso.autor} · {aviso.agendadoPara && !aviso.publicadoEm ? "Publicação prevista em " : ""}
+            {dataLocal(aviso.publicadoEm ?? aviso.agendadoPara ?? aviso.criadoEm)}
+        </p>
+        {aviso.falhaAgendamento && <Callout tone="warning" title="Agendamento devolvido a rascunho">
+            {aviso.falhaAgendamento}
+        </Callout>}
     </>;
 }
 
 export function Avisos() {
+    const { theme } = useTheme();
+    const location = useLocation();
+    const origem = { avisoOrigem: "/avisos" + location.search + location.hash };
     const { can, hasRole } = useAuth();
     const editor = hasRole("Admin") || hasRole("Editor");
     const podeCriar = editor && can(permissoesAviso.criar);
@@ -48,9 +61,9 @@ export function Avisos() {
     const [resultado, setResultado] = useState<{ chave: string; dados?: PaginaAvisos; erro?: string }>();
     const abaSolicitada = params.get("aba");
     const aba = abas.find(item => item.id === abaSolicitada && (podeGerenciar || item.id !== "Gerenciar"))?.id ?? "Recentes";
-    const paginaSolicitada = Number(params.get("pagina"));
-    const pagina = Number.isInteger(paginaSolicitada) && paginaSolicitada >= 1 && paginaSolicitada <= 100000 ? paginaSolicitada : 1;
+    const pagina = paginaAvisos(params);
     const busca = params.get("busca") ?? "";
+    const [rascunhoBusca, setRascunhoBusca] = useState({ busca, texto: busca });
     const categoria = params.get("categoriaId") ?? "";
     const prioridade = params.get("prioridade") ?? "";
     const chave = JSON.stringify([aba, pagina, busca, categoria, prioridade, tentativa]);
@@ -83,65 +96,65 @@ export function Avisos() {
     if (!podeConsultar) return <p role="alert">Você não tem acesso ao mural de avisos.</p>;
 
     return (
-        <section className={shared.page} aria-labelledby="titulo-mural">
-            <header className={shared.header}>
-                <div className={shared.title}><h1 id="titulo-mural">Mural de avisos</h1></div>
-                {podeCriar && <Link className={shared.primaryButton} to="/avisos/novo">Novo aviso</Link>}
+        <section className={styles.page} data-rw-theme={theme} aria-labelledby="titulo-mural">
+            <header className={styles.header}>
+                <h1 id="titulo-mural">Mural de avisos</h1>
+                {podeCriar && <ButtonLink variant="primary" to="/avisos/novo" state={origem}><Plus size={17} aria-hidden="true" /> Novo aviso</ButtonLink>}
             </header>
-            <nav className={shared.actions} aria-label="Seções do mural">
-                {abas.filter(item => podeGerenciar || item.id !== "Gerenciar").map(item => (
-                    <Link key={item.id} aria-current={aba === item.id ? "page" : undefined}
-                        className={aba === item.id ? shared.primaryButton : shared.button}
-                        to={`/avisos?aba=${item.id}`}>{item.texto}</Link>
-                ))}
+            <nav className={styles.tabs} aria-label="Seções do mural">
+                {abas.filter(item => podeGerenciar || item.id !== "Gerenciar").map(item => {
+                    const destino = new URLSearchParams(params);
+                    if (aba !== item.id) destino.delete("pagina");
+                    destino.set("aba", item.id);
+                    return <ButtonLink key={item.id} aria-current={aba === item.id ? "page" : undefined}
+                        variant={aba === item.id ? "secondary" : "ghost"} to={`/avisos?${destino}`}>{item.texto}</ButtonLink>;
+                })}
             </nav>
-            <form className={styles.columns} key={busca} onSubmit={event => {
+            <form className={styles.filters} role="search" aria-label="Avisos" onSubmit={event => {
                 event.preventDefault();
-                filtro("busca", String(new FormData(event.currentTarget).get("busca") ?? "").trim());
+                const valor = String(new FormData(event.currentTarget).get("busca") ?? "").trim();
+                setRascunhoBusca({ busca: valor, texto: valor });
+                filtro("busca", valor);
             }}>
-                <div className={shared.field}>
-                    <label htmlFor="busca-aviso">Buscar avisos</label>
-                    <div className={shared.actions}>
-                        <input id="busca-aviso" name="busca" type="search" maxLength={200} defaultValue={busca} />
-                        <button className={shared.button} type="submit">Buscar</button>
-                    </div>
-                </div>
-                <div className={shared.field}>
-                    <label htmlFor="categoria-mural">Categoria</label>
-                    <select id="categoria-mural" value={categoria} onChange={event => filtro("categoriaId", event.target.value)}>
+                <Field label="Buscar avisos">
+                    {props => <Input {...props} name="busca" type="search" maxLength={200}
+                        value={rascunhoBusca.busca === busca ? rascunhoBusca.texto : busca}
+                        onChange={event => setRascunhoBusca({ busca, texto: event.target.value })} />}
+                </Field>
+                <Field label="Categoria">
+                    {props => <Select {...props} value={categoria} onChange={event => filtro("categoriaId", event.target.value)}>
                         <option value="">Todas</option>
                         {resultado?.dados?.categorias.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
-                    </select>
-                </div>
-                <div className={shared.field}>
-                    <label htmlFor="prioridade-mural">Prioridade</label>
-                    <select id="prioridade-mural" value={prioridade} onChange={event => filtro("prioridade", event.target.value)}>
+                    </Select>}
+                </Field>
+                <Field label="Prioridade">
+                    {props => <Select {...props} value={prioridade} onChange={event => filtro("prioridade", event.target.value)}>
                         <option value="">Todas</option>
                         {prioridadesAviso.map(item => <option key={item}>{item}</option>)}
-                    </select>
-                </div>
+                    </Select>}
+                </Field>
+                <Button type="submit">Buscar</Button>
+                {(busca || categoria || prioridade) && <Button variant="ghost" onClick={() => {
+                    setRascunhoBusca({ busca: "", texto: "" });
+                    setParams(new URLSearchParams({ aba }));
+                }}>Limpar filtros</Button>}
             </form>
             {!estado && <p role="status">Carregando avisos…</p>}
-            {estado?.erro && <div className={shared.alert} role="alert">
-                <p>{estado.erro}</p>
-                <button className={shared.button} type="button" onClick={() => setTentativa(atual => atual + 1)}>Tentar novamente</button>
-            </div>}
-            {estado?.dados?.itens.length === 0 && <p className={shared.empty}>Nenhum aviso encontrado.</p>}
-            <div className={shared.list}>
+            {estado?.erro && <Callout tone="danger" title={estado.erro} role="alert">
+                <Button onClick={() => setTentativa(atual => atual + 1)}>Tentar novamente</Button>
+            </Callout>}
+            {estado?.dados?.itens.length === 0 && <EmptyState title="Nenhum aviso encontrado"
+                description={aba === "Pendentes" ? "As versões que aguardam sua ciência aparecem aqui." : "Ajuste os filtros ou consulte outra seção do mural."} />}
+            <div className={styles.list}>
                 {estado?.dados?.itens.map(item => (
-                    <article key={item.id} className={shared.section}>
-                        <h2><Link to={`/avisos/${item.id}`}>{item.titulo}</Link></h2>
+                    <article key={item.id} className={styles.section}>
+                        <h2><Link to={`/avisos/${item.id}`} state={origem}>{item.titulo} <ArrowRight size={16} aria-hidden="true" /></Link></h2>
                         <Metadados aviso={item} />
                     </article>
                 ))}
             </div>
-            {(pagina > 1 || estado?.dados?.temProxima) && <nav className={`${shared.actions} ${shared.listSpaced}`} aria-label="Páginas do mural">
-                <button className={shared.button} type="button" disabled={pagina <= 1}
-                    onClick={() => filtro("pagina", String(pagina - 1))}>Anterior</button>
-                <span>Página {pagina}</span>
-                <button className={shared.button} type="button" disabled={!estado?.dados?.temProxima}
-                    onClick={() => filtro("pagina", String(pagina + 1))}>Próxima</button>
-            </nav>}
+            {(pagina > 1 || estado?.dados?.temProxima) && <Pagination page={pagina} hasNext={estado?.dados?.temProxima}
+                label="Páginas do mural" onChange={valor => filtro("pagina", valor === 1 ? "" : String(valor))} />}
         </section>
     );
 }
@@ -154,13 +167,19 @@ export function Aviso() {
 }
 
 function AvisoLeitura({ id }: { id: string }) {
+    const { theme } = useTheme();
+    const { state } = useLocation();
+    const origem = avisoOrigem(state);
+    const [container, setContainer] = useState<HTMLElement | null>(null);
+    const executando = useRef(false);
+    const foco = useRef<HTMLHeadingElement>(null);
     const [resultado, setResultado] = useState<{ dados?: AvisoDetalhe; erro?: string; tentativa: number }>();
     const [tentativa, setTentativa] = useState(0);
     const [ocupado, setOcupado] = useState(false);
     const { can } = useAuth();
     const notify = useToast();
     const navigate = useNavigate();
-    const estado = resultado?.tentativa === tentativa ? resultado : undefined;
+    const estado = resultado;
 
     useEffect(() => {
         const controller = new AbortController();
@@ -174,21 +193,28 @@ function AvisoLeitura({ id }: { id: string }) {
     }, [id, tentativa]);
 
     async function executar(operacao: () => Promise<void>, mensagem: string, removido = false) {
+        if (executando.current) return;
+        executando.current = true;
         setOcupado(true);
         try {
             await operacao();
             notify({ type: "success", message: mensagem });
-            if (removido) void navigate("/avisos?aba=Gerenciar");
-            else setTentativa(atual => atual + 1);
+            if (removido) void navigate(avisoOrigem(state, "/avisos?aba=Gerenciar"), { replace: true });
+            else {
+                setTentativa(atual => atual + 1);
+                foco.current?.focus({ preventScroll: true });
+            }
         } catch (error) {
             const message = erroAviso(error, "Não foi possível concluir a ação.");
             if (message) notify({ type: "error", message });
         } finally {
+            executando.current = false;
             setOcupado(false);
         }
     }
 
     const dados = estado?.dados;
+    const atualizando = estado && estado.tentativa !== tentativa;
     const resumo = dados?.resumo;
     const versaoVisualizada = dados?.destinatario ? resumo?.versao : undefined;
     useEffect(() => {
@@ -202,51 +228,51 @@ function AvisoLeitura({ id }: { id: string }) {
     }, [id, versaoVisualizada, notify]);
 
     return (
-        <section className={shared.page}>
-            <Link className={shared.back} to="/avisos">Voltar ao mural</Link>
+        <section className={styles.page} data-rw-theme={theme} ref={setContainer}>
+            <ButtonLink variant="ghost" to={origem}><ArrowLeft size={16} aria-hidden="true" />
+                {origem.startsWith("/notifications") ? "Voltar às notificações" : "Voltar ao mural"}
+            </ButtonLink>
             {!estado && <p role="status">Carregando aviso…</p>}
-            {estado?.erro && <div className={shared.alert} role="alert">
-                <p>{estado.erro}</p>
-                <button className={shared.button} type="button" onClick={() => setTentativa(atual => atual + 1)}>Tentar novamente</button>
-            </div>}
+            {estado?.erro && <Callout tone="danger" title={estado.erro} role="alert">
+                <Button onClick={() => setTentativa(atual => atual + 1)}>Tentar novamente</Button>
+            </Callout>}
             {dados && resumo && <>
-                <header className={shared.header}><div className={shared.title}><h1>{resumo.titulo}</h1></div></header>
+                <header><h1 ref={foco} tabIndex={-1}>{resumo.titulo}</h1></header>
                 <Metadados aviso={resumo} />
-                {resumo.publicadoEm && <p className={shared.subtitle}>Versão {resumo.versao}</p>}
-                <p className={styles.content}>{dados.conteudo}</p>
+                {resumo.publicadoEm && <p className={styles.subtitle}>Versão {resumo.versao}</p>}
+                <article className={styles.panel}><p className={styles.content}>{dados.conteudo}</p></article>
                 {dados.destinatario && resumo.requerCiencia && !resumo.cienciaPendente &&
-                    <p role="status">Ciência confirmada para esta versão.</p>}
+                    <Callout tone="success" role="status" title="Ciência confirmada para esta versão." />}
                 {dados.recursoPath && <p><Link to={dados.recursoPath}>Abrir recurso relacionado</Link></p>}
-                <div className={shared.actions}>
+                {(ocupado || atualizando) && <p role="status">Atualizando aviso…</p>}
+                <div className={styles.actions}>
                     {resumo.cienciaPendente && can(permissoesAviso.confirmar) && (
-                        <button className={shared.primaryButton} type="button" disabled={ocupado}
+                        <Button variant="primary" disabled={ocupado || !!atualizando}
                             onClick={() => void executar(() => confirmarCiencia(id, resumo.versao), "Ciência confirmada.")}>
                             Confirmar ciência
-                        </button>
+                        </Button>
                     )}
                     {dados.podeConsultarIndicadores &&
-                        <Link className={shared.button} to={`/avisos/${id}/indicadores`}>Versões e indicadores</Link>}
+                        <ButtonLink to={`/avisos/${id}/indicadores`} state={state}>Versões e indicadores</ButtonLink>}
                     {resumo.podeGerenciar && <>
-                        {!ocupado && can(permissoesAviso.atualizar) && (
-                            <Link className={shared.button} to={`/avisos/${id}/editar`}>
+                        {!ocupado && !atualizando && can(permissoesAviso.atualizar) && (
+                            <ButtonLink to={`/avisos/${id}/editar`} state={state}>
                                 Editar
-                            </Link>
+                            </ButtonLink>
                         )}
-                        {!resumo.publicadoEm && can(permissoesAviso.publicar) && <button className={shared.primaryButton} type="button" disabled={ocupado}
-                            onClick={() => {
-                                if (window.confirm("Publicar agora para os destinatários definidos?")) {
-                                    void executar(() => publicarAviso(id), "Aviso publicado.");
-                                }
-                            }}>Publicar agora</button>}
-                        {!resumo.publicadoEm && can(permissoesAviso.atualizar) && <button className={shared.dangerButton} type="button" disabled={ocupado}
-                            onClick={() => {
-                                if (window.confirm("Excluir definitivamente este aviso ainda não publicado?")) void executar(() => excluirAviso(id), "Aviso excluído.", true);
-                            }}>Excluir</button>}
+                        {!resumo.publicadoEm && can(permissoesAviso.publicar) && <ConfirmDialog container={container}
+                            trigger={<Button variant="primary" disabled={ocupado || !!atualizando}>Publicar agora</Button>}
+                            title="Publicar aviso agora?" description={resumo.geral ? "O comunicado ficará disponível para todas as contas ativas." : "O comunicado ficará disponível para os destinatários selecionados."}
+                            confirmLabel="Publicar aviso" onConfirm={() => void executar(() => publicarAviso(id), "Aviso publicado.")} />}
+                        {!resumo.publicadoEm && can(permissoesAviso.atualizar) && <ConfirmDialog container={container} variant="danger"
+                            trigger={<Button variant="ghost" disabled={ocupado || !!atualizando}>Excluir</Button>}
+                            title="Excluir aviso?" description="O aviso ainda não publicado será excluído definitivamente."
+                            confirmLabel="Excluir aviso" onConfirm={() => void executar(() => excluirAviso(id), "Aviso excluído.", true)} />}
                     </>}
-                    {resumo.podeFixar && can(permissoesAviso.fixar) && <button className={shared.button} type="button" disabled={ocupado}
+                    {resumo.podeFixar && can(permissoesAviso.fixar) && <Button disabled={ocupado || !!atualizando}
                         onClick={() => void executar(() => fixarAviso(id, !resumo.fixado), resumo.fixado ? "Aviso desafixado." : "Aviso fixado.")}>
                         {resumo.fixado ? "Desafixar aviso" : "Fixar aviso"}
-                    </button>}
+                    </Button>}
                 </div>
             </>}
         </section>

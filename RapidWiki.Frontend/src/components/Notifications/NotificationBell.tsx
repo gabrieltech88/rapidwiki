@@ -1,24 +1,24 @@
 import * as Popover from "@radix-ui/react-popover";
 import { Bell } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { useTheme } from "@/contexts/ThemeContext";
 
 import { notificationPermissions } from "@/contexts/NotificationsContext";
 import { useAuth } from "@/hooks/useAuth";
-import { Button } from "@/design-system/Controls";
+import { Button, ButtonLink } from "@/design-system/Controls";
 import { useNotificationPage } from "@/hooks/useNotificationPage";
 
 import { NotificationList } from "./NotificationList";
 import styles from "./Notifications.module.css";
 
 export function NotificationBell({ container }: { container?: HTMLElement | null }) {
+    const { theme } = useTheme();
     const { can } = useAuth();
     const enabled = can(notificationPermissions.view);
     const [open, setOpen] = useState(false);
-    const { data, error } = useNotificationPage(1, open ? 5 : 0, enabled);
+    const { data, error, unreadCount: count } = useNotificationPage(1, open ? 5 : 0, enabled);
     if (!enabled) return null;
 
-    const count = data?.unreadCount;
     const label = count ? `Notificações (${count} não lidas)` : "Notificações";
 
     return (
@@ -30,11 +30,11 @@ export function NotificationBell({ container }: { container?: HTMLElement | null
                 </Button>
             </Popover.Trigger>
             <Popover.Portal container={container ?? undefined}>
-                <Popover.Content align="end" sideOffset={8} collisionPadding={12} className={styles.panel}
+                <Popover.Content data-rw-theme={theme} align="end" sideOffset={8} collisionPadding={12} className={styles.panel}
                     aria-label="Prévia de notificações">
                     <header className={styles.panelHeader}>
                         <strong>Notificações</strong>
-                        <Link to="/notifications" onClick={() => setOpen(false)}>Ver histórico</Link>
+                        <ButtonLink variant="ghost" to="/notifications" onClick={() => setOpen(false)}>Ver histórico</ButtonLink>
                     </header>
                     <NotificationList data={data} error={error} onOpen={() => setOpen(false)} />
                 </Popover.Content>
