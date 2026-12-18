@@ -195,11 +195,7 @@ html:has(.topbar) {
         scroll-padding-top: 8rem;
     }
 
-    html:has(.topbar) {
-    scroll-padding-top: 5rem;
-}
-
-.layout {
+    .layout {
         display: block;
     }
 
