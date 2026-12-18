@@ -160,3 +160,10 @@ A tabela `ImagemProcedimento` guarda a relação entre o nome gerado, o remetent
 A migration `AddProcedureApproval` cria `ProcedimentoAprovacao` e `ProcedimentoAprovacaoDepartamento`. A primeira tabela guarda a rodada, o solicitante, o parecer de reprovação e o vínculo com a versão do procedimento. A segunda guarda as decisões positivas por departamento, com a conta, a role, a assinatura de autorização vigente e o indicador de aprovação automática. O índice por procedimento e versão impede duas rodadas concorrentes para a mesma versão.
 
 Edições incrementam a versão do procedimento. Uma rodada anterior fica no histórico e deixa de valer para publicação. O procedimento existente mantém o estado de publicação e o conteúdo. A migration acrescenta `procedimentos.aprovar` às roles nativas Gestor e Admin. Para gestores com roles personalizadas existentes, a concessão é feita em Identidade e acesso.
+
+
+## Ciência e versões de avisos
+
+`AddCienciaAvisos` cria `AvisoVersoes` e `AvisoCiencias`. A primeira tabela guarda snapshots por aviso e número de versão. A segunda usa a chave composta de aviso, versão e usuário e referencia tanto o snapshot quanto o destinatário em `AvisoDestinatarios`. A migration registra a versão 1 dos avisos que já estavam publicados, com o conteúdo e a data existentes, e mantém a coorte gravada pela #55. Esses avisos anteriores começam sem exigência de ciência e sem visualizações ou confirmações registradas. A aplicação da migration pressupõe a parada dos workers da versão anterior, que ainda publicam sem gravar o snapshot.
+
+Visualização e confirmação armazenam separadamente o primeiro instante em UTC, o IP e o User-Agent de cada ação. IP e User-Agent são apagados após 90 dias pelo worker. Os horários e o vínculo com a versão permanecem para preservar o histórico. A API de acompanhamento não retorna os metadados técnicos. A reversão da migration elimina o histórico de versões e de ciência e as notificações de revisão, preservando no aviso o conteúdo corrente.

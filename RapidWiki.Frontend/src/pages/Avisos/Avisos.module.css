@@ -36,3 +36,37 @@
     margin: 0;
     border: 0;
 }
+
+.metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-lg);
+}
+
+.metrics dd {
+    margin: 0;
+    font-weight: 600;
+}
+
+.tableWrap {
+    overflow-x: auto;
+    margin-block: var(--spacing-lg);
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.table caption {
+    text-align: left;
+    font-weight: 600;
+    padding-block: var(--spacing-sm);
+}
+
+.table th,
+.table td {
+    text-align: left;
+    padding: var(--spacing-sm);
+    border-bottom: 1px solid var(--color-border-primary);
+}

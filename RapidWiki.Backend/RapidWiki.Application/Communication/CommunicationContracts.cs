@@ -25,6 +25,7 @@ public interface ICommunicationOutbox
 public interface ICommunicationResourceAccess
 {
     string ResourceKind { get; }
+    bool IncludeAdministrators => true;
     Task<bool> CanReadAsync(Guid userId, Guid resourceId, CancellationToken cancellationToken);
 
     Task<bool> CanDeliverAsync(Guid userId, Guid resourceId, CommunicationChannel channel, CancellationToken cancellationToken) =>

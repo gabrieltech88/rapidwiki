@@ -34,7 +34,7 @@ public sealed class HierarchicalRoleTests(GmudMySqlFixture database) : IClassFix
         Assert.Equal("gestor", initial.Single(role => role.Id == second).Nivel);
         await Assert.ThrowsAsync<ConflictException>(() => roles.CreateAsync("Elevação", "admin"));
         await Assert.ThrowsAsync<ConflictException>(() => roles.UpdateAsync(first, [Permissions.Administracao.CriarRole], default));
-        await Assert.ThrowsAsync<ConflictException>(() => roles.UpdateAsync(first, [Permissions.Comunicacao.ConfirmarCiencia], default));
+        await Assert.ThrowsAsync<ConflictException>(() => roles.UpdateAsync(first, [Permissions.Administracao.ConsultarAuditoria], default));
 
         var user = new IdentityUser<Guid>("teste-roles@example.invalid")
             { Id = Guid.NewGuid(), EmailConfirmed = true };

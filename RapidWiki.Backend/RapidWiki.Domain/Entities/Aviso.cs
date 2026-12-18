@@ -16,6 +16,11 @@ public sealed class Aviso
     public string? CategoriaPublicada { get; private set; }
     public PrioridadeAviso Prioridade { get; set; }
     public bool Geral { get; set; }
+    public bool Automatico { get; init; }
+    public bool CienciaManual { get; set; }
+    public bool RequerCiencia => Automatico || CienciaManual;
+    public int VersaoAtual { get; private set; }
+    public List<VersaoAviso> Versoes { get; private set; } = [];
     public string FiltrosPublico { get; set; } = "";
     public RecursoAviso? RecursoTipo { get; set; }
     public Guid? RecursoId { get; set; }
@@ -46,6 +51,24 @@ public sealed class Aviso
         CategoriaPublicada = categoria;
         Agendar(null);
         Destinatarios.AddRange(destinatarios.Distinct().Select(id => new DestinatarioAviso(Id, id)));
+        AdicionarVersao(AutorId, data);
+    }
+
+    public void Revisar(Guid editorId, DateTime data, string titulo, string conteudo, PrioridadeAviso prioridade)
+    {
+        if (!PublicadoEm.HasValue)
+            throw new InvalidOperationException("A revisão exige um aviso publicado.");
+
+        Titulo = titulo;
+        Conteudo = conteudo;
+        Prioridade = prioridade;
+        AdicionarVersao(editorId, data);
+    }
+
+    private void AdicionarVersao(Guid editorId, DateTime data)
+    {
+        VersaoAtual++;
+        Versoes.Add(new(Id, VersaoAtual, editorId, data, Titulo, Conteudo, Prioridade, RequerCiencia));
     }
 }
 

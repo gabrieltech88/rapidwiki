@@ -54,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<AvisoRepository>();
         services.AddScoped<IAvisoRepository>(provider => provider.GetRequiredService<AvisoRepository>());
         services.AddScoped<ICommunicationResourceAccess, AvisoNotificationAccess>();
+        services.AddScoped<ICommunicationResourceAccess, AvisoRevisaoNotificationAccess>();
         services.AddHostedService<AvisoWorker>();
         services.AddScoped<IPasswordRecoveryIdentity, PasswordRecoveryIdentity>();
         services.AddSingleton<PasswordRecoveryQueue>();

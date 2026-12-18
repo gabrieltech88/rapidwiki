@@ -127,7 +127,7 @@ public static class Permissions
                 Gmuds.EncerrarExecucao, Gmuds.RegistrarAvaliacao, Gmuds.RegistrarOcorrencia,
                 MapasMentais.Listar, MapasMentais.Consultar, MapasMentais.ExportarPdf, MapasMentais.ExportarSvg,
                 Procedimentos.Listar, Procedimentos.Consultar, Procedimentos.ExportarPdf,
-                Comunicacao.ConsultarAvisos, Comunicacao.ConsultarNotificacoes, Comunicacao.MarcarNotificacoesLidas, Comunicacao.ReceberNotificacoes
+                Comunicacao.ConsultarAvisos, Comunicacao.ConfirmarCiencia, Comunicacao.ConsultarNotificacoes, Comunicacao.MarcarNotificacoesLidas, Comunicacao.ReceberNotificacoes
     ];
 
     public static IReadOnlyList<string> Admin { get; } =
@@ -148,7 +148,8 @@ public static class Permissions
                 MapasMentais.Colaborar,
                 Procedimentos.Criar, Procedimentos.ConsultarEdicao, Procedimentos.ListarRascunhos, Procedimentos.Atualizar,
                 Procedimentos.Excluir, Procedimentos.ExcluirRascunho,
-                Comunicacao.CriarAviso, Comunicacao.AtualizarAviso, Comunicacao.PublicarAviso, Comunicacao.AgendarAviso
+                Comunicacao.CriarAviso, Comunicacao.AtualizarAviso, Comunicacao.PublicarAviso, Comunicacao.AgendarAviso,
+                Comunicacao.ConsultarIndicadoresCiencia, Comunicacao.ConsultarVersoesAviso
     ];
 
     public static IReadOnlyList<string> Gestor { get; } = [Procedimentos.Aprovar, Comunicacao.FixarAviso];
@@ -156,9 +157,7 @@ public static class Permissions
     public static IReadOnlyList<string> Reservadas { get; } =
     [
         Administracao.GerenciarTiposGmud,
-                Administracao.ConsultarAuditoria,
-                Comunicacao.ConfirmarCiencia,
-                Comunicacao.ConsultarIndicadoresCiencia, Comunicacao.ConsultarVersoesAviso
+                Administracao.ConsultarAuditoria
     ];
 
     public const string Claim = "rapidwiki:permission";

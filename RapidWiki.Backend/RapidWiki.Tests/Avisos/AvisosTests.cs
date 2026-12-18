@@ -237,7 +237,7 @@ public sealed class AvisosTests(GmudMySqlFixture banco) : IClassFixture<GmudMySq
     }
 
     [MySqlGmudFact]
-    public async Task PreservaTituloConteudoEPrioridadeAposPublicacaoAgendada()
+    public async Task PreservaVersaoPublicadaPorAgendamentoEAceitaRevisaoSomenteDaVersaoAtual()
     {
         var dados = await PrepararAsync();
         var clock = new Relogio();
@@ -274,17 +274,236 @@ public sealed class AvisosTests(GmudMySqlFixture banco) : IClassFixture<GmudMySq
         var editor = new AvisoHandlers(publicado, autor, clock);
         var administrador = new AvisoHandlers(publicado, admin, clock);
         await Assert.ThrowsAsync<ConflictException>(() =>
-            editor.Handle(new SalvarAviso(id, edicao with { Titulo = "Alteração posterior" }), Ct));
+            editor.Handle(new SalvarAviso(id, edicao with { Versao = null, Titulo = "Sem versão de referência" }), Ct));
+
+        var nova = edicao with { Titulo = "Alteração posterior", Conteudo = "Texto revisado", Prioridade = PrioridadeAviso.Normal };
+        Assert.Equal(id, await administrador.Handle(new SalvarAviso(id, nova), Ct));
         await Assert.ThrowsAsync<ConflictException>(() =>
-            editor.Handle(new SalvarAviso(id, edicao with { Conteudo = "Alteração posterior" }), Ct));
-        await Assert.ThrowsAsync<ConflictException>(() =>
-            administrador.Handle(new SalvarAviso(id, edicao with { Prioridade = PrioridadeAviso.Normal }), Ct));
+            editor.Handle(new SalvarAviso(id, edicao with { Conteudo = "Edição de uma versão desatualizada" }), Ct));
 
         var final = (await publicado.ObterAsync(acessoAutor, id, true, Ct))!;
-        Assert.Equal(revisado.Titulo, final.Resumo.Titulo);
-        Assert.Equal(revisado.Conteudo, final.Conteudo);
-        Assert.Equal(revisado.Prioridade, final.Resumo.Prioridade);
+        Assert.Equal((nova.Titulo, nova.Conteudo, nova.Prioridade), (final.Resumo.Titulo, final.Conteudo, final.Resumo.Prioridade));
+        Assert.Equal(2, final.Resumo.Versao);
         Assert.Equal(detalhe.Resumo.PublicadoEm, final.Resumo.PublicadoEm);
+
+        var original = await leitura.Set<VersaoAviso>().SingleAsync(versao => versao.AvisoId == id && versao.Numero == 1, Ct);
+        Assert.Equal((revisado.Titulo, revisado.Conteudo, revisado.Prioridade), (original.Titulo, original.Conteudo, original.Prioridade));
+    }
+
+    [MySqlGmudFact]
+    public async Task CienciaIdempotentePorVersaoPreservaCoorteEHistoricoIndividual()
+    {
+        var dados = await PrepararAsync();
+        var clock = new Relogio();
+        var autor = new UsuarioAtual(dados.Editor.Id, "editor");
+        var gestor = new UsuarioAtual(dados.Gestor.Id, "gestor");
+        var acessoAutor = ContentAccess.From(autor);
+        var acessoGestor = ContentAccess.From(gestor);
+        var leitor = new ContentAccess(dados.Recebe.Id, ContentAccess.Leitor);
+        var segundo = dados.Excluido.Id;
+        var externo = new ContentAccess(dados.Fora.Id, ContentAccess.Leitor);
+        var input = Input(dados.Categoria, new PublicoAviso(false, [dados.Rede.Id], [dados.Leitor], [], [dados.Remove.Id])) with
+        {
+            RequerCiencia = true
+        };
+        var id = await SalvarAsync(autor, clock, input);
+        var origem = new OrigemCiencia("192.0.2.2", "Navegador teste");
+
+        await using (var db = banco.AbrirContexto())
+        {
+            var repo = Repository(db, autor, clock);
+            Assert.True(await repo.PublicarAsync(acessoAutor, id, Ct));
+            Assert.Equal(id, Assert.Single((await repo.ListarAsync(leitor,
+                new(AbaAvisos.Pendentes, null, dados.Categoria, null, 1), false, Ct)).Itens).Id);
+            Assert.False(await repo.RegistrarCienciaAsync(externo.Id, id, 1, true, origem, Ct));
+            Assert.True(await repo.RegistrarCienciaAsync(leitor.Id, id, 1, false, origem, Ct));
+            Assert.True(await repo.RegistrarCienciaAsync(segundo, id, 1, false, origem, Ct));
+            var inicial = await repo.IndicadoresAsync(acessoAutor, false, id, 1, 1, Ct);
+            Assert.Equal((2, 2, 0, 2), (inicial!.Destinatarios, inicial.Visualizacoes, inicial.Confirmacoes, inicial.Pendentes));
+        }
+
+        clock.Adiantar(TimeSpan.FromMinutes(1));
+        await using (var primeiro = banco.AbrirContexto())
+        await using (var outro = banco.AbrirContexto())
+        {
+            var resultados = await Task.WhenAll(
+                Repository(primeiro, autor, clock).RegistrarCienciaAsync(leitor.Id, id, 1, true, origem, Ct),
+                Repository(outro, autor, clock).RegistrarCienciaAsync(leitor.Id, id, 1, true, origem, Ct));
+            Assert.All(resultados, resultado => Assert.True(resultado));
+        }
+
+        clock.Adiantar(TimeSpan.FromMinutes(1));
+        await using (var db = banco.AbrirContexto())
+        {
+            var repo = Repository(db, autor, clock);
+            var pendentes = await repo.ListarAsync(leitor, new(AbaAvisos.Pendentes, null, dados.Categoria, null, 1), false, Ct);
+            Assert.Empty(pendentes.Itens);
+            var antes = (await repo.ObterAsync(acessoAutor, id, true, Ct))!.Edicao!;
+            var perfil = await db.Usuarios.Include(usuario => usuario.Departamentos).SingleAsync(usuario => usuario.Id == leitor.Id, Ct);
+            perfil.Atualizar(perfil.Nome, []);
+            var novo = await db.Usuarios.Include(usuario => usuario.Departamentos).SingleAsync(usuario => usuario.Id == dados.Fora.Id, Ct);
+            novo.Atualizar(novo.Nome, [(await db.Departamentos.FindAsync(dados.Rede.Id))!]);
+            var cargo = await db.UserRoles.SingleAsync(item => item.UserId == externo.Id, Ct);
+            db.Remove(cargo);
+            await db.SaveChangesAsync(Ct);
+            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = externo.Id, RoleId = dados.Leitor });
+            await db.SaveChangesAsync(Ct);
+
+            Assert.Equal(id, await repo.SalvarAsync(acessoAutor, id, antes with { Titulo = "Versão revisada" }, Ct));
+            Assert.True(await repo.RegistrarCienciaAsync(leitor.Id, id, 1, true, new(null, "Tentativa posterior"), Ct));
+            await Assert.ThrowsAsync<ConflictException>(() => repo.RegistrarCienciaAsync(segundo, id, 1, true, origem, Ct));
+            Assert.False(await repo.RegistrarCienciaAsync(externo.Id, id, 2, true, origem, Ct));
+            Assert.Null(await repo.ObterAsync(externo, id, false, Ct));
+
+            var atual = await repo.ObterAsync(leitor, id, false, Ct);
+            Assert.True(atual!.Resumo.CienciaPendente);
+            Assert.Null(await repo.IndicadoresAsync(leitor, true, id, 1, 1, Ct));
+            Assert.Null(await repo.HistoricoAsync(leitor, true, id, leitor.Id, Ct));
+            Assert.Null(await repo.VersoesAsync(acessoGestor, false, id, Ct));
+
+            var original = (await repo.IndicadoresAsync(acessoGestor, true, id, 1, 1, Ct))!;
+            Assert.Equal((2, 2, 1, 1, 100m, 50m), (original.Destinatarios, original.Visualizacoes, original.Confirmacoes,
+                original.Pendentes, original.PercentualVisualizado, original.PercentualConfirmado!.Value));
+            var revisao = (await repo.IndicadoresAsync(acessoAutor, false, id, 2, 1, Ct))!;
+            Assert.Equal((2, 0, 0, 2), (revisao.Destinatarios, revisao.Visualizacoes, revisao.Confirmacoes, revisao.Pendentes));
+            var coorte = new[] { leitor.Id, segundo }.Order().ToArray();
+            Assert.Equal(coorte, revisao.Pessoas.Select(pessoa => pessoa.UsuarioId).Order());
+
+            var evento = await db.Set<OutboxEvent>().Include(item => item.Targets)
+                .SingleAsync(item => item.ResourceId == id && item.ResourceKind == AvisoRevisaoNotificationAccess.Revisao, Ct);
+            Assert.True(evento.ExplicitAudience);
+            Assert.True(evento.Internal);
+            Assert.False(evento.Email);
+            Assert.Equal(coorte, evento.Targets.Select(dest => dest.UserId).Order());
+            Assert.Equal("Aviso atualizado no mural", evento.Subject);
+            Assert.Equal("Acesse o mural para ler a nova versão do comunicado.", evento.Text);
+
+            var roles = new RoleAccess(db, Options.Create(new IdentityOptions()));
+            var acessoRevisao = new AvisoRevisaoNotificationAccess(db, roles);
+            var store = new CommunicationStore(db, autor, [acessoRevisao, new AvisoNotificationAccess(db, roles)]);
+            var entregas = await store.Recipients(store.Events(evento.Id), CommunicationChannel.Internal)
+                .Select(item => item.Id).ToArrayAsync(Ct);
+            Assert.Equal(coorte, entregas.Order());
+            Assert.True(await store.CanReadAsync(evento, leitor.Id, Ct));
+            Assert.False(await store.CanReadAsync(evento, externo.Id, Ct));
+            Assert.False(await store.CanReadAsync(evento, dados.Admin.Id, Ct));
+
+            var historico = (await repo.HistoricoAsync(acessoAutor, false, id, leitor.Id, Ct))!.Versoes;
+            Assert.Null(historico.Single(v => v.Versao == 2).ConfirmadaEm);
+            Assert.Equal(Agora.AddMinutes(1).UtcDateTime, historico.Single(v => v.Versao == 1).ConfirmadaEm);
+            var registro = await db.Set<CienciaAviso>().AsNoTracking()
+                .SingleAsync(item => item.AvisoId == id && item.UsuarioId == leitor.Id, Ct);
+            Assert.Equal(origem.UserAgent, registro.ConfirmacaoUserAgent);
+            Assert.Equal(origem.Ip, registro.VisualizacaoIp);
+
+            clock.Adiantar(TimeSpan.FromDays(91));
+            Assert.Equal(id, Assert.Single((await repo.ListarAsync(leitor,
+                new(AbaAvisos.Pendentes, null, dados.Categoria, null, 1), false, Ct)).Itens).Id);
+            await repo.LimparMetadadosCienciaAsync(Ct);
+            registro = await db.Set<CienciaAviso>().AsNoTracking()
+                .SingleAsync(item => item.AvisoId == id && item.UsuarioId == leitor.Id, Ct);
+            Assert.Null(registro.ConfirmacaoUserAgent);
+            Assert.Null(registro.VisualizacaoIp);
+            Assert.NotNull(registro.ConfirmadaEm);
+            Assert.NotNull(registro.VisualizadaEm);
+
+            var conta = await db.Users.FindAsync(leitor.Id);
+            conta!.EmailConfirmed = false;
+            await db.SaveChangesAsync(Ct);
+            Assert.False(await store.CanDeliverAsync(evento, leitor.Id, CommunicationChannel.Internal, Ct));
+            Assert.False(await store.CanReadAsync(evento, leitor.Id, Ct));
+        }
+    }
+
+    [MySqlGmudFact]
+    public async Task RevisoesConcorrentesGravamApenasUmaVersaoEUmEvento()
+    {
+        var dados = await PrepararAsync();
+        var autor = new UsuarioAtual(dados.Editor.Id, "editor");
+        var acesso = ContentAccess.From(autor);
+        var clock = new Relogio();
+        var input = Input(dados.Categoria, new PublicoAviso(false, [], [], [dados.Recebe.Id], []));
+        var id = await SalvarAsync(autor, clock, input);
+
+        await using (var db = banco.AbrirContexto())
+            Assert.True(await Repository(db, autor, clock).PublicarAsync(acesso, id, Ct));
+
+        var revisao = input with { Versao = 1, Prioridade = PrioridadeAviso.Importante };
+        await using var primeiro = banco.AbrirContexto();
+        await using var segundo = banco.AbrirContexto();
+        var resultados = await Task.WhenAll(TentarRevisarAsync(primeiro), TentarRevisarAsync(segundo));
+        Assert.Single(resultados, salvo => salvo);
+        Assert.Single(resultados, salvo => !salvo);
+
+        await using var leitura = banco.AbrirContexto();
+        var versoes = await leitura.Set<VersaoAviso>().Where(item => item.AvisoId == id)
+            .OrderBy(item => item.Numero).Select(item => item.Numero).ToArrayAsync(Ct);
+        Assert.Equal(new[] { 1, 2 }, versoes);
+        var evento = await leitura.Set<OutboxEvent>().Include(item => item.Targets)
+            .SingleAsync(item => item.ResourceId == id && item.ResourceKind == AvisoRevisaoNotificationAccess.Revisao, Ct);
+        Assert.Equal(dados.Recebe.Id, Assert.Single(evento.Targets).UserId);
+
+        async Task<bool> TentarRevisarAsync(RapidWikiDbContext db)
+        {
+            try
+            {
+                return await Repository(db, autor, clock).SalvarAsync(acesso, id, revisao, Ct) == id;
+            }
+            catch (ConflictException)
+            {
+                return false;
+            }
+        }
+    }
+
+    [MySqlGmudFact]
+    public async Task SalvarSemMudancaOuAlterarApenasRecursoNaoNotificaRevisao()
+    {
+        var dados = await PrepararAsync();
+        var autor = new UsuarioAtual(dados.Editor.Id, "editor");
+        var acesso = ContentAccess.From(autor);
+        var clock = new Relogio();
+        var input = Input(dados.Categoria, new PublicoAviso(false, [], [], [dados.Recebe.Id], []));
+        var id = await SalvarAsync(autor, clock, input);
+        var recursoId = Guid.NewGuid();
+
+        await using var db = banco.AbrirContexto();
+        var repo = Repository(db, autor, clock, new RecursoProtegido(autor.Id, recursoId));
+        Assert.True(await repo.PublicarAsync(acesso, id, Ct));
+        Assert.Equal(id, await repo.SalvarAsync(acesso, id, input with { Versao = 1 }, Ct));
+        Assert.Equal(id, await repo.SalvarAsync(acesso, id,
+            input with { Versao = 1, RecursoTipo = RecursoAviso.Procedimento, RecursoId = recursoId }, Ct));
+
+        var aviso = (await repo.ObterAsync(acesso, id, true, Ct))!;
+        Assert.Equal(1, aviso.Resumo.Versao);
+        Assert.Equal(recursoId, aviso.Edicao!.RecursoId);
+        var eventos = await db.Set<OutboxEvent>().Where(item => item.ResourceId == id).ToArrayAsync(Ct);
+        Assert.Equal(AvisoNotificationAccess.Kind, Assert.Single(eventos).ResourceKind);
+    }
+
+    [MySqlGmudFact]
+    public async Task ManualSemCienciaRegistraVisualizacaoSemExigirConfirmacao()
+    {
+        var dados = await PrepararAsync();
+        var autor = new UsuarioAtual(dados.Editor.Id, "editor");
+        var clock = new Relogio();
+        var acessoAutor = ContentAccess.From(autor);
+        var id = await SalvarAsync(autor, clock,
+            Input(dados.Categoria, new PublicoAviso(false, [], [], [dados.Recebe.Id], [])));
+        await using var db = banco.AbrirContexto();
+        var repo = Repository(db, autor, clock);
+        await repo.PublicarAsync(acessoAutor, id, Ct);
+        Assert.True(await repo.RegistrarCienciaAsync(dados.Recebe.Id, id, 1, false, new(null, null), Ct));
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            repo.RegistrarCienciaAsync(dados.Recebe.Id, id, 1, true, new(null, null), Ct));
+        var indicadores = (await repo.IndicadoresAsync(acessoAutor, false, id, 1, 1, Ct))!;
+        Assert.Equal(1, indicadores.Visualizacoes);
+        Assert.Equal(0, indicadores.Pendentes);
+        Assert.Null(indicadores.PercentualConfirmado);
+        Assert.False(indicadores.RequerCiencia);
+        var automatico = new Aviso { Automatico = true };
+        automatico.Publicar(Agora.UtcDateTime, "Categoria", [dados.Recebe.Id]);
+        Assert.True(Assert.Single(automatico.Versoes).RequerCiencia);
     }
 
     private async Task<Guid> SalvarAsync(UsuarioAtual autor, Relogio clock, AvisoInput input)

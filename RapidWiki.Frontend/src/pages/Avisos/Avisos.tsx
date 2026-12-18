@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
-import { erroAviso, excluirAviso, fixarAviso, listarAvisos, obterAviso, publicarAviso } from "@/services/avisoService";
+import { confirmarCiencia, registrarVisualizacao, erroAviso, excluirAviso, fixarAviso, listarAvisos, obterAviso, publicarAviso } from "@/services/avisoService";
 import { permissoesAviso, prioridadesAviso, type AbaAvisos, type AvisoDetalhe, type AvisoResumo, type PaginaAvisos } from "@/types/Aviso";
 import shared from "@/pages/Gmud/Gmud.module.css";
 import styles from "./Avisos.module.css";
@@ -10,6 +10,7 @@ import styles from "./Avisos.module.css";
 const abas: { id: AbaAvisos; texto: string }[] = [
     { id: "Recentes", texto: "Recentes" },
     { id: "Historico", texto: "Histórico" },
+    { id: "Pendentes", texto: "Ciência pendente" },
     { id: "Gerenciar", texto: "Gerenciar avisos" },
 ];
 
@@ -27,6 +28,7 @@ function Metadados({ aviso }: { aviso: AvisoResumo }) {
             <span className={shared.badge}>{aviso.prioridade}</span>
             {aviso.geral && <span className={shared.badge}>Geral</span>}
             {aviso.fixado && <span className={shared.badge}>Fixado</span>}
+            {aviso.cienciaPendente && <span className={shared.badge}>Ciência pendente</span>}
         </div>
         <p className={shared.subtitle}>{aviso.autor} · {status}</p>
         {aviso.falhaAgendamento && <p role="alert" className={shared.alert}>
@@ -188,6 +190,17 @@ function AvisoLeitura({ id }: { id: string }) {
 
     const dados = estado?.dados;
     const resumo = dados?.resumo;
+    const versaoVisualizada = dados?.destinatario ? resumo?.versao : undefined;
+    useEffect(() => {
+        if (!versaoVisualizada) return;
+        const controller = new AbortController();
+        void registrarVisualizacao(id, versaoVisualizada, controller.signal).catch(error => {
+            const message = erroAviso(error, "Não foi possível registrar a visualização do aviso.");
+            if (message && !controller.signal.aborted) notify({ type: "error", message });
+        });
+        return () => controller.abort();
+    }, [id, versaoVisualizada, notify]);
+
     return (
         <section className={shared.page}>
             <Link className={shared.back} to="/avisos">Voltar ao mural</Link>
@@ -199,13 +212,24 @@ function AvisoLeitura({ id }: { id: string }) {
             {dados && resumo && <>
                 <header className={shared.header}><div className={shared.title}><h1>{resumo.titulo}</h1></div></header>
                 <Metadados aviso={resumo} />
+                {resumo.publicadoEm && <p className={shared.subtitle}>Versão {resumo.versao}</p>}
                 <p className={styles.content}>{dados.conteudo}</p>
+                {dados.destinatario && resumo.requerCiencia && !resumo.cienciaPendente &&
+                    <p role="status">Ciência confirmada para esta versão.</p>}
                 {dados.recursoPath && <p><Link to={dados.recursoPath}>Abrir recurso relacionado</Link></p>}
                 <div className={shared.actions}>
+                    {resumo.cienciaPendente && can(permissoesAviso.confirmar) && (
+                        <button className={shared.primaryButton} type="button" disabled={ocupado}
+                            onClick={() => void executar(() => confirmarCiencia(id, resumo.versao), "Ciência confirmada.")}>
+                            Confirmar ciência
+                        </button>
+                    )}
+                    {dados.podeConsultarIndicadores &&
+                        <Link className={shared.button} to={`/avisos/${id}/indicadores`}>Versões e indicadores</Link>}
                     {resumo.podeGerenciar && <>
                         {!ocupado && can(permissoesAviso.atualizar) && (
                             <Link className={shared.button} to={`/avisos/${id}/editar`}>
-                                {resumo.publicadoEm ? "Editar recurso relacionado" : "Editar"}
+                                Editar
                             </Link>
                         )}
                         {!resumo.publicadoEm && can(permissoesAviso.publicar) && <button className={shared.primaryButton} type="button" disabled={ocupado}
