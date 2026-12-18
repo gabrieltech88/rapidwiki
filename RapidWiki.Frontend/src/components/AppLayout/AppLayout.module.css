@@ -1,72 +1,158 @@
+html:has(.topbar) {
+    scroll-padding-top: 5rem;
+}
+
 .layout {
-    --navigation-width: var(--sidebar-width);
-    min-height: 100vh;
-    background-color: var(--color-background);
+    --navigation-width: 15.25rem;
+    display: grid;
+    grid-template-columns: var(--navigation-width) minmax(0, 1fr);
+    min-height: 100dvh;
 }
 
 .collapsed {
-    --navigation-width: 64px;
+    --navigation-width: 4.25rem;
+}
+
+.column {
+    grid-column: 2;
+    min-width: 0;
 }
 
 .content {
-    min-height: 100vh;
-    margin-left: var(--navigation-width);
-    padding: var(--spacing-xxl);
-    background-color: var(--color-background);
-    transition: margin-left 180ms ease;
+    min-width: 0;
+    padding: var(--spacing-xl) var(--spacing-xxl);
+    background: var(--color-background);
+    min-height: calc(100dvh - 4rem);
 }
 
-.mobileHeader {
+.content:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+}
+
+.skip {
+    position: fixed;
+    inset: .5rem auto auto .5rem;
+    z-index: 1500;
+    padding: .625rem 1rem;
+    border: 1px solid var(--rw-border-control);
+    border-radius: var(--rw-radius-control);
+    background: var(--rw-surface);
+    color: var(--rw-link);
+    transform: translateY(calc(-100% - 1rem));
+}
+
+.skip:focus {
+    transform: none;
+}
+
+.topbar {
     position: sticky;
     top: 0;
     z-index: 20;
     display: flex;
     align-items: center;
-    gap: var(--spacing-md);
-    height: 60px;
-    padding: 0 var(--spacing-lg);
-    border-bottom: 1px solid var(--color-border-primary);
-    background-color: var(--color-background);
+    justify-content: space-between;
+    gap: var(--rw-space-4);
+    min-height: 4rem;
+    padding-inline: clamp(1rem, 2.6vw, 3rem);
+    border-bottom: 1px solid var(--rw-border);
+    background: var(--rw-surface);
 }
 
-.menuButton {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    border: 1px solid var(--color-border-primary);
-    border-radius: var(--radius-md);
-    background-color: transparent;
-    color: var(--color-text-primary);
-}
-
-.menuButton:hover {
-    background-color: var(--color-hover);
-}
-
-.menuButton:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-}
-
-.notificationBar {
+.toolbar,
+.mobileBrand {
     display: flex;
-    justify-content: flex-end;
-    margin-bottom: var(--spacing-sm);
+    align-items: center;
+    gap: var(--rw-space-2);
+    flex: none;
 }
 
 .mobileBrand {
-    flex: 1;
-    font-size: 0.9rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
+    min-width: 0;
+    font: 700 1rem / 1.2 var(--rw-font-heading);
+}
+
+.mobileBrand button {
+    color: var(--rw-text);
+}
+
+.avatar {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 50%;
+    background: var(--rw-surface-subtle);
+    color: var(--rw-text);
+    font-size: var(--rw-font-xs);
+    font-weight: 700;
+}
+
+.accountButton {
+    color: var(--rw-text);
+}
+
+.accountName {
+    max-width: 11rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.topbar .accountMenu {
+    width: min(15rem, calc(100vw - 1.5rem));
+    max-height: var(--radix-dropdown-menu-content-available-height);
+    overflow: auto;
+    padding: var(--rw-space-1);
+    border: 1px solid var(--rw-border);
+    border-radius: var(--rw-radius-panel);
+    background: var(--rw-surface);
+    color: var(--rw-text);
+    box-shadow: var(--rw-shadow);
+}
+
+.accountIdentity {
+    display: grid;
+    gap: 2px;
+    padding: var(--rw-space-2) var(--rw-space-3);
+    font-size: var(--rw-font-sm);
+    overflow-wrap: anywhere;
+}
+
+.accountIdentity span {
+    color: var(--rw-text-muted);
+    font-size: var(--rw-font-xs);
+}
+
+.menuSeparator {
+    border-top: 1px solid var(--rw-border);
+    margin-block: var(--rw-space-1);
+}
+
+.topbar .menuItem {
+    display: flex;
+    align-items: center;
+    gap: var(--rw-space-2);
+    min-height: var(--rw-control);
+    padding-inline: var(--rw-space-3);
+    border-radius: var(--rw-radius-control);
+    color: var(--rw-text);
+    font-size: var(--rw-font-sm);
+    cursor: pointer;
+}
+
+.topbar .menuItem[data-highlighted] {
+    background: var(--rw-selected);
+    outline: 2px solid var(--rw-focus);
+    outline-offset: -2px;
 }
 
 .mobileDrawer {
     position: fixed;
     inset: 0 auto 0 0;
-    width: min(288px, 88vw);
+    width: min(19rem, 88vw);
     max-width: none;
     height: 100dvh;
     max-height: none;
@@ -74,35 +160,58 @@
     padding: 0;
     overflow: visible;
     border: 0;
-    border-radius: 0;
-    background-color: var(--color-background-secondary);
-    color: var(--color-text-primary);
-}
-
-.mobileDrawer[open] {
-    animation: drawer-enter 180ms ease-out;
+    color: var(--rw-text);
+    background: var(--rw-surface);
 }
 
 .mobileDrawer::backdrop {
-    background-color: rgb(0 0 0 / 42%);
+    background: var(--rw-scrim);
 }
 
-@keyframes drawer-enter {
-    from { transform: translateX(-100%); }
-    to { transform: translateX(0); }
+.navigationStatus {
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    pointer-events: none;
+}
+
+.progress {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--rw-primary);
+}
+
+.srOnly {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
 }
 
 @media (max-width: 1024px) {
-    .content {
-        margin-left: 0;
-        padding: var(--spacing-xl);
-        transition: none;
+    html:has(.topbar) {
+        scroll-padding-top: 8rem;
     }
+
+    html:has(.topbar) {
+    scroll-padding-top: 5rem;
 }
 
-@media (max-width: 640px) {
-    .mobileHeader {
-        padding: 0 var(--spacing-md);
+.layout {
+        display: block;
+    }
+
+    .topbar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0 var(--rw-space-2);
+        padding-block: var(--rw-space-2);
+    }
+
+    .toolbar {
+        grid-area: 1 / 2;
     }
 
     .content {
@@ -110,12 +219,8 @@
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .content {
-        transition: none;
-    }
-
-    .mobileDrawer[open] {
-        animation: none;
+@media (max-width: 350px) {
+    .mobileBrand img {
+        display: none;
     }
 }

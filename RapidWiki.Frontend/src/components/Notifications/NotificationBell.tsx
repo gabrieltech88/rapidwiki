@@ -5,12 +5,13 @@ import { Link } from "react-router";
 
 import { notificationPermissions } from "@/contexts/NotificationsContext";
 import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/design-system/Controls";
 import { useNotificationPage } from "@/hooks/useNotificationPage";
 
 import { NotificationList } from "./NotificationList";
 import styles from "./Notifications.module.css";
 
-export function NotificationBell() {
+export function NotificationBell({ container }: { container?: HTMLElement | null }) {
     const { can } = useAuth();
     const enabled = can(notificationPermissions.view);
     const [open, setOpen] = useState(false);
@@ -22,11 +23,13 @@ export function NotificationBell() {
 
     return (
         <Popover.Root open={open} onOpenChange={setOpen}>
-            <Popover.Trigger className={styles.bell} aria-label={label}>
-                <Bell size={20} aria-hidden="true" />
-                {!!count && <span className={styles.badge} aria-hidden="true">{count > 99 ? "99+" : count}</span>}
+            <Popover.Trigger asChild>
+                <Button iconOnly variant="secondary" className={styles.chromeBell} aria-label={label}>
+                    <Bell size={20} aria-hidden="true" />
+                    {!!count && <span className={styles.badge} aria-hidden="true">{count > 99 ? "99+" : count}</span>}
+                </Button>
             </Popover.Trigger>
-            <Popover.Portal>
+            <Popover.Portal container={container ?? undefined}>
                 <Popover.Content align="end" sideOffset={8} collisionPadding={12} className={styles.panel}
                     aria-label="Prévia de notificações">
                     <header className={styles.panelHeader}>
