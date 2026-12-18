@@ -1,262 +1,107 @@
 .home {
-    width: 100%;
-    max-width: 900px;
-
-    margin: 0 auto;
+    display: grid;
+    gap: var(--rw-space-5);
+    max-width: 62rem;
+    margin-inline: auto;
+    background: transparent;
 }
 
-
-.header {
-    margin-bottom: var(--spacing-xl);
+.header, .results {
+    display: grid;
+    gap: var(--rw-space-4);
 }
 
+.header h1, .resultHeading h2 {
+    margin: 0;
+    font-family: var(--rw-font-heading);
+    letter-spacing: -.035em;
+    line-height: var(--rw-line-heading);
+}
 
 .header h1 {
-    margin: 0;
-
-    color: var(--color-text-primary);
-
-    font-size: 2rem;
-    font-weight: 600;
-    letter-spacing: -0.04em;
+    font-size: clamp(1.8rem, 5vw, 2.75rem);
 }
-
 
 .header p {
-    margin-top: var(--spacing-sm);
-    margin-bottom: var(--spacing-xl);
-
-    color: var(--color-text-secondary);
-
-    font-size: 0.95rem;
+    margin: 0;
+    color: var(--rw-text-secondary);
 }
 
+.search, .results {
+    min-width: 0;
+    padding: clamp(.875rem, 3vw, 1.5rem);
+    border: 1px solid var(--rw-border);
+    border-radius: var(--rw-radius-panel);
+    background: var(--rw-surface);
+}
 
-/* ============================= */
-/* Search                        */
-/* ============================= */
+.searchControl {
+    position: relative;
+}
 
-.search {
-    width: 100%;
+.searchControl svg {
+    position: absolute;
+    inset-inline-start: var(--rw-space-3);
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--rw-text-muted);
+    pointer-events: none;
+}
 
+.searchControl input {
+    padding-inline-start: var(--rw-space-10);
+}
+
+.resultHeading {
     display: flex;
-    align-items: center;
-    gap: var(--spacing-sm);
-
-    padding: 12px 14px;
-
-    border: 1px solid var(--color-border-primary);
-    border-radius: var(--radius-md);
-
-    background-color: var(--color-background-secondary);
-    color: var(--color-text-muted);
-
-    transition:
-        border-color 150ms ease,
-        background-color 150ms ease;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--rw-space-2);
 }
 
-
-.search:focus-within {
-    border-color: var(--color-border-strong);
-    background-color: var(--color-background);
+.resultHeading span {
+    color: var(--rw-text-muted);
+    font-size: var(--rw-font-sm);
 }
 
-
-.search input {
-    width: 100%;
-
-    border: 0;
-    outline: none;
-
-    background: transparent;
-    color: var(--color-text-primary);
-
-    font-size: 0.9rem;
+.resultHeading h2 {
+    font-size: var(--rw-font-section);
 }
 
-
-.search input::placeholder {
-    color: var(--color-text-muted);
+.list, .error {
+    display: grid;
+    gap: var(--rw-space-2);
 }
 
+.error button {
+    justify-self: start;
+}
 
-/* ============================= */
-/* Pagination                    */
-/* ============================= */
-
-.pagination {
+.shortcuts {
     display: flex;
+    flex-wrap: wrap;
+    gap: var(--rw-space-2);
+}
+
+.shortcuts a {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: var(--spacing-sm);
-    margin-top: var(--spacing-lg);
-    padding-top: var(--spacing-md);
-    border-top: 1px solid var(--color-border-primary);
-}
-
-
-.paginationButton {
-    width: 44px;
-    height: 44px;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    padding: 0;
-
-    border: 1px solid var(--color-border-primary);
-    border-radius: var(--radius-sm);
-
-    background-color: var(--color-background-secondary);
-    color: var(--color-text-secondary);
-
-    cursor: pointer;
-
-    transition:
-        background-color 150ms ease,
-        border-color 150ms ease,
-        color 150ms ease,
-        transform 100ms ease;
-}
-
-
-.paginationButton:hover:not(:disabled) {
-    background-color: var(--color-hover);
-    border-color: var(--color-border-strong);
-    color: var(--color-text-primary);
-}
-
-
-.paginationButton:active:not(:disabled) {
-    transform: scale(0.95);
-}
-
-
-.paginationButton:disabled {
-    opacity: 0.35;
-    cursor: default;
-}
-
-
-.paginationButton:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-}
-
-.paginationInfo {
-    min-width: 104px;
-    color: var(--color-text-secondary);
-    font-size: 0.85rem;
-    text-align: center;
-    white-space: nowrap;
-}
-
-.paginationInfo strong {
-    color: var(--color-text-primary);
+    gap: var(--rw-space-2);
+    min-height: var(--rw-control);
+    padding-inline: var(--rw-space-3);
+    border: 1px solid var(--rw-border-control);
+    border-radius: var(--rw-radius-control);
+    background: var(--rw-surface);
+    color: var(--rw-link);
+    font-size: var(--rw-font-sm);
     font-weight: 600;
 }
 
-/* ============================= */
-/* Procedures                    */
-/* ============================= */
-
-.sectionHeader {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--spacing-xs) var(--spacing-md);
-    scroll-margin-top: var(--spacing-md);
-    align-items: center;
-    justify-content: space-between;
-
-    margin-bottom: var(--spacing-md);
+.shortcuts a:hover {
+    background: var(--rw-hover);
 }
 
-
-.sectionHeader h2 {
-    margin: 0;
-
-    color: var(--color-text-primary);
-
-    font-size: 0.85rem;
-    font-weight: 500;
-}
-
-
-.sectionHeader span {
-    color: var(--color-text-muted);
-
-    font-size: 0.75rem;
-}
-
-
-.procedureList {
-    border-top: 1px solid var(--color-border-primary);
-}
-
-
-/* ============================= */
-/* Empty                         */
-/* ============================= */
-
-.empty {
-    padding: var(--spacing-xxl) 0;
-
-    border-top: 1px solid var(--color-border-primary);
-
-    text-align: center;
-}
-
-
-.empty p {
-    margin: 0;
-
-    color: var(--color-text-primary);
-
-    font-size: 0.9rem;
-    font-weight: 500;
-}
-
-
-.empty span {
-    display: block;
-
-    margin-top: var(--spacing-xs);
-
-    color: var(--color-text-muted);
-
-    font-size: 0.8rem;
-}
-
-
-/* ============================= */
-/* Responsive                    */
-/* ============================= */
-
-@media (max-width: 1024px) {
-    .sectionHeader {
-        scroll-margin-top: calc(60px + var(--spacing-md));
-    }
-}
-
-@media (max-width: 640px) {
-    .header h1 {
-        font-size: 1.65rem;
-    }
-
-
-    .header p {
-        font-size: 0.875rem;
-    }
-
-
-    .search {
-        padding: 10px 12px;
-    }
-
-
-    .paginationInfo {
-        min-width: 96px;
-    }
+.shortcuts svg {
+    flex: none;
 }
