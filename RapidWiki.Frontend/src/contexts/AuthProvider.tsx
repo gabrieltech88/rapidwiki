@@ -1,12 +1,9 @@
-import { isAxiosError } from "axios";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthContext } from "@/contexts/AuthContext";
 import { getCurrentUser, signIn, signOut } from "@/services/authService";
-import type { User } from "@/types/User";
+import { readSession, type SessionVerification } from "./sessionVerification";
 
-type Session =
-    | { status: "loading" | "anonymous" | "unavailable" }
-    | { status: "authenticated"; user: User };
+type Session = SessionVerification | { status: "loading" };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [session, setSession] = useState<Session>({ status: "loading" });
@@ -17,17 +14,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         request.current?.abort();
         const controller = new AbortController();
         request.current = controller;
-        return getCurrentUser(controller.signal).then(
-            current => {
-                if (!controller.signal.aborted) setSession({ status: "authenticated", user: current });
-            },
-            error => {
-                if (controller.signal.aborted) return;
-                const status = isAxiosError(error) && error.response?.status === 401 ? "anonymous" : "unavailable";
-                setSession({ status });
-                return status;
-            },
-        );
+        return readSession(() => getCurrentUser(controller.signal)).then(result => {
+            if (!controller.signal.aborted) setSession(result);
+            return result.status;
+        });
     }, []);
 
     useEffect(() => {
@@ -42,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async function login(email: string, password: string) {
         await signIn(email, password);
-        if (await refreshUser() === "anonymous") throw new Error("Sessão não estabelecida.");
+        return await refreshUser();
     }
 
     async function logout() {
@@ -50,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
             await signOut();
         } finally {
-            setSession({ status: "anonymous" });
+            setSession({ status: "not-established" });
         }
     }
 

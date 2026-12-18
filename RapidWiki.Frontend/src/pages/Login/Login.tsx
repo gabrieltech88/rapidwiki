@@ -28,7 +28,10 @@ export function Login() {
         setPending(true);
         setError("");
         try {
-            await login(String(data.get("email")).trim(), String(data.get("password")));
+            const outcome = await login(String(data.get("email")).trim(), String(data.get("password")));
+            if (outcome === "not-established") {
+                setError("A sessão não foi estabelecida. Entre novamente.");
+            }
         } catch (problem) {
             const status = isAxiosError(problem) ? problem.response?.status : undefined;
             setError(status === 403 || status === 401 || status === 400

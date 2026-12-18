@@ -1,6 +1,7 @@
 import { createContext } from "react";
 
 import type { User } from "@/types/User";
+import type { SessionVerification } from "./sessionVerification";
 
 
 export interface AuthContextType {
@@ -14,7 +15,7 @@ export interface AuthContextType {
     login: (
         email: string,
         password: string
-    ) => Promise<void>;
+    ) => Promise<SessionVerification["status"]>;
 
     refreshUser: () => Promise<void>;
     logout: () => Promise<void>;
