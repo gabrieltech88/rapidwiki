@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { OpcaoAviso, OpcoesAviso, PublicoAviso } from "@/types/Aviso";
+import { fontesDestinatario } from "./fontesDestinatario";
 import styles from "./Avisos.module.css";
 import { Checkbox, Field, Input } from "@/design-system/Controls";
 import { Pagination } from "@/design-system/DataTable";
-import { EmptyState } from "@/design-system/Feedback";
+import { Badge, EmptyState } from "@/design-system/Feedback";
 
 function marcar(ids: string[], id: string, checked: boolean) {
     return checked ? [...ids.filter(item => item !== id), id] : ids.filter(item => item !== id);
@@ -83,16 +84,24 @@ export function PublicoAvisoFields({ publico, opcoes, admin, onChange }: {
                 <p role="status">{selecionados.size} destinatários selecionados</p>
                 {visiveis.length === 0 && <EmptyState title="Nenhuma pessoa encontrada" description="Ajuste a busca ou confira os grupos selecionados." />}
                 <ul className={styles.people}>
-                    {visiveis.map(pessoa => (
-                        <li key={pessoa.id}>
-                            <Checkbox checked={selecionados.has(pessoa.id)} onChange={event => alternar(pessoa.id, event.target.checked)}>
-                                {pessoa.nome}
-                                <span className={styles.hint}>
-                                    {opcoes.departamentos.filter(dep => pessoa.departamentos.includes(dep.id)).map(dep => dep.nome).join(", ")}
-                                </span>
-                            </Checkbox>
-                        </li>
-                    ))}
+                    {visiveis.map(pessoa => {
+                        const selecionado = selecionados.has(pessoa.id);
+                        const fontes = fontesDestinatario(selecionado, filtrados.has(pessoa.id), publico.incluidos.includes(pessoa.id));
+                        return (
+                            <li key={pessoa.id}>
+                                <Checkbox checked={selecionado} onChange={event => alternar(pessoa.id, event.target.checked)}>
+                                    {pessoa.nome}
+                                    <span className={styles.hint}>
+                                        {opcoes.departamentos.filter(dep => pessoa.departamentos.includes(dep.id)).map(dep => dep.nome).join(", ")}
+                                    </span>
+                                    {(fontes.porFiltros || fontes.manual) && <span className={styles.badges}>
+                                        {fontes.porFiltros && <Badge tone="info">Inclusão por filtros</Badge>}
+                                        {fontes.manual && <Badge tone="success">Inclusão manual</Badge>}
+                                    </span>}
+                                </Checkbox>
+                            </li>
+                        );
+                    })}
                 </ul>
                 {pessoas.length > porPagina && <Pagination page={atual} totalPages={Math.ceil(pessoas.length / porPagina)}
                     label="Páginas de pessoas" onChange={setPagina} />}

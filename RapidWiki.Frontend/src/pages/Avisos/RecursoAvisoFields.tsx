@@ -2,25 +2,45 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Field, Input } from "@/design-system/Controls";
 import { Callout } from "@/design-system/Feedback";
 import { useAuth } from "@/hooks/useAuth";
-import { getGmuds } from "@/services/gmudService";
-import { searchPublishedProcedures } from "@/services/procedureService";
+import { getGmud, getGmuds } from "@/services/gmudService";
+import { getProcedureById, searchPublishedProcedures } from "@/services/procedureService";
 import type { RecursoAviso } from "@/types/Aviso";
 import styles from "./Avisos.module.css";
 
 type Resultado = { id: string; title: string };
 
-export function RecursoAvisoFields({ tipo, value, onChange }: {
+export function RecursoAvisoFields({ tipo, value, idInicial, onChange }: {
     tipo: RecursoAviso;
     value: string;
+    idInicial?: string;
     onChange: (value: string) => void;
 }) {
     const campo = useRef<HTMLInputElement>(null);
     const { can } = useAuth();
     const podeBuscar = can(tipo === "Gmud" ? "gmuds.listar" : "procedimentos.listar");
+    const podeConsultar = can(tipo === "Gmud" ? "gmuds.consultar" : "procedimentos.consultar");
+    const [recursoInicial, setRecursoInicial] = useState<Resultado>();
     const [consulta, setConsulta] = useState<{ termo: string }>();
     const [resposta, setResposta] = useState<{ consulta: { termo: string }; itens?: Resultado[]; mais?: boolean }>();
     const [selecionado, setSelecionado] = useState<Resultado>();
     const atual = resposta?.consulta === consulta ? resposta : undefined;
+
+    useEffect(() => {
+        if (!idInicial || !podeConsultar) return;
+        const controller = new AbortController();
+        const consulta = tipo === "Gmud"
+            ? getGmud(idInicial, controller.signal).then(item => item.titulo)
+            : getProcedureById(idInicial, controller.signal).then(item => item.title);
+        void consulta.then(title => {
+            if (!controller.signal.aborted) setRecursoInicial({ id: idInicial, title });
+        }).catch(() => {
+            // O identificador continua disponível se a consulta falhar.
+        });
+        return () => controller.abort();
+    }, [idInicial, podeConsultar, tipo]);
+
+    const tituloSelecionado = selecionado?.id === value ? selecionado.title
+        : podeConsultar && recursoInicial?.id === value ? recursoInicial.title : undefined;
 
     useEffect(() => {
         if (!consulta || !podeBuscar) return;
@@ -72,7 +92,7 @@ export function RecursoAvisoFields({ tipo, value, onChange }: {
                     </ul>
                 </div>)}
         </>}
-        {selecionado?.id === value && <p role="status">Recurso selecionado · {selecionado.title}</p>}
+        {tituloSelecionado && <p role="status">Recurso selecionado · {tituloSelecionado}</p>}
         <Field id="aviso-recurso-id" label="Identificador do recurso" required
             hint="Selecione um resultado ou cole o identificador do endereço da página do recurso.">
             {props => <Input {...props} value={value}

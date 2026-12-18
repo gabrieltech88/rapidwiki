@@ -190,6 +190,7 @@ function EditorAviso({ id, detalhe, opcoes, admin }: { id?: string; detalhe?: Av
                     </Select>
                 </div>
                 {input.recursoTipo && <RecursoAvisoFields key={input.recursoTipo} tipo={input.recursoTipo}
+                    idInicial={id && inicial.recursoTipo === input.recursoTipo ? inicial.recursoId ?? undefined : undefined}
                     value={input.recursoId ?? ""} onChange={value => atualizar("recursoId", value)} />}
             </fieldset>
             {!publicado && <>
