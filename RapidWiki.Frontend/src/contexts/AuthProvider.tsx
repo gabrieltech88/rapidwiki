@@ -1,94 +1,72 @@
-import {
-    useEffect,
-    useState,
-    type ReactNode,
-} from "react";
-
+import { isAxiosError } from "axios";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthContext } from "@/contexts/AuthContext";
-
-import {
-    getCurrentUser,
-    signIn,
-    signOut,
-} from "@/services/authService";
-
+import { getCurrentUser, signIn, signOut } from "@/services/authService";
 import type { User } from "@/types/User";
 
+type Session =
+    | { status: "loading" | "anonymous" | "unavailable" }
+    | { status: "authenticated"; user: User };
 
-interface AuthProviderProps {
-    children: ReactNode;
-}
+export function AuthProvider({ children }: { children: ReactNode }) {
+    const [session, setSession] = useState<Session>({ status: "loading" });
+    const request = useRef<AbortController | null>(null);
+    const user = session.status === "authenticated" ? session.user : null;
 
-
-export function AuthProvider({
-    children,
-}: AuthProviderProps) {
-    const [user, setUser] =
-        useState<User | null>(null);
-
-    const [isLoading, setIsLoading] =
-        useState(true);
-
-
-    useEffect(() => {
-        void getCurrentUser()
-            .catch(() => null)
-            .then(setUser)
-            .finally(() => setIsLoading(false));
+    const verifySession = useCallback(() => {
+        request.current?.abort();
+        const controller = new AbortController();
+        request.current = controller;
+        return getCurrentUser(controller.signal).then(
+            current => {
+                if (!controller.signal.aborted) setSession({ status: "authenticated", user: current });
+            },
+            error => {
+                if (controller.signal.aborted) return;
+                const status = isAxiosError(error) && error.response?.status === 401 ? "anonymous" : "unavailable";
+                setSession({ status });
+                return status;
+            },
+        );
     }, []);
 
-    async function refreshUser() {
-        setUser(await getCurrentUser().catch(() => null));
+    useEffect(() => {
+        void verifySession();
+        return () => request.current?.abort();
+    }, [verifySession]);
+
+    const refreshUser = useCallback(async () => {
+        setSession({ status: "loading" });
+        return await verifySession();
+    }, [verifySession]);
+
+    async function login(email: string, password: string) {
+        await signIn(email, password);
+        if (await refreshUser() === "anonymous") throw new Error("Sessão não estabelecida.");
     }
-
-
-    async function login(
-        email: string,
-        password: string
-    ) {
-        const authenticatedUser =
-            await signIn(
-                email,
-                password
-            );
-
-        setUser(
-            authenticatedUser
-        );
-    }
-
 
     async function logout() {
+        request.current?.abort();
         try {
             await signOut();
         } finally {
-            setUser(null);
+            setSession({ status: "anonymous" });
         }
     }
 
-
-    function hasRole(
-        role: string
-    ) {
-        return user?.role === role ||
-            (role === "Editor" && (user?.nivel === "editor" || user?.nivel === "gestor"));
-    }
-
-
     return (
-        <AuthContext.Provider
-            value={{
-                user,
-                isAuthenticated:
-                    Boolean(user),
-                isLoading,
-                login,
-                refreshUser,
-                logout,
-                hasRole,
-                can: permission => user?.permissoes.includes(permission) ?? false,
-            }}
-        >
+        <AuthContext.Provider value={{
+            user,
+            isAuthenticated: Boolean(user),
+            isLoading: session.status === "loading",
+            sessionUnavailable: session.status === "unavailable",
+            login,
+            refreshUser: async () => { await refreshUser(); },
+            logout,
+            hasRole: role => user?.role === role ||
+                (role === "Editor" && (user?.nivel === "editor" || user?.nivel === "gestor")),
+            can: permission => user?.permissoes.includes(permission) ?? false,
+        }}>
             {children}
         </AuthContext.Provider>
     );

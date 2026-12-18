@@ -9,6 +9,7 @@ export interface AuthContextType {
     isAuthenticated: boolean;
 
     isLoading: boolean;
+    sessionUnavailable: boolean;
 
     login: (
         email: string,
