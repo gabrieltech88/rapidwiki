@@ -9,7 +9,7 @@ import { Link, Navigate, useBlocker, useLocation, useNavigate, useParams, useSea
 import { useTheme } from "@/contexts/ThemeContext";
 import { Button, ButtonLink, Input, Select, Textarea } from "@/design-system/Controls";
 import { Callout } from "@/design-system/Feedback";
-import { gmudListBack, irParaSecao } from "./gmudNavigation";
+import { gmudListBack, useGmudSectionNavigation } from "./gmudNavigation";
 import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
 import { CANAL, deInputLocal, formatarDuracao, MOMENTO, opcoes, paraInputLocal, PRIORIDADE, RISCO, TIPO_GMUD } from "@/lib/gmud";
@@ -640,6 +640,7 @@ export function GmudForm() {
     const [searchParams] = useSearchParams();
     const origemId = gmudId ? null : searchParams.get("origem");
     const navigate = useNavigate();
+    const irParaSecao = useGmudSectionNavigation();
     const { state } = useLocation();
     const lista = gmudListBack(state);
     const { theme } = useTheme();

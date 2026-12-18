@@ -22,7 +22,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { Button, ButtonLink, Select, Textarea } from "@/design-system/Controls";
 import { DataTable } from "@/design-system/DataTable";
 import { Callout } from "@/design-system/Feedback";
-import { gmudListBack, irParaSecao } from "./gmudNavigation";
+import { gmudListBack, useGmudSectionNavigation } from "./gmudNavigation";
 import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -210,6 +210,7 @@ function TabelaPassos({ passos, podeRegistrar, ocupado, onRegistrar }: {
 export function GmudDetail() {
     const { gmudId = "" } = useParams();
     const navigate = useNavigate();
+    const irParaSecao = useGmudSectionNavigation();
     const { state } = useLocation();
     const voltarPara = gmudListBack(state);
     const { theme } = useTheme();
@@ -410,10 +411,13 @@ export function GmudDetail() {
     const mostrarAvaliacao = gmud.status === "ValidacaoExecucao" || gmud.status === "Concluida";
     // Quem ainda falta responder, para o solicitante cobrar fora da wiki.
     const aguardando = gmud.status === "EmValidacao"
-        ? gmud.validadores.filter((validador) => validador.statusValidacao !== "DeAcordo")
+        ? gmud.validadores.filter((validador) => validador.statusValidacao === "Pendente")
         : gmud.status === "ValidacaoExecucao"
             ? gmud.validadores.filter((validador) => validador.statusAvaliacao === "Pendente")
             : [];
+    const rejeitaram = gmud.status === "EmValidacao"
+        ? gmud.validadores.filter((validador) => validador.statusValidacao === "NaoDeAcordo")
+        : [];
     const responsaveisConclusao = [
         aguardando.length > 0 ? "Comentários dos validadores" : "",
         gmud.aprovacaoPendente ? "Aprovação do gerente" : "",
@@ -530,6 +534,10 @@ export function GmudDetail() {
                 {aguardando.length > 0 && <p className={styles.sectionHint}>
                     {gmud.status === "EmValidacao" ? "Validação do plano pendente para" : "Comentário da execução pendente para"}{" "}
                     <strong>{aguardando.map((validador) => validador.usuario.nome).join(", ")}</strong>.
+                </p>}
+                {rejeitaram.length > 0 && <p className={styles.sectionHint}>
+                    Não de acordo registrado por{" "}
+                    <strong>{rejeitaram.map((validador) => validador.usuario.nome).join(", ")}</strong>.
                 </p>}
                 {regrasVisiveis?.regras.some(regra => regra.situacao === "Erro") && (
                     <a className={styles.jumpLink} onClick={irParaSecao} href="#regras">Ver impedimentos desta etapa</a>

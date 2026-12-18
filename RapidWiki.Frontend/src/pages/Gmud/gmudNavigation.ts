@@ -1,5 +1,5 @@
 import type { MouseEvent } from "react";
-import type { Location } from "react-router";
+import { useLocation, useNavigate, type Location } from "react-router";
 
 export function gmudListOrigin({ search, hash }: Pick<Location, "search" | "hash">) {
     return { gmudList: "/gmuds" + search + hash };
@@ -11,12 +11,21 @@ export function gmudListBack(state: unknown) {
     return typeof path === "string" && !/[\t\r\n]/.test(path) && /^\/gmuds(?:[?#].*)?$/.test(path) ? path : "/gmuds";
 }
 
-// Move focus within the page without creating a router entry or losing its state.
-export function irParaSecao(event: MouseEvent<HTMLAnchorElement>) {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const destino = document.getElementById(event.currentTarget.hash.slice(1));
-    if (!destino) return;
-    event.preventDefault();
-    destino.focus({ preventScroll: true });
-    destino.scrollIntoView({ block: "start" });
+export function useGmudSectionNavigation() {
+    const navigate = useNavigate();
+    const { pathname, search, hash, state } = useLocation();
+
+    return (event: MouseEvent<HTMLAnchorElement>) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const anchor = event.currentTarget.hash;
+        const destino = document.getElementById(anchor.slice(1));
+        if (!destino) return;
+
+        event.preventDefault();
+        if (hash !== anchor) {
+            void navigate({ pathname, search, hash: anchor }, { replace: true, state, preventScrollReset: true });
+        }
+        destino.focus({ preventScroll: true });
+        destino.scrollIntoView({ block: "start" });
+    };
 }
