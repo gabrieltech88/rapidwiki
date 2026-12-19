@@ -36,6 +36,8 @@ public partial class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        MapearVersoes(modelBuilder);
+
         modelBuilder.MapCommunication();
         modelBuilder.MapAvisos();
         modelBuilder.MapGmudCatalog();

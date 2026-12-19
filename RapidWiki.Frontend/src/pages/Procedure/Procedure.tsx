@@ -1,3 +1,4 @@
+import { PublishedVersionTabs } from "@/components/PublishedVersions/PublishedVersions";
 import { ArrowLeft, Download, Files, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -119,7 +120,10 @@ export function Procedure() {
                             </>}
                         </div>
                     </header>
-                    <ProcedureContent content={procedure.content} />
+                    {procedure.status === "Publicado" ? <PublishedVersionTabs path={`/procedimento/${procedure.id}/versoes`}
+                        renderVersion={version => <ProcedureContent content={version.conteudo} />}>
+                        <ProcedureContent content={procedure.content} />
+                    </PublishedVersionTabs> : <ProcedureContent content={procedure.content} />}
                     {can("arquivos.listar") && procedure.departments.length > 0 &&
                         <section className={styles.relatedFiles} aria-labelledby="procedure-files">
                             <h2 id="procedure-files">Arquivos dos departamentos</h2>

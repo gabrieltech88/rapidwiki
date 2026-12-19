@@ -1,3 +1,4 @@
+import { PublishedVersionTabs } from "@/components/PublishedVersions/PublishedVersions";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { useCallback } from "react";
 import { useParams, useSearchParams } from "react-router";
@@ -47,7 +48,10 @@ export function MindMapView() {
                         </ButtonLink>}
                         </div>
                     </header>
-                    <MindMapCanvas key={mindMapId} document={state.data.conteudo} />
+                    <PublishedVersionTabs path={`/mapamental/${mindMapId}/versoes`}
+                        renderVersion={version => version.mapa && <MindMapCanvas key={version.publicacao.numero} document={version.mapa} />}>
+                        <MindMapCanvas key={mindMapId} document={state.data.conteudo} />
+                    </PublishedVersionTabs>
                 </> : <Callout tone="danger" role="alert" title={state.error ?? "Não foi possível abrir o mapa mental."}>
                     <Button onClick={state.retry}>Tentar novamente</Button>
                 </Callout>}

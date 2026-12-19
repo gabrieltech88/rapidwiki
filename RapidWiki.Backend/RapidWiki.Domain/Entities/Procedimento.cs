@@ -46,6 +46,10 @@ public class Procedimento : IConteudoDepartamental
 
 
     public long Versao { get; private set; }
+    public long NumeroPublicacao { get; private set; }
+
+    public void RegistrarPublicacao() => NumeroPublicacao++;
+
 
     public void RegistrarAlteracaoDeRevisao() => Versao++;
 

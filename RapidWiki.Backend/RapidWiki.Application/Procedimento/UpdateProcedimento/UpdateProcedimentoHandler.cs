@@ -1,3 +1,4 @@
+using RapidWiki.Application.Versoes;
 using RapidWiki.Application.Exceptions;
 using RapidWiki.Application.Communication;
 using RapidWiki.Application.ProcedimentoAprovacoes;
@@ -14,16 +15,18 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
     private readonly ICurrentUser _currentUser;
     private readonly IImagemProcedimento _imagens;
     private readonly ICommunicationOutbox _outbox;
+    private readonly IVersoesPublicadas _versoes;
     private readonly IProcedimentoRepository _procedimentoRepository;
     private readonly IProcedimentoRascunhoRepository _procedimentoRascunhoRepository;
     private readonly IDepartamentoRepository _departamentoRepository;
     private readonly IUnitOfWork _unitOfWork;
 
-    public UpdateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, ICommunicationOutbox outbox, IProcedimentoRepository procedimentoRepository, IProcedimentoRascunhoRepository procedimentoRascunhoRepository, IDepartamentoRepository departamentoRepository, IUnitOfWork unitOfWork)
+    public UpdateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, ICommunicationOutbox outbox, IVersoesPublicadas versoes, IProcedimentoRepository procedimentoRepository, IProcedimentoRascunhoRepository procedimentoRascunhoRepository, IDepartamentoRepository departamentoRepository, IUnitOfWork unitOfWork)
     {
         _currentUser = currentUser;
         _imagens = imagens;
         _outbox = outbox;
+        _versoes = versoes;
         _procedimentoRepository = procedimentoRepository;
         _procedimentoRascunhoRepository = procedimentoRascunhoRepository;
         _departamentoRepository = departamentoRepository;
@@ -161,6 +164,8 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
                 _procedimentoRascunhoRepository.Delete(rascunho);
             }
 
+            procedimento.RegistrarPublicacao();
+            await _versoes.RegistrarAsync(new(procedimento, acesso.Id, procedimento.AtualizadoEm), cancellationToken);
             _outbox.RegistrarPublicacao(procedimento.Id, procedimento.AutorId, acesso.Id);
             await _unitOfWork.SaveChangesAsync();
 

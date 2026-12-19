@@ -1,3 +1,4 @@
+using RapidWiki.Application.Versoes;
 using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Api.Authentication;
@@ -19,6 +20,16 @@ namespace RapidWiki.Api.Controllers;
 public sealed class MapaMentalController(ISender sender, MindMapRooms rooms, IHubContext<MindMapHub> hub) : ControllerBase
 {
     private const int LimiteRequisicao = 1024 * 1024;
+
+    [Authorize(Permissions.MapasMentais.Consultar)]
+    [HttpGet("{id:guid}/versoes")]
+    public Task<IReadOnlyList<ResumoVersao>> ListarVersoes(Guid id, CancellationToken ct, long? antesDe = null) =>
+        sender.Send(new ListarVersoes(TipoPublicacao.MapaMental, id, antesDe), ct);
+
+    [Authorize(Permissions.MapasMentais.Consultar)]
+    [HttpGet("{id:guid}/versoes/{numero:long}")]
+    public Task<DetalheVersao> ConsultarVersao(Guid id, long numero, CancellationToken ct) =>
+        sender.Send(new ConsultarVersao(TipoPublicacao.MapaMental, id, numero), ct);
 
     [Authorize(Permissions.MapasMentais.Listar)]
     [HttpGet]

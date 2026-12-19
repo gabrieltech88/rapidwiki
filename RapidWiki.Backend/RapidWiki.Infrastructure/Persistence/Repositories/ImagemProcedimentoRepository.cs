@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using RapidWiki.Application.Versoes;
 using Microsoft.EntityFrameworkCore;
 using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.Interfaces;
@@ -66,6 +67,12 @@ internal sealed partial class ImagemProcedimentoRepository(RapidWikiDbContext co
             var publicados = procedimentos.Visiveis(acesso).Where(p =>
                 p.Status == StatusProcedimento.Publicado && p.Conteudo.Contains(nome));
             if ((await publicados.Select(p => p.Conteudo).ToListAsync(ct)).Any(c => Nomes(c).Contains(nome)))
+                return true;
+
+            var atuais = procedimentos.Visiveis(acesso).Where(p => p.Status == StatusProcedimento.Publicado).Select(p => p.Id);
+            var historicos = await VersoesPublicadasRepository.Visiveis(context, TipoPublicacao.Procedimento, acesso, atuais)
+                .Where(v => v.Conteudo.Contains(nome)).Select(v => v.Conteudo).ToListAsync(ct);
+            if (historicos.Any(c => Nomes(c).Contains(nome)))
                 return true;
         }
 

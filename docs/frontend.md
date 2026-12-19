@@ -163,3 +163,10 @@ No formulário de um aviso manual, marque **Solicitar confirmação de ciência*
 Em **Versões e indicadores**, o autor e quem tiver autorização de gestão e consulta podem selecionar uma versão para ver o texto publicado, os totais, os percentuais e as datas por destinatário. A ação **Histórico** de cada pessoa mostra suas interações ao longo das versões.
 
 O retorno ao mural recupera a seção, os filtros e a página de origem. O formulário permite buscar procedimentos publicados ou GMUDs quando a conta pode consultá-los. Também é possível informar o identificador do recurso. A versão e a página dos indicadores ficam na URL. A central mantém a lista e o foco durante a atualização da página atual em segundo plano.
+
+### Versões publicadas
+
+A aba **Versões** das páginas de procedimento e mapa mental apresenta número,
+data e publicador. Ao abrir uma versão, a tela usa os mesmos leitores estáticos
+da publicação atual. A navegação usa `aba=versoes` e preserva os parâmetros
+de origem da página.

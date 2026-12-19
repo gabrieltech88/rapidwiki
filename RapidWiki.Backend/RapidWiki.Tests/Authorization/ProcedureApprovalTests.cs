@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.ProcedimentoAprovacoes;
 using RapidWiki.Domain.Entities;
+using RapidWiki.Application.Versoes;
 using RapidWiki.Domain.Enums;
 using RapidWiki.Infrastructure.Communication;
 using RapidWiki.Tests.Gmuds;
@@ -100,10 +101,20 @@ public sealed class ProcedureApprovalTests(GmudMySqlFixture mysql) : IClassFixtu
             using var antes = await client.GetAsync(publicado);
             Assert.Equal(HttpStatusCode.Forbidden, antes.StatusCode);
             Identificar(client, editor);
-            using var final = await client.PostAsJsonAsync(aprovacao + "/publicar", new { estado.Versao });
-            Assert.Equal(HttpStatusCode.NoContent, final.StatusCode);
+            var publicacoes = await Task.WhenAll(client.PostAsJsonAsync(aprovacao + "/publicar", new { estado.Versao }),
+                client.PostAsJsonAsync(aprovacao + "/publicar", new { estado.Versao }));
+            using var primeiraPublicacao = publicacoes[0];
+            using var segundaPublicacao = publicacoes[1];
+            Assert.Single(publicacoes, resposta => resposta.StatusCode == HttpStatusCode.NoContent);
+            Assert.Single(publicacoes, resposta => resposta.StatusCode == HttpStatusCode.Conflict);
             Identificar(client, leitor);
             Assert.Contains("Versão para revisão", System.Text.RegularExpressions.Regex.Unescape(await client.GetStringAsync(publicado)));
+
+            var snapshot = await client.GetFromJsonAsync<DetalheVersao>($"/app/v1/procedimento/{id}/versoes/1", Json);
+            Assert.NotNull(snapshot);
+            Assert.Equal(editor.Id, snapshot.Publicacao.PublicadorId);
+            Assert.Equal(dados.conteudo, snapshot.Conteudo);
+            Assert.Equal(3, snapshot.Aprovacao!.Decisoes.Count);
 
             var eventos = await db.Set<OutboxEvent>().Where(e => e.ResourceId == id).Select(e => e.ResourceKind).ToListAsync();
             Assert.Equal(2, eventos.Count(e => e == ProcedimentoComunicacao.Solicitacao));

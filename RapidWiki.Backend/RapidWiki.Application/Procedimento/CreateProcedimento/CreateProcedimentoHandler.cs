@@ -1,3 +1,4 @@
+using RapidWiki.Application.Versoes;
 using RapidWiki.Domain.Enums;
 using RapidWiki.Application.Communication;
 using RapidWiki.Application.ProcedimentoAprovacoes;
@@ -18,8 +19,9 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
     private readonly ICurrentUser _currentUser;
     private readonly IImagemProcedimento _imagens;
     private readonly ICommunicationOutbox _outbox;
+    private readonly IVersoesPublicadas _versoes;
 
-    public CreateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, ICommunicationOutbox outbox, IProcedimentoRepository procedimentoRepository, IUnitOfWork unitOfWork, IMapper mapper, IDepartamentoRepository departamentoRepository)
+    public CreateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, ICommunicationOutbox outbox, IVersoesPublicadas versoes, IProcedimentoRepository procedimentoRepository, IUnitOfWork unitOfWork, IMapper mapper, IDepartamentoRepository departamentoRepository)
     {
         _procedimentoRepository = procedimentoRepository;
         _mapper = mapper;
@@ -28,6 +30,7 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
         _currentUser = currentUser;
         _imagens = imagens;
         _outbox = outbox;
+        _versoes = versoes;
     }
 
     public async Task<Guid> Handle(CreateProcedimentoRequest request, CancellationToken cancellationToken)
@@ -76,7 +79,11 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
         var result = await _procedimentoRepository.CreateAsync(procedimento);
 
         if (procedimento.Status == StatusProcedimento.Publicado)
+        {
+            procedimento.RegistrarPublicacao();
+            await _versoes.RegistrarAsync(new(procedimento, acesso.Id, procedimento.AtualizadoEm), cancellationToken);
             _outbox.RegistrarPublicacao(procedimento.Id, procedimento.AutorId);
+        }
         await _unitOfWork.SaveChangesAsync();
 
         return result.Id;

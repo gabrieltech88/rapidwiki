@@ -72,6 +72,9 @@ public sealed class PermissionPolicyTests
         ("POST", "app/v1/gmud/{id:guid}/ocorrencias", "Sessao", "gmuds.registrar-ocorrencia"),
         ("GET", "app/v1/mapamental", "Sessao", "mapas-mentais.listar"),
         ("GET", "app/v1/mapamental/{id:guid}", "Sessao", "mapas-mentais.consultar"),
+        ("GET", "app/v1/mapamental/{id:guid}/versoes", "Sessao", "mapas-mentais.consultar"),
+        ("GET", "app/v1/mapamental/{id:guid}/versoes/{numero:long}", "Sessao", "mapas-mentais.consultar"),
+
         ("GET", "app/v1/mapamental/{id:guid}/pdf", "Sessao", "mapas-mentais.exportar-pdf"),
         ("GET", "app/v1/mapamental/{id:guid}/svg", "Sessao", "mapas-mentais.exportar-svg"),
         ("GET", "app/v1/mapamental/{id:guid}/edicao", "Editor", "mapas-mentais.consultar-edicao"),
@@ -84,6 +87,9 @@ public sealed class PermissionPolicyTests
         ("POST", "app/v1/procedimento/create_procedimento", "Editor", "procedimentos.criar"),
         ("GET", "app/v1/procedimento/get_procedimentos", "Sessao", "procedimentos.listar"),
         ("GET", "app/v1/procedimento/get_procedimento_by_id/{id:guid}", "Sessao", "procedimentos.consultar"),
+        ("GET", "app/v1/procedimento/{id:guid}/versoes", "Sessao", "procedimentos.consultar"),
+        ("GET", "app/v1/procedimento/{id:guid}/versoes/{numero:long}", "Sessao", "procedimentos.consultar"),
+
         ("GET", "app/v1/procedimento/{id:guid}/pdf", "Sessao", "procedimentos.exportar-pdf"),
         ("GET", "app/v1/procedimento/get_procedimento_for_edit/{id:guid}", "Editor", "procedimentos.consultar-edicao"),
         ("GET", "app/v1/procedimento/get_rascunhos", "Editor", "procedimentos.listar-rascunhos"),

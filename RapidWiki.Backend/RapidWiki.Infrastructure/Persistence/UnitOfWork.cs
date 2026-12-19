@@ -1,3 +1,4 @@
+using MySqlConnector;
 using System.Data;
 using RapidWiki.Application.Exceptions;
 using RapidWiki.Domain.Entities;
@@ -35,6 +36,11 @@ public class UnitOfWork : IUnitOfWork
         try
         {
             await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException erro) when (erro.InnerException is MySqlException { Number: 1451 or 1452 } mysql &&
+            mysql.Message.Contains("FK_VersoesPublicadasArquivos_Arquivos_ArquivoId", StringComparison.Ordinal))
+        {
+            throw new ConflictException("O vínculo do arquivo com uma versão publicada foi alterado. Recarregue e tente novamente.");
         }
         catch (DbUpdateConcurrencyException erro) when (erro.Entries.All(e =>
             e.Entity is IConteudoDepartamental or ImagemProcedimento))

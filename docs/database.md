@@ -167,3 +167,21 @@ Edições incrementam a versão do procedimento. Uma rodada anterior fica no his
 `AddCienciaAvisos` cria `AvisoVersoes` e `AvisoCiencias`. A primeira tabela guarda snapshots por aviso e número de versão. A segunda usa a chave composta de aviso, versão e usuário e referencia tanto o snapshot quanto o destinatário em `AvisoDestinatarios`. A migration registra a versão 1 dos avisos que já estavam publicados, com o conteúdo e a data existentes, e mantém a coorte gravada pela #55. Esses avisos anteriores começam sem exigência de ciência e sem visualizações ou confirmações registradas. A aplicação da migration pressupõe a parada dos workers da versão anterior, que ainda publicam sem gravar o snapshot.
 
 Visualização e confirmação armazenam separadamente o primeiro instante em UTC, o IP e o User-Agent de cada ação. IP e User-Agent são apagados após 90 dias pelo worker. Os horários e o vínculo com a versão permanecem para preservar o histórico. A API de acompanhamento não retorna os metadados técnicos. A reversão da migration elimina o histórico de versões e de ciência e as notificações de revisão, preservando no aviso o conteúdo corrente.
+
+### Histórico de procedimentos e mapas mentais
+
+`AddVersoesPublicadas` cria os snapshots e seus vínculos de departamentos e
+arquivos. O número é único por conteúdo. Procedimentos têm um contador de
+publicações próprio e mapas reutilizam `VersaoPublicada`. A transação da
+publicação grava também o snapshot e usa o controle de concorrência do
+agregado. Os departamentos históricos preservam identificador e nome mesmo
+quando o cadastro muda. A autorização consulta os vínculos atuais do usuário.
+
+A primeira publicação de um procedimento após a migration recebe o número 1.
+Mapas seguem sua numeração existente. A migration cria a estrutura vazia e as
+publicações anteriores à mudança não entram no histórico.
+
+Imagens históricas usam o armazenamento existente. Links internos de download
+mantêm o arquivo protegido contra exclusão enquanto fizer parte de um snapshot
+e o download continua sujeito às permissões do arquivo. A exclusão definitiva
+do conteúdo remove seus snapshots e libera as referências aos anexos.
