@@ -2,10 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Application.MapasMentais;
 using RapidWiki.Application.Versoes;
 using RapidWiki.Domain.Entities;
+using RapidWiki.Domain.Enums;
 using RapidWiki.Tests.Gmuds;
 
 namespace RapidWiki.Tests.Authorization;
@@ -79,10 +81,102 @@ public sealed class PublishedVersionsTests(GmudMySqlFixture mysql) : IClassFixtu
 
             using var restrito = await client.PutAsJsonAsync($"/app/v1/conteudo/procedimentos/{id}/visibilidade", new { nivelMinimo = 3 });
             restrito.EnsureSuccessStatusCode();
+            await Verificar(clienteA, historico, HttpStatusCode.NotFound);
             await Verificar(clienteA, historico + "/1", HttpStatusCode.NotFound);
             await Verificar(clienteA, url, HttpStatusCode.NotFound);
         }
         finally { pasta.Delete(recursive: true); }
+    }
+
+    [MySqlGmudFact]
+    public async Task HistoricoRespeitaNivelDaPublicacaoEPermissaoAtualNosDoisTipos()
+    {
+        await using var db = mysql.AbrirContexto();
+        var departamento = new Departamento("Visibilidade histórica");
+        var autor = ContentAccessTests.AdicionarPerfil(db, "Autor rebaixado", "leitor", departamento);
+        var editor = ContentAccessTests.AdicionarPerfil(db, "Editor atual", "editor", departamento);
+        var restritor = ContentAccessTests.AdicionarPerfil(db, "Restritor rebaixado", "leitor", departamento);
+        var agora = DateTime.UtcNow;
+        var procedimento = new Procedimento("Procedimento", autor.Id, autor, StatusProcedimento.Publicado,
+            "Descrição", [departamento], "Conteúdo") { NivelAutor = ContentAccess.Editor };
+        const string documento = """{"schemaVersion":2,"nos":[],"conexoes":[]}""";
+        var mapa = new MapaMental(autor.Id, "Mapa", "Descrição", documento, [departamento], agora) { NivelAutor = ContentAccess.Editor };
+        var snapshots = new List<VersaoPublicada>();
+
+        // A primeira restrição foi aplicada por um Gestor, a segunda pelo próprio autor antes do rebaixamento.
+        Registrar(new ContentAccess(restritor.Id, ContentAccess.Gestor), ContentAccess.Editor);
+        mapa.IniciarRevisao(autor.Id, agora);
+        Registrar(new ContentAccess(autor.Id, ContentAccess.Gestor), ContentAccess.Gestor);
+        var gestor = new ContentAccess(autor.Id, ContentAccess.Gestor);
+        gestor.AlterarVisibilidade(procedimento, ContentAccess.Leitor);
+        gestor.AlterarVisibilidade(mapa, ContentAccess.Leitor);
+        db.AddRange(procedimento, mapa);
+        await db.SaveChangesAsync();
+
+        var pasta = Directory.CreateTempSubdirectory("rapidwiki-versoes-visibilidade-");
+        try
+        {
+            await using var app = await ContentAccessTests.IniciarApiAsync(db.Database.GetConnectionString()!, pasta.FullName);
+            using var scope = app.Services.CreateScope();
+            var repositorio = scope.ServiceProvider.GetRequiredService<IVersoesPublicadas>();
+            foreach (var snapshot in snapshots)
+                await repositorio.RegistrarAsync(snapshot, CancellationToken.None);
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
+
+            using var clienteAutor = Cliente(app.Urls.Single(), autor);
+            using var clienteEditor = Cliente(app.Urls.Single(), editor);
+            using var clienteRestritor = Cliente(app.Urls.Single(), restritor);
+            var rotas = new[]
+            {
+                ($"/app/v1/procedimento/get_procedimento_by_id/{procedimento.Id}", $"/app/v1/procedimento/{procedimento.Id}/versoes"),
+                ($"/app/v1/mapamental/{mapa.Id}", $"/app/v1/mapamental/{mapa.Id}/versoes")
+            };
+            foreach (var (atual, historico) in rotas)
+            {
+                await Verificar(clienteRestritor, atual, HttpStatusCode.OK);
+                Assert.Empty((await clienteRestritor.GetFromJsonAsync<ResumoVersao[]>(historico))!);
+                await Verificar(clienteRestritor, historico + "/1", HttpStatusCode.NotFound);
+
+                var visivelAoEditor = Assert.Single((await clienteEditor.GetFromJsonAsync<ResumoVersao[]>(historico))!);
+                Assert.Equal(1, visivelAoEditor.Numero);
+                var detalhe = (await clienteEditor.GetFromJsonAsync<DetalheVersao>(historico + "/1"))!;
+                Assert.Equal(ContentAccess.Editor, detalhe.NivelMinimo);
+                Assert.Equal(ContentAccess.Gestor, detalhe.NivelRestricao);
+                Assert.Equal(restritor.Id, detalhe.RestritoPorId);
+                await Verificar(clienteEditor, historico + "/2", HttpStatusCode.NotFound);
+
+                Assert.Equal(2, Assert.Single((await clienteAutor.GetFromJsonAsync<ResumoVersao[]>(historico))!).Numero);
+                await Verificar(clienteAutor, historico + "/2", HttpStatusCode.OK);
+                await Verificar(clienteAutor, historico + "/1", HttpStatusCode.NotFound);
+            }
+
+            var roleId = await db.UserRoles.Where(r => r.UserId == autor.Id).Select(r => r.RoleId).SingleAsync();
+            var consultas = new[] { Permissions.Procedimentos.Consultar, Permissions.MapasMentais.Consultar };
+            editor.Departamentos.Clear();
+            db.RoleClaims.RemoveRange(await db.RoleClaims.Where(c => c.RoleId == roleId &&
+                c.ClaimType == Permissions.Claim && consultas.Contains(c.ClaimValue!)).ToListAsync());
+            await db.SaveChangesAsync();
+            foreach (var (atual, historico) in rotas)
+            {
+                await Verificar(clienteAutor, atual, HttpStatusCode.Forbidden);
+                await Verificar(clienteAutor, historico, HttpStatusCode.Forbidden);
+                await Verificar(clienteAutor, historico + "/2", HttpStatusCode.Forbidden);
+                await Verificar(clienteEditor, atual, HttpStatusCode.NotFound);
+                await Verificar(clienteEditor, historico, HttpStatusCode.NotFound);
+                await Verificar(clienteEditor, historico + "/1", HttpStatusCode.NotFound);
+            }
+        }
+        finally { pasta.Delete(recursive: true); }
+
+        void Registrar(ContentAccess acesso, int nivel)
+        {
+            acesso.AlterarVisibilidade(procedimento, nivel);
+            acesso.AlterarVisibilidade(mapa, nivel);
+            procedimento.RegistrarPublicacao();
+            mapa.Publicar(agora);
+            snapshots.Add(new(procedimento, autor.Id, agora));
+            snapshots.Add(new(mapa, autor.Id));
+        }
     }
 
     [MySqlGmudFact]
