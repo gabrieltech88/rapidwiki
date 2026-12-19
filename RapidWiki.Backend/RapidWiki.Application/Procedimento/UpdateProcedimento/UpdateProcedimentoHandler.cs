@@ -1,8 +1,7 @@
 using RapidWiki.Application.Atividades;
 using RapidWiki.Application.Versoes;
 using RapidWiki.Application.Exceptions;
-using RapidWiki.Application.Communication;
-using RapidWiki.Application.ProcedimentoAprovacoes;
+using RapidWiki.Application.Avisos;
 using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.Interfaces;
@@ -15,7 +14,7 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
 {
     private readonly ICurrentUser _currentUser;
     private readonly IImagemProcedimento _imagens;
-    private readonly ICommunicationOutbox _outbox;
+    private readonly IAvisoAutomatico _avisos;
     private readonly IVersoesPublicadas _versoes;
     private readonly IAtividadesConteudo _atividades;
     private readonly IProcedimentoRepository _procedimentoRepository;
@@ -23,11 +22,14 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
     private readonly IDepartamentoRepository _departamentoRepository;
     private readonly IUnitOfWork _unitOfWork;
 
-    public UpdateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, ICommunicationOutbox outbox, IVersoesPublicadas versoes, IAtividadesConteudo atividades, IProcedimentoRepository procedimentoRepository, IProcedimentoRascunhoRepository procedimentoRascunhoRepository, IDepartamentoRepository departamentoRepository, IUnitOfWork unitOfWork)
+    public UpdateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, IAvisoAutomatico avisos,
+        IVersoesPublicadas versoes, IAtividadesConteudo atividades, IProcedimentoRepository procedimentoRepository,
+        IProcedimentoRascunhoRepository procedimentoRascunhoRepository, IDepartamentoRepository departamentoRepository,
+        IUnitOfWork unitOfWork)
     {
         _currentUser = currentUser;
         _imagens = imagens;
-        _outbox = outbox;
+        _avisos = avisos;
         _versoes = versoes;
         _atividades = atividades;
         _procedimentoRepository = procedimentoRepository;
@@ -72,6 +74,13 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
             request.Status == StatusProcedimento.Publicado &&
             !acesso.PodeAlterarDepartamentos(escopo, procedimento.Departamentos, departamentosIds))
             throw new UnauthorizedAccessException("Você não possui acesso aos departamentos alterados.");
+
+        var jaPublicado = procedimento.Status == StatusProcedimento.Publicado;
+        if (jaPublicado && request.Status == StatusProcedimento.Publicado && revisao is null &&
+            request.Titulo == procedimento.Titulo && request.Descricao == procedimento.Descricao &&
+            request.Conteudo == procedimento.Conteudo &&
+            departamentosIds.ToHashSet().SetEquals(procedimento.Departamentos.Select(d => d.Id)))
+            return procedimento.Id;
 
         var atuais = revisao?.Departamentos ?? procedimento.Departamentos;
         if (request.Status == StatusProcedimento.Rascunho &&
@@ -187,7 +196,8 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
             await _atividades.RegistrarAsync(contexto, acesso.Id, AcaoAtividade.Publicacao, cancellationToken,
                 exigeEdicao: false);
             await _versoes.RegistrarAsync(new(procedimento, acesso.Id, procedimento.AtualizadoEm), cancellationToken);
-            _outbox.RegistrarPublicacao(procedimento.Id, procedimento.AutorId, acesso.Id);
+            await _avisos.RegistrarAsync(RecursoAviso.Procedimento, procedimento.Id, procedimento, acesso,
+                jaPublicado, cancellationToken);
             await _unitOfWork.SaveChangesAsync();
 
             return procedimento.Id;

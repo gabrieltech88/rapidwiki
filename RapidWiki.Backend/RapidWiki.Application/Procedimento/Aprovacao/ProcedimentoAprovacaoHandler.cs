@@ -1,4 +1,5 @@
 using RapidWiki.Application.Atividades;
+using RapidWiki.Application.Avisos;
 using RapidWiki.Application.Versoes;
 using MediatR;
 using RapidWiki.Application.Common.Authorization;
@@ -13,7 +14,7 @@ namespace RapidWiki.Application.ProcedimentoAprovacoes;
 public sealed class ProcedimentoAprovacaoHandler(ICurrentUser usuario, IProcedimentoRepository procedimentos,
     IProcedimentoRascunhoRepository rascunhos, IDepartamentoRepository departamentos,
     IProcedimentoAprovacaoRepository aprovacoes, ICommunicationOutbox outbox, IUnitOfWork unitOfWork, IVersoesPublicadas versoes,
-    IAtividadesConteudo atividades)
+    IAtividadesConteudo atividades, IAvisoAutomatico avisos)
     : IRequestHandler<ConsultarAprovacaoProcedimento, EstadoAprovacaoProcedimento>,
       IRequestHandler<EnviarProcedimento, EstadoAprovacaoProcedimento>,
       IRequestHandler<DecidirAprovacaoProcedimento, EstadoAprovacaoProcedimento>,
@@ -115,15 +116,16 @@ public sealed class ProcedimentoAprovacaoHandler(ICurrentUser usuario, IProcedim
 
             var procedimento = estado.Procedimento;
             var rascunho = estado.Rascunho;
-            var antes = ContextoAtividade.De(procedimento, rascunho);
+            var revisaoId = ContextoAtividade.De(procedimento, rascunho).RevisaoId;
             var departamentosAnteriores = procedimento.Departamentos.Select(d => d.Id).ToHashSet();
+            var jaPublicado = procedimento.Status == StatusProcedimento.Publicado;
             procedimento.Atualizar(rascunho?.Titulo ?? procedimento.Titulo, rascunho?.Descricao ?? procedimento.Descricao,
                 rascunho?.Conteudo ?? procedimento.Conteudo, StatusProcedimento.Publicado, estado.Departamentos, usuario.Id);
             if (rascunho is not null)
                 rascunhos.Delete(rascunho);
             estado.Submissao?.RegistrarPublicacao(procedimento.AtualizadoEm);
             procedimento.RegistrarPublicacao();
-            var contexto = ContextoAtividade.De(procedimento) with { RevisaoId = antes.RevisaoId };
+            var contexto = ContextoAtividade.De(procedimento) with { RevisaoId = revisaoId };
             await DadosAntesDaEdicao.RegistrarDepartamentosAsync(atividades, contexto, usuario.Id,
                 departamentosAnteriores, ct);
             await atividades.RegistrarAsync(contexto, usuario.Id, AcaoAtividade.Publicacao, ct, exigeEdicao: false);
@@ -133,7 +135,8 @@ public sealed class ProcedimentoAprovacaoHandler(ICurrentUser usuario, IProcedim
                         d.GestorId, d.RoleId, d.Selo, d.Automatica, d.DecididoEm)).ToArray())
                 : null;
             await versoes.RegistrarAsync(new(procedimento, usuario.Id, procedimento.AtualizadoEm), ct, aprovacao);
-            outbox.RegistrarPublicacao(request.Id, procedimento.AutorId, estado.Submissao?.SolicitanteId ?? usuario.Id);
+            await avisos.RegistrarAsync(RecursoAviso.Procedimento, procedimento.Id, procedimento, ContentAccess.From(usuario),
+                jaPublicado, ct);
             await unitOfWork.SaveChangesAsync();
             return Unit.Value;
         }, ct);

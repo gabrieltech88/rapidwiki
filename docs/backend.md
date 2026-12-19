@@ -69,7 +69,7 @@ O módulo usa operações MediatR, escopo por departamento e uma revisão compar
 
 A lista de rascunhos combina procedimentos nunca publicados e revisões pendentes. A versão publicada permanece acessível enquanto houver revisão. O envio cria uma rodada vinculada à versão salva. Um Gestor ativo autorizado aprova de uma vez os departamentos pendentes que representa. Se ele for o autor da revisão que envia, a rodada registra aprovação automática nos departamentos que representa. O Gestor autorizado de um departamento adicionado pode consultar a revisão enviada e decidir pelo seu departamento. O acesso à publicação vigente e às operações de edição continua sujeito ao escopo original. Reprovação exige parecer. Reenvio ou alteração de texto, título, descrição ou departamentos exige uma nova rodada.
 
-A publicação revalida as permissões e os vínculos departamentais vigentes do editor e dos gestores. A alteração de conta, role ou concessões usadas na decisão pode invalidar uma aprovação. Versões e decisões concorrentes são protegidas por transação e controle de concorrência. Solicitação, decisão manual ou automática e publicação geram eventos internos na outbox com autorização de leitura do procedimento. [Contratos de aprovação](api.md#aprovação-de-procedimentos) · [Escopo e hierarquia](authentication.md#acesso-a-conteúdos)
+A publicação revalida as permissões e os vínculos departamentais vigentes do editor e dos gestores. A alteração de conta, role ou concessões usadas na decisão pode invalidar uma aprovação. Versões e decisões concorrentes são protegidas por transação e controle de concorrência. O envio e as decisões geram eventos internos na outbox. A publicação gera uma notificação do aviso automático, que também exige acesso ao procedimento. [Contratos de aprovação](api.md#aprovação-de-procedimentos) · [Escopo e hierarquia](authentication.md#acesso-a-conteúdos)
 
 ## Exportação de procedimentos para PDF
 
@@ -124,6 +124,10 @@ Os testes da comunicação reutilizam o MySQL local descartável configurado por
 
 ## Mural de avisos
 
+Cada primeira publicação ou revisão publicada de procedimento ou mapa mental e cada upload de arquivo departamental cria um aviso automático com ciência obrigatória e um evento interno `AvisoAutomatico`. A unidade de trabalho grava o recurso, o aviso, a coorte e a outbox em conjunto. Versões do recurso e controles de concorrência serializam publicações da mesma revisão. A edição de rascunhos e o upload de imagens do editor ficam fora desse fluxo. As solicitações e decisões de aprovação continuam na central individual. O evento de publicação de procedimento anterior permanece legível no histórico da central.
+
+A coorte inclui contas ativas com acesso departamental, nível e permissões de leitura e mural, além da role nativa Admin. A central revalida o acesso ao aviso e ao recurso antes da entrega e ao consultar a notificação. O mural guarda o aviso genérico para ciência e revalida o recurso antes de fornecer seu link. A categoria reservada é criada pela migration `20261219190000_AddCategoriaAvisoAutomatico`. Cada revisão publicada gera sua própria ciência.
+
 O worker consulta até 50 agendamentos vencidos a cada 30 segundos. A publicação manual e a agendada bloqueiam a mesma linha do aviso e gravam destinatários, instante de publicação e evento `AvisoManual` na mesma transação. Em caso de categoria inativa ou público vazio, o agendamento retorna a rascunho e mostra o motivo na gestão. Falhas transitórias mantêm o agendamento disponível para nova tentativa. A exclusão e a edição usam o mesmo bloqueio de linha da publicação. Quando a publicação já ocorreu, a API recusa a exclusão. Uma edição relevante grava um novo snapshot do título, conteúdo e prioridade na mesma transação. A coorte, a categoria, o instante da publicação original e a exigência de ciência permanecem os mesmos. A transação da revisão também grava na outbox um evento interno `AvisoManualRevisao` para os destinatários da coorte persistida. Só a criação da versão grava esse evento. A prévia é genérica e o acesso ao aviso é revalidado na entrega e na central.
 
 O público é recalculado pelas contas ativas e seus vínculos atuais. A regra combina departamentos por OR, cargos por OR e os dois grupos por AND quando ambos têm seleções. Em seguida, une inclusões ativas, aplica exclusões e remove duplicidades. Sem filtros, um aviso direcionado depende das inclusões individuais. Um aviso geral abrange as contas ativas na publicação. A central notifica os destinatários definitivos e os administradores por meio da outbox, com uma prévia genérica e link para o mural. O detalhe verifica separadamente o acesso ao procedimento ou à GMUD vinculada. [Persistência](database.md#categorias-de-avisos)
@@ -138,7 +142,9 @@ O IP vem de `HttpContext.Connection.RemoteIpAddress`, após o middleware de forw
 
 Os handlers de procedimentos e mapas mentais adicionam atividades ao mesmo
 `DbContext` que grava a operação. A gravação única também inclui, quando
-aplicável, o snapshot publicado, as decisões e a outbox. Um salvamento sem
+aplicável, as decisões. Cada publicação grava o snapshot imutável do conteúdo,
+a atividade de publicação, o aviso automático com ciência obrigatória e o
+evento interno da outbox na mesma transação. Um salvamento sem
 alteração relevante ou uma tentativa rejeitada não acrescenta eventos.
 
 No mapa mental, a linha do tempo registra o salvamento integral quando há

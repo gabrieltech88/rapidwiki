@@ -190,7 +190,9 @@ do conteúdo remove seus snapshots e libera as referências aos anexos.
 
 A migration `20261219163114_AddAtividadesConteudo` cria `AtividadesConteudo`
 e `AtividadesConteudoDepartamentos` após `AddVersoesPublicadas`. As tabelas
-começam vazias. Os índices por conteúdo e ID do evento atendem à paginação
+começam vazias. A migration de dados `20261219190000_AddCategoriaAvisoAutomatico`
+insere a categoria reservada dos avisos e não altera o modelo do EF. As duas
+migrations são independentes. Os índices por conteúdo e ID do evento atendem à paginação
 por cursor e os vínculos departamentais guardam o escopo no momento da ação.
 
 Os eventos são somente de inserção e guardam identificadores, nome do ator,

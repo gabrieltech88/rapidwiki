@@ -1,7 +1,7 @@
 namespace RapidWiki.Domain.Entities;
 
 public enum PrioridadeAviso { Normal, Importante, Urgente }
-public enum RecursoAviso { Procedimento, Gmud }
+public enum RecursoAviso { Procedimento, Gmud, MapaMental, Arquivo }
 
 public sealed class Aviso
 {

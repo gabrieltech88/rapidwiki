@@ -1,3 +1,4 @@
+using RapidWiki.Infrastructure.Avisos;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 using RapidWiki.Application.Exceptions;
@@ -10,10 +11,11 @@ public sealed class CategoriaAvisoRepository(RapidWikiDbContext db, IUnitOfWork 
     : ICategoriaAvisoRepository
 {
     public async Task<IReadOnlyList<CategoriaAviso>> ListarAsync(CancellationToken ct) =>
-        await db.CategoriasAvisos.AsNoTracking().OrderBy(categoria => categoria.Nome).ToListAsync(ct);
+        await db.CategoriasAvisos.AsNoTracking().Where(categoria => categoria.Id != AvisoAutomatico.CategoriaId)
+            .OrderBy(categoria => categoria.Nome).ToListAsync(ct);
 
     public Task<CategoriaAviso?> ObterAsync(Guid id, CancellationToken ct) =>
-        db.CategoriasAvisos.SingleOrDefaultAsync(categoria => categoria.Id == id, ct);
+        db.CategoriasAvisos.SingleOrDefaultAsync(categoria => categoria.Id == id && categoria.Id != AvisoAutomatico.CategoriaId, ct);
 
     public void Adicionar(CategoriaAviso categoria) => db.CategoriasAvisos.Add(categoria);
     public void Remover(CategoriaAviso categoria) => db.CategoriasAvisos.Remove(categoria);

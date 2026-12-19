@@ -64,7 +64,7 @@ internal sealed partial class AvisoRepository(RapidWikiDbContext db, ICommunicat
 
         var item = linha.Item;
         var path = await RecursoPathAsync(acesso.Id, item.RecursoTipo, item.RecursoId, ct);
-        var edicao = linha.Gerenciavel ? new AvisoInput(item.Titulo, item.Conteudo, item.CategoriaId, item.Prioridade,
+        var edicao = linha.Gerenciavel && !item.Automatico ? new AvisoInput(item.Titulo, item.Conteudo, item.CategoriaId, item.Prioridade,
             Publico(item), path is null ? null : item.RecursoTipo, path is null ? null : item.RecursoId,
             Utc(item.AgendadoPara) is { } agendamento ? new DateTimeOffset(agendamento) : null,
             item.RequerCiencia, item.PublicadoEm.HasValue ? item.VersaoAtual : null) : null;
@@ -73,7 +73,7 @@ internal sealed partial class AvisoRepository(RapidWikiDbContext db, ICommunicat
     }
 
     public async Task<OpcoesAviso> OpcoesAsync(CancellationToken ct) => new(
-        await db.CategoriasAvisos.Where(item => item.Ativa).OrderBy(item => item.Nome)
+        await db.CategoriasAvisos.Where(item => item.Ativa && item.Id != AvisoAutomatico.CategoriaId).OrderBy(item => item.Nome)
             .Select(item => new OpcaoAviso(item.Id, item.Nome)).ToArrayAsync(ct),
         await db.Departamentos.OrderBy(item => item.Nome).Select(item => new OpcaoAviso(item.Id, item.Nome)).ToArrayAsync(ct),
         await db.Roles.OrderBy(item => item.Name).Select(item => new OpcaoAviso(item.Id, item.Name!)).ToArrayAsync(ct),
@@ -89,7 +89,7 @@ internal sealed partial class AvisoRepository(RapidWikiDbContext db, ICommunicat
         var aviso = id.HasValue
             ? await BloquearAsync(id.Value, ct)
             : new Aviso { AutorId = acesso.Id, NivelAutor = acesso.Nivel, CriadoEm = agora };
-        if (aviso is null || id.HasValue && !await PodeGerenciarAsync(acesso, aviso.Id, ct))
+        if (aviso is null || aviso.Automatico || id.HasValue && !await PodeGerenciarAsync(acesso, aviso.Id, ct))
             return null;
 
         var mudouConteudo = input.Titulo != aviso.Titulo || input.Conteudo != aviso.Conteudo ||
@@ -300,7 +300,7 @@ internal sealed partial class AvisoRepository(RapidWikiDbContext db, ICommunicat
     {
         var categorias = await db.CategoriasAvisos
             .FromSqlInterpolated($"SELECT * FROM CategoriasAvisos WHERE Id = {id} FOR SHARE").AsNoTracking().ToListAsync(ct);
-        return categorias.SingleOrDefault() is { Ativa: true } categoria
+        return id != AvisoAutomatico.CategoriaId && categorias.SingleOrDefault() is { Ativa: true } categoria
             ? categoria : throw new AvisoInvalidoException("Selecione uma categoria ativa para publicar ou agendar.");
     }
 
@@ -340,6 +340,8 @@ internal sealed partial class AvisoRepository(RapidWikiDbContext db, ICommunicat
         {
             RecursoAviso.Procedimento => ProcedimentoComunicacao.Publicacao,
             RecursoAviso.Gmud => GmudCommunication.NotificationKind,
+            RecursoAviso.MapaMental => RecursoPublicadoAccess.Mapa,
+            RecursoAviso.Arquivo => RecursoPublicadoAccess.Arquivo,
             _ => null
         };
         if (id is not { } recursoId || kind is null)
