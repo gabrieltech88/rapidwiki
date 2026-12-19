@@ -1,3 +1,4 @@
+import { api } from "@/api/api";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useToast } from "@/contexts/ToastContext";
@@ -250,7 +251,7 @@ function AvisoLeitura({ id }: { id: string }) {
                     {dados.podeConsultarIndicadores &&
                         <ButtonLink variant="ghost" to={`/avisos/${id}/indicadores`} state={state}>Versões e indicadores</ButtonLink>}
                     {resumo.podeGerenciar && <>
-                        {!ocupado && !atualizando && can(permissoesAviso.atualizar) && (
+                        {dados.edicao && !ocupado && !atualizando && can(permissoesAviso.atualizar) && (
                             <ButtonLink to={`/avisos/${id}/editar`} state={state}>
                                 Editar
                             </ButtonLink>
@@ -306,7 +307,11 @@ function AvisoLeitura({ id }: { id: string }) {
                     </Callout>}
                     <div className={styles.readingBody}>
                         <p className={styles.content}>{dados.conteudo}</p>
-                        {dados.recursoPath && <ButtonLink variant="secondary" to={dados.recursoPath}>Abrir recurso relacionado</ButtonLink>}
+                        {dados.recursoPath?.startsWith("/arquivo/download_arquivo/") ? (
+                            <ButtonLink to={api.getUri({ url: dados.recursoPath })} reloadDocument>Baixar arquivo</ButtonLink>
+                        ) : dados.recursoPath && (
+                            <ButtonLink to={dados.recursoPath}>Abrir recurso relacionado</ButtonLink>
+                        )}
                     </div>
                     {dados.destinatario && resumo.requerCiencia && (
                         <footer className={styles.receipt}>

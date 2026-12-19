@@ -389,6 +389,8 @@ As rotas autenticadas de `/avisos` usam o prefixo `/app/v1`.
 
 A criação e a edição recebem `titulo`, `conteudo` em texto, `categoriaId`, `prioridade` (`Normal`, `Importante` ou `Urgente`), `publico`, `recursoTipo`, `recursoId`, `agendadoPara` e `requerCiencia` (opcional, com padrão `false`). O público inclui `geral` e quatro listas de IDs, `departamentos`, `cargos`, `incluidos` e `excluidos`. O recurso pode ser um `Procedimento` publicado ou uma `Gmud`. Envie `null` nos campos opcionais e um instante ISO 8601 com fuso para agendar. A data de publicação e a categoria registrada ficam disponíveis no detalhe após publicar.
 
+Avisos automáticos aparecem publicados e com ciência obrigatória. O detalhe retorna `edicao: null`. O campo `recursoPath` usa a rota da SPA para procedimentos e mapas, ou o caminho de download relativo à base da API para arquivos (`/arquivo/download_arquivo/{id}`). A API omite o link quando a conta perde acesso ao recurso. A notificação abre o detalhe do aviso após revalidar o acesso atual.
+
 Conteúdo de avisos fora do escopo retorna `404`. Ações reservadas para determinado perfil retornam `403`. Retornam `409` as tentativas de excluir um publicado, trocar sua categoria, seu público ou a exigência de ciência, enviar uma revisão sem a versão atual ou confirmar pela primeira vez uma versão desatualizada. A confirmação também retorna `409` quando o aviso não solicita ciência. As rotas de ciência revalidam a conta e o pertencimento à coorte. As rotas de acompanhamento retornam `404` fora do escopo e omitem IP e User-Agent. Categoria inativa na publicação, público vazio e dados inválidos retornam `400`. [Regras de acesso](authentication.md#mural-de-avisos)
 
 ### Versões publicadas

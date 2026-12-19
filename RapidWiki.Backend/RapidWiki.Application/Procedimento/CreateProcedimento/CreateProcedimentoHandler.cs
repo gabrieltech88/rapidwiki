@@ -1,7 +1,6 @@
 using RapidWiki.Application.Versoes;
 using RapidWiki.Domain.Enums;
-using RapidWiki.Application.Communication;
-using RapidWiki.Application.ProcedimentoAprovacoes;
+using RapidWiki.Application.Avisos;
 using RapidWiki.Application.Common.Authorization;
 using AutoMapper;
 using MediatR;
@@ -18,10 +17,10 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly IImagemProcedimento _imagens;
-    private readonly ICommunicationOutbox _outbox;
+    private readonly IAvisoAutomatico _avisos;
     private readonly IVersoesPublicadas _versoes;
 
-    public CreateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, ICommunicationOutbox outbox, IVersoesPublicadas versoes, IProcedimentoRepository procedimentoRepository, IUnitOfWork unitOfWork, IMapper mapper, IDepartamentoRepository departamentoRepository)
+    public CreateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, IAvisoAutomatico avisos, IVersoesPublicadas versoes, IProcedimentoRepository procedimentoRepository, IUnitOfWork unitOfWork, IMapper mapper, IDepartamentoRepository departamentoRepository)
     {
         _procedimentoRepository = procedimentoRepository;
         _mapper = mapper;
@@ -29,7 +28,7 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _imagens = imagens;
-        _outbox = outbox;
+        _avisos = avisos;
         _versoes = versoes;
     }
 
@@ -82,7 +81,8 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
         {
             procedimento.RegistrarPublicacao();
             await _versoes.RegistrarAsync(new(procedimento, acesso.Id, procedimento.AtualizadoEm), cancellationToken);
-            _outbox.RegistrarPublicacao(procedimento.Id, procedimento.AutorId);
+            await _avisos.RegistrarAsync(RecursoAviso.Procedimento, procedimento.Id, procedimento, acesso,
+                revisao: false, cancellationToken);
         }
         await _unitOfWork.SaveChangesAsync();
 

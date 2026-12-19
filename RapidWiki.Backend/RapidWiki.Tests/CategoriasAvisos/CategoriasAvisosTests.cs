@@ -109,7 +109,7 @@ public sealed class CategoriasAvisosTests(GmudMySqlFixture banco) : IClassFixtur
             Assert.False(db.Database.HasPendingModelChanges());
             await db.Database.MigrateAsync();
             var persistidas = await db.CategoriasAvisos.OrderBy(categoria => categoria.Nome).ToListAsync();
-            Assert.Equal(new[] { "Documentação", "Informes", "Treinamento" }, persistidas.Select(c => c.Nome));
+            Assert.Equal(new[] { "Documentação", "Informes", "Publicações automáticas", "Treinamento" }, persistidas.Select(c => c.Nome));
             Assert.False(persistidas.Single(categoria => categoria.Id == idInicial).Ativa);
             Assert.DoesNotContain(persistidas, categoria => categoria.Id == idExcluida);
         }

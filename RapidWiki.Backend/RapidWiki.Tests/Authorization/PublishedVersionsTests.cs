@@ -3,6 +3,9 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RapidWiki.Application.Common.Authorization;
+using RapidWiki.Application.Avisos;
+using RapidWiki.Infrastructure.Avisos;
+using RapidWiki.Infrastructure.Communication;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Application.MapasMentais;
 using RapidWiki.Application.Versoes;
@@ -20,7 +23,7 @@ public sealed class PublishedVersionsTests(GmudMySqlFixture mysql) : IClassFixtu
         await using var db = mysql.AbrirContexto();
         var a = new Departamento("Histórico A");
         var b = new Departamento("Histórico B");
-        var admin = ContentAccessTests.AdicionarPerfil(db, "Admin", "admin");
+        var admin = await ObterAdminAsync(db);
         var leitorA = ContentAccessTests.AdicionarPerfil(db, "Leitor de A", "leitor", a);
         var leitorB = ContentAccessTests.AdicionarPerfil(db, "Leitor de B", "leitor", b);
         var arquivo = new Arquivo("anexo.txt", "text/plain", 3) { AutorId = admin.Id, NivelAutor = 3 };
@@ -55,6 +58,12 @@ public sealed class PublishedVersionsTests(GmudMySqlFixture mysql) : IClassFixtu
             using var criado = await client.PostAsJsonAsync("/app/v1/procedimento/create_procedimento", original);
             criado.EnsureSuccessStatusCode();
             var id = await criado.Content.ReadFromJsonAsync<Guid>();
+            var primeiroAviso = await db.Set<Aviso>().AsNoTracking().SingleAsync(item => item.RecursoId == id);
+            var caminhoAviso = $"/app/v1/avisos/{primeiroAviso.Id}";
+            var avisoLeitor = await clienteA.GetFromJsonAsync<AvisoDetalhe>(caminhoAviso, Json);
+            Assert.True(avisoLeitor!.Resumo.CienciaPendente);
+            Assert.Equal($"/procedures/{id}", avisoLeitor.RecursoPath);
+            await Verificar(clienteB, caminhoAviso, HttpStatusCode.NotFound);
             var historico = $"/app/v1/procedimento/{id}/versoes";
             const string atualizar = "/app/v1/procedimento/update_procedimento";
 
@@ -64,9 +73,12 @@ public sealed class PublishedVersionsTests(GmudMySqlFixture mysql) : IClassFixtu
             salvo.EnsureSuccessStatusCode();
             Assert.Equal(original.conteudo, (await clienteA.GetFromJsonAsync<DetalheVersao>(historico + "/1"))!.Conteudo);
             Assert.Single((await clienteA.GetFromJsonAsync<ResumoVersao[]>(historico))!);
+            Assert.Equal(1, await db.Set<Aviso>().CountAsync(item => item.RecursoId == id));
 
             using var publicado = await client.PutAsJsonAsync(atualizar, revisao with { status = 1 });
             publicado.EnsureSuccessStatusCode();
+            using var reenvio = await client.PutAsJsonAsync(atualizar, revisao with { status = 1 });
+            reenvio.EnsureSuccessStatusCode();
             var anterior = await clienteA.GetFromJsonAsync<DetalheVersao>(historico + "/1");
             Assert.Equal(original.titulo, anterior!.Titulo);
             Assert.Equal(original.conteudo, anterior.Conteudo);
@@ -76,11 +88,21 @@ public sealed class PublishedVersionsTests(GmudMySqlFixture mysql) : IClassFixtu
             await Verificar(clienteA, url, HttpStatusCode.OK);
             await Verificar(clienteB, url, HttpStatusCode.NotFound);
             await Verificar(clienteA, anexo, HttpStatusCode.OK);
+            var avisos = await db.Set<Aviso>().Where(item => item.RecursoId == id).Include(item => item.Destinatarios)
+                .AsNoTracking().ToListAsync();
+            Assert.Equal(2, avisos.Count);
+            Assert.All(avisos, aviso => Assert.Contains(aviso.Destinatarios, dest => dest.UsuarioId == admin.Id));
+            Assert.Single(avisos, aviso => aviso.Destinatarios.Any(dest => dest.UsuarioId == leitorB.Id));
             using var excluir = await client.DeleteAsync($"/app/v1/arquivo/delete_arquivo/{arquivo.Id}");
             Assert.Equal(HttpStatusCode.Conflict, excluir.StatusCode);
 
             using var restrito = await client.PutAsJsonAsync($"/app/v1/conteudo/procedimentos/{id}/visibilidade", new { nivelMinimo = 3 });
             restrito.EnsureSuccessStatusCode();
+            Assert.Null((await clienteA.GetFromJsonAsync<AvisoDetalhe>(caminhoAviso, Json))!.RecursoPath);
+            var politica = scope.ServiceProvider.GetServices<RapidWiki.Application.Communication.ICommunicationResourceAccess>()
+                .OfType<AvisoAutomaticoNotificationAccess>().Single();
+            Assert.False(await politica.CanReadAsync(leitorA.Id, primeiroAviso.Id, default));
+            Assert.True(await politica.CanReadAsync(admin.Id, primeiroAviso.Id, default));
             await Verificar(clienteA, historico, HttpStatusCode.NotFound);
             await Verificar(clienteA, historico + "/1", HttpStatusCode.NotFound);
             await Verificar(clienteA, url, HttpStatusCode.NotFound);
@@ -198,6 +220,7 @@ public sealed class PublishedVersionsTests(GmudMySqlFixture mysql) : IClassFixtu
             resposta.EnsureSuccessStatusCode();
             var criado = (await resposta.Content.ReadFromJsonAsync<MapaMentalEmEdicao>())!;
             var url = $"{mapas}/{criado.Id}";
+            Assert.False(await db.Set<Aviso>().AnyAsync(item => item.RecursoId == criado.Id));
             var revisao = new VersaoRevisao(criado.Rascunho!.RevisaoId, criado.Versao);
             using var primeira = await client.PostAsJsonAsync(url + "/publicacao", revisao);
             primeira.EnsureSuccessStatusCode();
@@ -211,6 +234,7 @@ public sealed class PublishedVersionsTests(GmudMySqlFixture mysql) : IClassFixtu
             });
             editado.EnsureSuccessStatusCode();
             var alterado = (await editado.Content.ReadFromJsonAsync<MapaMentalEmEdicao>())!;
+            Assert.Equal(1, await db.Set<Aviso>().CountAsync(item => item.RecursoId == criado.Id));
             var segunda = new VersaoRevisao(alterado.Rascunho!.RevisaoId, alterado.Versao);
             var publica = await Task.WhenAll(client.PostAsJsonAsync(url + "/publicacao", segunda),
                 client.PostAsJsonAsync(url + "/publicacao", segunda));
@@ -218,6 +242,12 @@ public sealed class PublishedVersionsTests(GmudMySqlFixture mysql) : IClassFixtu
             using var r2 = publica[1];
             Assert.Single(publica, r => r.IsSuccessStatusCode);
             Assert.Single(publica, r => r.StatusCode == HttpStatusCode.Conflict);
+            using var repetida = await client.PostAsJsonAsync(url + "/publicacao", segunda);
+            Assert.Equal(HttpStatusCode.Conflict, repetida.StatusCode);
+            var avisos = db.Set<Aviso>().Where(item => item.RecursoId == criado.Id);
+            Assert.Equal(2, await avisos.CountAsync());
+            Assert.Equal(2, await db.Set<OutboxEvent>().CountAsync(item =>
+                item.ResourceKind == AvisoAutomaticoNotificationAccess.Kind && avisos.Any(aviso => aviso.Id == item.ResourceId)));
             Assert.Equal(new long[] { 2, 1 }, (await client.GetFromJsonAsync<ResumoVersao[]>(url + "/versoes"))!.Select(v => v.Numero));
             var anterior = await client.GetFromJsonAsync<DetalheVersao>(url + "/versoes/1");
             Assert.Equal(dados.titulo, anterior!.Titulo);
@@ -225,6 +255,72 @@ public sealed class PublishedVersionsTests(GmudMySqlFixture mysql) : IClassFixtu
         }
         finally { pasta.Delete(recursive: true); }
     }
+
+    [MySqlGmudFact]
+    public async Task UploadNotificaSomenteQuemPodeBaixarEAdminConfirmaCiencia()
+    {
+        await using var db = mysql.AbrirContexto();
+        var dep = new Departamento("Aviso de arquivo");
+        var admin = await ObterAdminAsync(db);
+        var editor = ContentAccessTests.AdicionarPerfil(db, "Editor do arquivo", "editor", dep);
+        var leitor = ContentAccessTests.AdicionarPerfil(db, "Leitor abaixo do nível", "leitor", dep);
+        var semBaixar = ContentAccessTests.AdicionarPerfil(db, "Editor sem acesso ao download", "editor", dep,
+            Permissions.Arquivos.Baixar);
+        // Cada classe usa um banco próprio, mas seus métodos compartilham o mesmo fixture.
+        await db.SaveChangesAsync();
+        var pasta = Directory.CreateTempSubdirectory("rapidwiki-aviso-arquivo-");
+        try
+        {
+            await using var app = await ContentAccessTests.IniciarApiAsync(db.Database.GetConnectionString()!, pasta.FullName);
+            using var client = Cliente(app.Urls.Single(), editor);
+            using var form = new MultipartFormDataContent();
+            form.Add(new ByteArrayContent([1, 2, 3]), "file", "arquivo.txt");
+            form.Add(new StringContent(dep.Id.ToString()), "departamentoIds");
+            form.Add(new StringContent("1"), "nivelMinimo");
+            using var upload = await client.PostAsync("/app/v1/arquivo/upload_arquivo", form);
+            upload.EnsureSuccessStatusCode();
+            var id = await upload.Content.ReadFromJsonAsync<Guid>();
+            var aviso = await db.Set<Aviso>().Include(item => item.Destinatarios).SingleAsync(item => item.RecursoId == id);
+            Assert.Equal(new[] { editor.Id, admin.Id }.Order(), aviso.Destinatarios.Select(item => item.UsuarioId).Order());
+            var evento = await db.Set<OutboxEvent>().SingleAsync(item => item.ResourceId == aviso.Id);
+            using var escopoWorker1 = app.Services.CreateScope();
+            using var escopoWorker2 = app.Services.CreateScope();
+            var worker1 = escopoWorker1.ServiceProvider.GetRequiredService<CommunicationProcessor>();
+            var worker2 = escopoWorker2.ServiceProvider.GetRequiredService<CommunicationProcessor>();
+            while ((await Task.WhenAll(worker1.ExpandAsync(default), worker2.ExpandAsync(default))).Any(item => item)) { }
+            while ((await Task.WhenAll(worker1.DeliverAsync(default), worker2.DeliverAsync(default))).Any(item => item)) { }
+            var entregas = await db.Set<CommunicationDelivery>().Where(item => item.EventId == evento.Id).ToListAsync();
+            Assert.Equal(new[] { admin.Id, editor.Id }.Order(), entregas.Select(item => item.UserId).Order());
+            Assert.All(entregas, item => Assert.Equal(DeliveryStatus.Delivered, item.Status));
+            var caminhoAviso = $"/app/v1/avisos/{aviso.Id}";
+            using var clienteAdmin = Cliente(app.Urls.Single(), admin);
+            using var clienteLeitor = Cliente(app.Urls.Single(), leitor);
+            using var clienteSemBaixar = Cliente(app.Urls.Single(), semBaixar);
+            await Verificar(clienteLeitor, caminhoAviso, HttpStatusCode.NotFound);
+            await Verificar(clienteSemBaixar, caminhoAviso, HttpStatusCode.NotFound);
+            var detalhe = await clienteAdmin.GetFromJsonAsync<AvisoDetalhe>(caminhoAviso, Json);
+            Assert.True(detalhe!.Resumo.CienciaPendente);
+            Assert.Null(detalhe.Edicao);
+            Assert.Equal($"/arquivo/download_arquivo/{id}", detalhe.RecursoPath);
+            await Verificar(clienteAdmin, "/app/v1" + detalhe.RecursoPath, HttpStatusCode.OK);
+            var ciencia = caminhoAviso + "/versoes/1/ciencia";
+            using var confirmacao = await clienteAdmin.PutAsync(ciencia, null);
+            using var repeticao = await clienteAdmin.PutAsync(ciencia, null);
+            Assert.Equal(HttpStatusCode.NoContent, confirmacao.StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, repeticao.StatusCode);
+            Assert.Equal(1, await db.Set<CienciaAviso>().CountAsync(item => item.AvisoId == aviso.Id));
+        }
+        finally { pasta.Delete(recursive: true); }
+    }
+
+    private static async Task<Usuario> ObterAdminAsync(RapidWiki.Infrastructure.Persistence.RapidWikiDbContext db) =>
+        await db.Usuarios.SingleOrDefaultAsync(item => item.Nome == "Admin")
+        ?? ContentAccessTests.AdicionarPerfil(db, "Admin", "admin");
+
+    private static readonly System.Text.Json.JsonSerializerOptions Json = new(System.Text.Json.JsonSerializerDefaults.Web)
+    {
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+    };
 
     private static HttpClient Cliente(string url, Usuario usuario)
     {
