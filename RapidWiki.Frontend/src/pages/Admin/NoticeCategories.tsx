@@ -127,10 +127,7 @@ export function NoticeCategories() {
             <div className={styles.categoryToolbar}>
                 <h2 id="notice-categories-title">Categorias de avisos</h2>
                 <div className={styles.categoryActions}>
-                    <Button type="button" disabled={loading || saving}
-                        onClick={reload}>
-                        {loadError ? "Tentar novamente" : "Atualizar lista"}
-                    </Button>
+                    {!loadError && <Button disabled={loading || saving} onClick={reload}>Atualizar lista</Button>}
                     <Button type="button" variant="primary" disabled={loading || !!loadError || saving}
                         onClick={() => openEditor()}>
                         Nova categoria
@@ -140,7 +137,9 @@ export function NoticeCategories() {
             <Field label="Buscar categorias">{props => <Input {...props} type="search" value={filter}
                 onChange={event => updateFilter(event.target.value)} />}</Field>
             {loading ? <p className={styles.panelMessage} role="status">Carregando categorias…</p>
-                : loadError ? <Callout tone="danger" role="alert" title={loadError} />
+                : loadError ? <Callout tone="danger" role="alert" title={loadError}>
+                    <Button disabled={saving} onClick={reload}>Tentar novamente</Button>
+                </Callout>
                     : filtered.length === 0 ? <EmptyState title="Nenhuma categoria encontrada"
                         description={filter ? "Experimente outro nome." : "Cadastre uma categoria para organizar os avisos."} />
                         : <ul className={styles.categoryList}>

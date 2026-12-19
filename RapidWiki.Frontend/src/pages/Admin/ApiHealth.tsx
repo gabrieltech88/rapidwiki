@@ -6,6 +6,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { Button, ButtonLink, Field, Input, Select } from "@/design-system/Controls";
 import { DataTable } from "@/design-system/DataTable";
 import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
+import { healthForPeriod } from "./healthPeriod";
 import { adminBack } from "./adminNavigation";
 import { useAuth } from "@/hooks/useAuth";
 import { getApiHealth } from "@/services/apiHealthService";
@@ -31,7 +32,7 @@ function uptime(seconds: number) {
     return minutes > 0 ? `${minutes}min` : `${Math.floor(seconds)}s`;
 }
 
-type LoadResult = { data?: ApiHealthSnapshot; error?: string };
+type LoadResult = { hours: HealthWindow; data?: ApiHealthSnapshot; error?: string };
 
 function useHealthSnapshot(hours: HealthWindow, attempt: number) {
     const [result, setResult] = useState<LoadResult>();
@@ -42,14 +43,15 @@ function useHealthSnapshot(hours: HealthWindow, attempt: number) {
         async function refresh() {
             try {
                 const data = await getApiHealth(hours, request.signal);
-                if (!request.signal.aborted) setResult({ data });
+                if (!request.signal.aborted) setResult({ hours, data });
             } catch (error) {
                 if (request.signal.aborted) return;
                 const status = isAxiosError(error) ? error.response?.status : undefined;
                 const denied = status === 401 || status === 403;
                 const fallback = "API indisponível. Aguardando a próxima atualização.";
                 setResult(previous => ({
-                    data: denied ? undefined : previous?.data,
+                    hours,
+                    data: denied ? undefined : healthForPeriod(previous, hours)?.data,
                     error: denied ? getOperationError(error, fallback) ?? fallback : fallback,
                 }));
                 if (denied) return;
@@ -64,7 +66,7 @@ function useHealthSnapshot(hours: HealthWindow, attempt: number) {
         };
     }, [hours, attempt]);
 
-    return result;
+    return healthForPeriod(result, hours);
 }
 
 function chartPoints(history: TrafficPoint[], hours: HealthWindow) {
@@ -353,7 +355,9 @@ export function ApiHealth() {
                     <p>Atualização a cada 30 s. O histórico em memória é perdido ao reiniciar a API.</p>
                 </div>
                 <Field label="Período">{props => <Select {...props} value={hours} onChange={event => {
-                    const value = event.target.value;
+                    const value = event.currentTarget.value;
+                    // Keep the visible selection aligned with the rendered snapshot until routing commits.
+                    event.currentTarget.value = String(hours);
                     setParams(previous => {
                         const next = new URLSearchParams(previous);
                         if (value === "24") next.set("horas", "24");
