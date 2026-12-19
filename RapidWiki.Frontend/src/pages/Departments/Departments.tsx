@@ -2,6 +2,7 @@ import { Building2, ChevronRight, Files, FileText, LoaderCircle, Network, Search
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link } from "react-router";
 
+import { useTheme } from "@/contexts/ThemeContext";
 import { useToast } from "@/contexts/ToastContext";
 import { useDepartmentFavorites } from "@/hooks/useDepartmentFavorites";
 import { getDepartments } from "@/services/departmentService";
@@ -19,6 +20,7 @@ function normalizeSearch(value: string) {
 }
 
 export function Departments() {
+    const { theme } = useTheme();
     const [query, setQuery] = useState("");
     const [favoritesOnly, setFavoritesOnly] = useState(false);
     const [load, setLoad] = useState<DepartmentsLoad>({ status: "loading" });
@@ -101,7 +103,7 @@ export function Departments() {
     }
 
     return (
-        <section className={styles.page} aria-labelledby="departments-title">
+        <section className={styles.page} data-rw-theme={theme} aria-labelledby="departments-title">
             <header className={styles.header}>
                 <h1 id="departments-title">Departamentos</h1>
                 <p>Encontre os procedimentos e arquivos dos departamentos aos quais você tem acesso.</p>

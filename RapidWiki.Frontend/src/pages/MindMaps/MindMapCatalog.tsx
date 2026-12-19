@@ -157,3 +157,7 @@ export function MindMapCatalog({ draftsOnly = false }: { draftsOnly?: boolean })
         </div>
     );
 }
+
+export function DraftMindMapCatalog() {
+    return <MindMapCatalog draftsOnly />;
+}
