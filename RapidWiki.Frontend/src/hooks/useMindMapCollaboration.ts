@@ -1,6 +1,7 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { createMindMapId } from "@/lib/mind-map-document";
 import { diffMapData, applyProjection, rebaseMapData, type MapOperation, type MapProjection } from "@/lib/mind-map-operations";
 import type { CanvasPoint, MindMapData } from "@/types/MindMap";
 
@@ -128,8 +129,9 @@ export function useMindMapCollaboration(input: Input) {
         }
 
         async function recover() {
+            const previous = base;
             const fresh = await name.invoke<Snapshot>("Snapshot");
-            if (!live || stopped) return;
+            if (!live || !ready || stopped || inFlight || base !== previous) return;
             if (sync(fresh, base.dados, optimistic)) deferred = [];
         }
 
@@ -141,7 +143,7 @@ export function useMindMapCollaboration(input: Input) {
                 const changes = diffMapData(base.dados, optimistic);
                 if (!changes.length) return base.versao;
                 setUnconfirmed(true);
-                pending = { operation: { id: crypto.randomUUID(), versaoEsperada: base.versao,
+                pending = { operation: { id: createMindMapId(), versaoEsperada: base.versao,
                     tipo: latest.current.kind, alteracoes: changes }, target: optimistic };
             }
             const request = pending;
@@ -198,7 +200,7 @@ export function useMindMapCollaboration(input: Input) {
 
         function schedule() {
             window.clearTimeout(debounce);
-            if (!live || !ready || stopped || inFlight || latest.current.group === "drag" || latest.current.group === "resize")
+            if (!live || !ready || stopped || inFlight || ["drag", "resize", "metadata"].includes(latest.current.group ?? ""))
                 return;
             if (pending || (readyToSave(optimistic) && diffMapData(base.dados, optimistic).length))
                 debounce = window.setTimeout(() => { void flushOne(); }, latest.current.group ? 650 : 220);

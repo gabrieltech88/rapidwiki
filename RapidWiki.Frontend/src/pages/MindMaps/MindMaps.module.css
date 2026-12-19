@@ -1,7 +1,7 @@
 .page, .formPage, .editorPage { min-width: 0; }
 .page { max-width: 76rem; margin-inline: auto; }
 .formPage { max-width: 42rem; margin-inline: auto; }
-.editorPage { display: grid; gap: var(--rw-space-3); }
+.editorPage { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--rw-space-3); }
 .header, .editorHeader {
     display: flex;
     align-items: flex-start;
@@ -34,11 +34,24 @@
 .card p, .card small { margin: 0; color: var(--rw-text-secondary); }
 .form, .details { padding: var(--rw-space-4); border: 1px solid var(--rw-border); border-radius: var(--rw-radius-panel); background: var(--rw-surface); }
 .formGroup { display: grid; gap: var(--rw-space-3); margin: 0; padding: 0; border: 0; min-width: 0; }
-.formGroup > button { justify-self: start; }
 .fields { display: grid; gap: var(--rw-space-3); }
-.details summary { font-size: var(--rw-font-sm); font-weight: 600; }
-.details summary { cursor: pointer; }
-.details .formGroup { margin-top: var(--rw-space-2); }
+.detailsBar, .createSettings {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    align-items: start;
+    gap: var(--rw-space-3);
+}
+.createSettings { align-items: end; }
+.details { padding-block: var(--rw-space-3); }
+.details summary { font-size: var(--rw-font-sm); font-weight: 600; cursor: pointer; }
+.details summary:focus-visible { outline: 2px solid var(--rw-focus); outline-offset: 3px; }
+.details .formGroup { margin-top: var(--rw-space-3); }
+.formActions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: var(--rw-space-3);
+    border-top: 1px solid var(--rw-border);
+}
 .dialog { width: min(27rem, calc(100% - 2rem)); border: 1px solid var(--rw-border); border-radius: var(--rw-radius-panel); padding: var(--rw-space-5); background: var(--rw-surface); color: var(--rw-text); }
 .dialog::backdrop { background: var(--rw-scrim); }
 .dialog h2 { font: 650 1.125rem var(--rw-font-heading); margin: 0; }

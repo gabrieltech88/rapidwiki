@@ -146,36 +146,41 @@ function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search
                 </div>
             </header>
 
-            {can("mapas-mentais.atualizar-revisao") && <ContentVisibilityEditor kind="mapas-mentais" id={server.id} />}
 
             {busy && <p className={styles.editorMeta} role="status">Processando operação…</p>}
             {editor.error && <Callout tone="danger" role="alert" title={editor.error}>
                 {stale && (
                     <Button disabled={busy} onClick={() => {
-                        if (!dirty || window.confirm("Recarregar o mapa e descartar as alterações locais?")) void editor.reload();
+                        if (!hasPending || window.confirm("Recarregar o mapa e descartar as alterações locais?")) void editor.reload();
                     }}>Recarregar versão do servidor</Button>
                 )}
             </Callout>}
 
-            {local && <details className={styles.details}>
-                <summary>Detalhes do mapa</summary>
-                {departments.error && <div role="alert">
-                    <p>{departments.error}</p>
-                    <Button onClick={departments.retry}>Tentar novamente</Button>
-                </div>}
-                {departments.loading && <p role="status">Carregando departamentos…</p>}
-                {accessibleDepartments && (
-                    <fieldset className={styles.formGroup} disabled={busy || !online}>
-                        <MindMapFields value={local} departments={accessibleDepartments}
-                            onChange={details => editor.setLocal(current => current ? {
-                                ...current, titulo: details.titulo, descricao: details.descricao, departamentosIds: details.departamentosIds,
-                            } : current)} />
-                    </fieldset>
-                )}
-            </details>}
+            <div className={styles.detailsBar}>
+                {local && <details className={styles.details}>
+                    <summary>Detalhes do mapa</summary>
+                    {departments.error && <div role="alert">
+                        <p>{departments.error}</p>
+                        <Button onClick={departments.retry}>Tentar novamente</Button>
+                    </div>}
+                    {departments.loading && <p role="status">Carregando departamentos…</p>}
+                    {accessibleDepartments && (
+                        <fieldset className={styles.formGroup} disabled={busy || stale || !online}>
+                            <MindMapFields value={local} departments={accessibleDepartments}
+                                onChange={(details, typing) => editor.setLocal(current => current ? {
+                                    ...current, titulo: details.titulo, descricao: details.descricao, departamentosIds: details.departamentosIds,
+                                } : current, typing ? "metadata" : undefined)}
+                                onTextBlur={() => editor.setLocal(current => current ? {
+                                    ...current, titulo: current.titulo.trim(), descricao: current.descricao.trim(),
+                                } : current)} />
+                        </fieldset>
+                    )}
+                </details>}
+                {can("mapas-mentais.atualizar-revisao") && <ContentVisibilityEditor kind="mapas-mentais" id={server.id} />}
+            </div>
 
-            {document && <MindMapCanvas key={local ? server.rascunho?.revisaoId : `publicado-${server.versaoPublicada}`}
-                document={document} onTextPending={setTextPending} presence={local ? collaboration : undefined} editing={local && !busy && online ? {
+            {document && <MindMapCanvas key={local ? `${server.rascunho?.revisaoId}-${editor.generation}` : `publicado-${server.versaoPublicada}`}
+                document={document} onTextPending={setTextPending} onCommitText={local ? editor.editDocument : undefined} presence={local ? collaboration : undefined} editing={local && !busy && online ? {
                     change: editor.editDocument, endGroup: editor.endGroup,
                     undo: editor.undo, redo: editor.redo, canUndo: editor.canUndo, canRedo: editor.canRedo,
                 } : undefined} />}

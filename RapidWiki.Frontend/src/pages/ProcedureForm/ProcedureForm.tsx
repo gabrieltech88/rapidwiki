@@ -3,8 +3,7 @@ import { ProcedureContent } from "@/pages/Procedure/ProcedureContent";
 import { ContentVisibilityEditor, InitialVisibility } from "@/components/ContentVisibility/ContentVisibility";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Button, ButtonLink, Field, Input, Textarea } from "@/design-system/Controls";
-import { Select } from "@/design-system/Selectors";
-import { MultiSelect } from "@/design-system/Selectors";
+import { MultiSelect, Select } from "@/design-system/Selectors";
 import { Callout } from "@/design-system/Feedback";
 import { procedureListBack } from "@/routes/contentNavigation";
 import { useToast } from "@/contexts/ToastContext";
@@ -114,8 +113,6 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
     const navigatingAfterSave = useRef(false);
     const continueEditingRef = useRef<HTMLButtonElement>(null);
 
-    const documentationCalloutRef =
-        useRef<HTMLDivElement | null>(null);
 
     const isEditing =
         Boolean(procedureId);
@@ -155,11 +152,6 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
         error,
         setError,
     ] = useState("");
-
-    const [
-        showFloatingDocumentation,
-        setShowFloatingDocumentation,
-    ] = useState(false);
 
 
     const loadKey =
@@ -290,36 +282,6 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
         canManageProcedure,
         isAdmin,
     ]);
-
-
-    useEffect(() => {
-        const element =
-            documentationCalloutRef.current;
-
-        if (!element) {
-            return;
-        }
-
-        const observer =
-            new IntersectionObserver(
-                ([entry]) => {
-                    setShowFloatingDocumentation(
-                        !entry.isIntersecting
-                    );
-                },
-                {
-                    threshold: 0,
-                }
-            );
-
-        observer.observe(
-            element
-        );
-
-        return () => {
-            observer.disconnect();
-        };
-    }, [loading]);
 
 
     function handleChange(
@@ -522,34 +484,13 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
             </ButtonLink>
 
 
-            <header
-                className={
-                    styles.header
-                }
-            >
-                <h1>
-                    {isEditing
-                        ? "Editar procedimento"
-                        : "Novo procedimento"}
-                </h1>
-
-                <p>
-                    {isEditing
-                        ? "Atualize as informações e o conteúdo do procedimento."
-                        : "Crie um novo procedimento para a base de conhecimento."}
-                </p>
-            </header>
-
-
-            <aside className={styles.documentationCallout} ref={documentationCalloutRef}>
-                <BookOpen size={20} aria-hidden="true" />
-                <div>
-                    <strong>Padrão de documentação</strong>
-                    <p>Veja como estruturar o título, o resumo e as instruções do procedimento.</p>
-                </div>
+            <header className={styles.header}>
+                <h1>{isEditing ? "Editar procedimento" : "Novo procedimento"}</h1>
                 <Link to="/documentation-standard" target="_blank" rel="noopener noreferrer"
-                    className={styles.documentationLink}>Consultar padrão</Link>
-            </aside>
+                    className={styles.documentationLink}>
+                    <BookOpen size={16} aria-hidden="true" /> Padrão de documentação
+                </Link>
+            </header>
 
             {approval}
 
@@ -562,38 +503,40 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                 }
             >
                 <div className={styles.formFields} inert={saving} aria-busy={saving}>
-                    <fieldset className={styles.formSection}>
-                        <legend>Identificação</legend>
-                        <Field id="title" label="Título" required>
-                            {props => <Input {...props} value={form.title} onChange={event => handleChange("title", event.target.value)} />}
-                        </Field>
-                        <Field id="description" label="Descrição" required>
-                            {props => <Textarea {...props} value={form.description} onChange={event => handleChange("description", event.target.value)} />}
-                        </Field>
-                    </fieldset>
+                    <div className={styles.metadata}>
+                        <fieldset className={styles.formSection}>
+                            <legend>Identificação</legend>
+                            <Field id="title" label="Título" required>
+                                {props => <Input {...props} value={form.title} onChange={event => handleChange("title", event.target.value)} />}
+                            </Field>
+                            <Field id="description" label="Descrição" required>
+                                {props => <Textarea {...props} value={form.description} onChange={event => handleChange("description", event.target.value)} />}
+                            </Field>
+                        </fieldset>
 
-                    <fieldset className={styles.formSection}>
-                        <legend>Acesso e publicação</legend>
-                        <Field id="procedure-departments" label="Departamentos">
-                            {props => <MultiSelect {...props} value={form.departmentIds} options={departmentOptions}
-                                placeholder="Selecione um ou mais departamentos" onValueChange={departmentIds => {
-                                    setForm(current => ({ ...current, departmentIds }));
-                                    setError("");
-                                }} />}
-                        </Field>
-                        <div className={styles.settings}>
-                            {procedureId
-                                ? <ContentVisibilityEditor kind="procedimentos" id={procedureId} />
-                                : <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} disabled={saving} />}
-                            {isAdmin && <Field id="status" label="Status">
-                                {props => <Select {...props} value={form.status} onValueChange={handleStatusChange}
-                                    options={[{ value: 0, label: "Rascunho" }, { value: 1, label: "Publicado" }]} />}
-                            </Field>}
-                        </div>
-                    </fieldset>
+                        <fieldset className={styles.formSection}>
+                            <legend>Acesso e publicação</legend>
+                            <Field id="procedure-departments" label="Departamentos">
+                                {props => <MultiSelect {...props} value={form.departmentIds} options={departmentOptions}
+                                    placeholder="Selecione um ou mais departamentos" onValueChange={departmentIds => {
+                                        setForm(current => ({ ...current, departmentIds }));
+                                        setError("");
+                                    }} />}
+                            </Field>
+                            <div className={styles.settings}>
+                                {procedureId
+                                    ? <ContentVisibilityEditor kind="procedimentos" id={procedureId} />
+                                    : <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} disabled={saving} />}
+                                {isAdmin && <Field id="status" label="Status">
+                                    {props => <Select {...props} value={form.status} onValueChange={handleStatusChange}
+                                        options={[{ value: 0, label: "Rascunho" }, { value: 1, label: "Publicado" }]} />}
+                                </Field>}
+                            </div>
+                        </fieldset>
+                    </div>
 
-                    <fieldset className={styles.formSection}>
-                        <legend>Conteúdo</legend>
+                    <section className={styles.contentSection} aria-labelledby="procedure-content-title">
+                        <h2 id="procedure-content-title">Conteúdo</h2>
                         <div className={styles.editorWrapper}>
                             <SimpleEditor
                                 onReady={content => setInitialEditorContent(initial => initial ?? content)}
@@ -601,7 +544,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                                 onChange={content => handleChange("content", content)}
                             />
                         </div>
-                    </fieldset>
+                    </section>
                 </div>
                 {error && <Callout tone="danger" role="alert" title={error} />}
                 <div className={styles.actions}>
@@ -616,25 +559,6 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
             </form>
 
 
-            {showFloatingDocumentation && (
-                <Link
-                    to="/documentation-standard"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={
-                        styles.floatingDocumentation
-                    }
-                    title="Consultar padrão de documentação"
-                >
-                    <BookOpen
-                        size={18}
-                    />
-
-                    <span>
-                        Consultar padrão
-                    </span>
-                </Link>
-            )}
         </div>
     );
 }

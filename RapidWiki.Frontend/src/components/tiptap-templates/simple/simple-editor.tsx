@@ -37,6 +37,7 @@ import {
   EditorContext,
 
   useEditor,
+  useEditorState,
 
 } from "@tiptap/react"
 
@@ -121,7 +122,6 @@ import {
 
 import { Button } from "@/components/tiptap-ui-primitive/button"
 
-import { Spacer } from "@/components/tiptap-ui-primitive/spacer"
 
 
 
@@ -416,357 +416,45 @@ const TEXT_COLORS = [
 
 
 
-const TextColorPicker = ({
-
-  editor,
-
-}: {
-
-  editor: Editor | null
-
-}) => {
-
-  const [
-
-    open,
-
-    setOpen,
-
-  ] = useState(false)
-
-
-
-  const savedSelection =
-
-    useRef<{
-
-      from: number
-
-      to: number
-
-    } | null>(null)
-
-
-
-  const saveSelection = () => {
-
-    if (!editor) {
-
-      return
-
-    }
-
-
-
-    const {
-
-      from,
-
-      to,
-
-    } = editor.state.selection
-
-
-
-    savedSelection.current = {
-
-      from,
-
-      to,
-
-    }
-
-  }
-
-
-
-  const applyColor = (
-
-    color: string | null
-
-  ) => {
-
-    if (!editor) {
-
-      return
-
-    }
-
-
-
-    const selection =
-
-      savedSelection.current ??
-
-      editor.state.selection
-
-
-
-    const chain = editor
-
-      .chain()
-
-      .focus()
-
-      .setTextSelection({
-
-        from: selection.from,
-
-        to: selection.to,
-
-      })
-
-
-
-    if (color) {
-
-      chain
-
-        .setColor(color)
-
-        .run()
-
-    } else {
-
-      chain
-
-        .unsetColor()
-
-        .run()
-
-    }
-
-
-
-    savedSelection.current = null
-
-
-
+const TextColorPicker = ({ editor }: { editor: Editor | null }) => {
+  const [open, setOpen] = useState(false)
+  const applying = useRef(false)
+  const activeColor = useEditorState({
+    editor,
+    selector: ({ editor }) => editor?.getAttributes("textStyle").color ?? null,
+  })
+
+  function applyColor(color: string | null) {
+    if (!editor) return
+    applying.current = true
+    const chain = editor.chain().focus()
+    if (color) chain.setColor(color).run()
+    else chain.unsetColor().run()
     setOpen(false)
-
   }
-
-
 
   return (
-
-    <Popover
-
-      open={open}
-
-      onOpenChange={setOpen}
-
-    >
-
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-
-        <Button
-
-          type="button"
-
-          variant="ghost"
-
-          title="Cor do texto"
-
-          onPointerDownCapture={
-
-            saveSelection
-
-          }
-
-        >
-
-          <span
-
-            style={{
-
-              fontWeight: 700,
-
-              fontSize: "16px",
-
-              lineHeight: 1,
-
-              paddingBottom: "2px",
-
-              borderBottom:
-
-                "3px solid currentColor",
-
-            }}
-
-          >
-
-            A
-
-          </span>
-
+        <Button type="button" variant="ghost" title="Cor do texto" aria-label="Cor do texto" disabled={!editor}>
+          <span className="simple-text-color-icon" aria-hidden="true">A</span>
         </Button>
-
       </PopoverTrigger>
-
-
-
-      <PopoverContent
-
-        side="bottom"
-
-        align="start"
-
-      >
-
-        <div
-
-          style={{
-
-            display: "grid",
-
-            gridTemplateColumns:
-
-              "repeat(4, 34px)",
-
-            gap: "8px",
-
-            padding: "4px",
-
-          }}
-
-        >
-
-          {TEXT_COLORS.map(
-
-            (item) => (
-
-              <button
-
-                key={item.name}
-
-                type="button"
-
-                title={item.name}
-
-                onPointerDown={(
-
-                  event
-
-                ) => {
-
-                  event.preventDefault()
-
-
-
-                  applyColor(
-
-                    item.color
-
-                  )
-
-                }}
-
-                style={{
-
-                  width: "34px",
-
-                  height: "34px",
-
-                  display: "flex",
-
-                  alignItems:
-
-                    "center",
-
-                  justifyContent:
-
-                    "center",
-
-                  padding: 0,
-
-                  borderRadius:
-
-                    "6px",
-
-                  border:
-
-                    "1px solid rgba(128, 128, 128, 0.3)",
-
-                  background:
-
-                    "transparent",
-
-                  cursor:
-
-                    "pointer",
-
-                }}
-
-              >
-
-                {item.color ? (
-
-                  <span
-
-                    style={{
-
-                      width:
-
-                        "20px",
-
-                      height:
-
-                        "20px",
-
-                      borderRadius:
-
-                        "50%",
-
-                      backgroundColor:
-
-                        item.color,
-
-                    }}
-
-                  />
-
-                ) : (
-
-                  <span
-
-                    style={{
-
-                      fontSize:
-
-                        "16px",
-
-                      fontWeight:
-
-                        700,
-
-                    }}
-
-                  >
-
-                    A
-
-                  </span>
-
-                )}
-
-              </button>
-
-            )
-
-          )}
-
-        </div>
-
+      <PopoverContent side="bottom" align="start" className="simple-text-colors" aria-label="Cores do texto"
+        onCloseAutoFocus={event => {
+          if (applying.current) event.preventDefault()
+          applying.current = false
+        }}>
+        {TEXT_COLORS.map(({ name, color }) => (
+          <Button key={name} type="button" variant="ghost" title={name} aria-label={name}
+            aria-pressed={activeColor === color} onClick={() => applyColor(color)}>
+            {color ? <span className="simple-color-swatch" style={{ backgroundColor: color }} /> : "A"}
+          </Button>
+        ))}
       </PopoverContent>
-
     </Popover>
-
   )
-
 }
-
-
 
 /* =========================================================
 
@@ -777,6 +465,15 @@ const TextColorPicker = ({
 
 
 const FontSizePicker = ({ editor }: { editor: Editor | null }) => {
+  const size = useEditorState({
+    editor,
+    selector: ({ editor }) => {
+      const fontSize = editor?.getAttributes("textStyle").fontSize
+      return typeof fontSize === "string" && editor?.isActive("textStyle", { fontSize }) ? fontSize : undefined
+    },
+  })
+  const sizes = [12, 14, 16, 18, 20, 24, 32]
+  const customSize = size && !sizes.some(value => size === `${value}px`) ? size : undefined
   function handleChange(size: string) {
     if (!editor) return;
     const command = editor.chain().focus();
@@ -785,11 +482,11 @@ const FontSizePicker = ({ editor }: { editor: Editor | null }) => {
   }
 
   return (
-    <Select className="simple-font-size" value="" aria-label="Tamanho da fonte" title="Tamanho da fonte" onValueChange={handleChange}
+    <Select className="simple-font-size" value={size ?? "default"} disabled={!editor} aria-label="Tamanho da fonte" title="Tamanho da fonte" onValueChange={handleChange}
       options={[
-        { value: "", label: "Tamanho", disabled: true },
         { value: "default", label: "Padrão" },
-        ...[12, 14, 16, 18, 20, 24, 32].map(size => ({ value: `${size}px`, label: String(size) })),
+        ...sizes.map(size => ({ value: `${size}px`, label: String(size) })),
+        ...(customSize ? [{ value: customSize, label: customSize }] : []),
       ]} />
 
   )
@@ -2212,11 +1909,12 @@ const MainToolbarContent = ({
 
 }) => {
 
+  const paragraphActive = useEditorState({ editor, selector: ({ editor }) => editor?.isActive("paragraph") ?? false }) ?? false
+
   return (
 
     <>
 
-      <Spacer />
 
 
 
@@ -2256,19 +1954,8 @@ const MainToolbarContent = ({
 
           aria-label="Texto normal"
 
-          data-active-state={
-
-            editor?.isActive(
-
-              "paragraph"
-
-            )
-
-              ? "on"
-
-              : "off"
-
-          }
+          aria-pressed={paragraphActive}
+          data-active-state={paragraphActive ? "on" : "off"}
 
           disabled={!editor}
 
@@ -2530,7 +2217,7 @@ const MainToolbarContent = ({
 
         <ImageUploadButton
 
-          text="Add"
+          text="Imagem"
 
         />
 
@@ -2538,7 +2225,6 @@ const MainToolbarContent = ({
 
 
 
-      <Spacer />
 
 
 
@@ -2796,10 +2482,12 @@ export function SimpleEditor({
 
           "aria-label":
 
-            "Main content area, start typing to enter text.",
+            "Conteúdo do procedimento",
 
 
 
+          role: "textbox",
+          "aria-multiline": "true",
           class:
 
             "simple-editor",

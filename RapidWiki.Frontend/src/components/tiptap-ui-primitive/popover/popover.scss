@@ -32,33 +32,31 @@
   }
 
   &[data-state="closed"] {
-    animation:
-      fadeOut 150ms cubic-bezier(0.16, 1, 0.3, 1),
-      zoomOut 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: none;
   }
 
   /* Position-based animations */
-  &[data-side="top"],
-  &[data-side="top-start"],
-  &[data-side="top-end"] {
+  &[data-state="open"][data-side="top"],
+  &[data-state="open"][data-side="top-start"],
+  &[data-state="open"][data-side="top-end"] {
     animation: slideFromBottom 150ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  &[data-side="right"],
-  &[data-side="right-start"],
-  &[data-side="right-end"] {
+  &[data-state="open"][data-side="right"],
+  &[data-state="open"][data-side="right-start"],
+  &[data-state="open"][data-side="right-end"] {
     animation: slideFromLeft 150ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  &[data-side="bottom"],
-  &[data-side="bottom-start"],
-  &[data-side="bottom-end"] {
+  &[data-state="open"][data-side="bottom"],
+  &[data-state="open"][data-side="bottom-start"],
+  &[data-state="open"][data-side="bottom-end"] {
     animation: slideFromTop 150ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  &[data-side="left"],
-  &[data-side="left-start"],
-  &[data-side="left-end"] {
+  &[data-state="open"][data-side="left"],
+  &[data-state="open"][data-side="left-start"],
+  &[data-state="open"][data-side="left-end"] {
     animation: slideFromRight 150ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 }

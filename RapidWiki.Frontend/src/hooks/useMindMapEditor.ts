@@ -54,9 +54,9 @@ export function useMindMapEditor(initial: EditableMindMap) {
         },
     });
 
-    function setLocal(update: (current: MindMapData | null) => MindMapData | null) {
+    function setLocal(update: (current: MindMapData | null) => MindMapData | null, group?: string) {
         setKind("editar");
-        setHistory(current => ({ ...current, group: undefined, local: update(current.local) }));
+        setHistory(current => ({ ...current, group, local: update(current.local) }));
     }
 
     const editDocument = useCallback((update: (document: MindMapDocument) => MindMapDocument, group?: string) => {
@@ -184,7 +184,7 @@ export function useMindMapEditor(initial: EditableMindMap) {
     }
 
     return {
-        collaboration, server, local, setLocal, editDocument, endGroup, busy, dirty, error, stale, start, save, discard, remove, reload,
+        collaboration, server, local, generation, setLocal, editDocument, endGroup, busy, dirty, error, stale, start, save, discard, remove, reload,
         canUndo: history.past.length > 0,
         canRedo: history.future.length > 0,
         undo: () => replay(true),

@@ -43,7 +43,8 @@ function CreatePage({ search }: { search: URLSearchParams }) {
             </header>
             {loading && <p role="status" className={styles.state}>Carregando departamentos…</p>}
             {error && <Callout tone="danger" title={error} role="alert"><Button onClick={retry}>Tentar novamente</Button></Callout>}
-            {data && <CreateForm departments={data} origin={origin} onCreated={id => {
+            {data?.length === 0 && <Callout tone="warning" title="Nenhum departamento disponível para criar mapas mentais." />}
+            {!!data?.length && <CreateForm departments={data} origin={origin} onCreated={id => {
                 notify({ type: "success", message: "Rascunho criado com sucesso." });
                 navigate(`/mind-maps/${id}/edit${search.size ? `?${search}` : ""}`, { replace: true });
             }} />}
@@ -97,14 +98,18 @@ function CreateForm({ departments, origin, onCreated }: {
         <form className={styles.form} onSubmit={submit}>
             <fieldset className={styles.formGroup} disabled={busy}>
                 <MindMapFields value={details} departments={departments} onChange={setDetails} />
-                <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} />
-                <Checkbox checked={blank} onChange={event => setBlank(event.target.checked)}>
-                    Começar com canvas em branco
-                </Checkbox>
+                <div className={styles.createSettings}>
+                    <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} />
+                    <Checkbox checked={blank} onChange={event => setBlank(event.target.checked)}>
+                        Começar com canvas em branco
+                    </Checkbox>
+                </div>
                 {error && <Callout tone="danger" title={error} role="alert" />}
-                <Button variant="primary" type="submit" loading={busy}>
-                    <Plus size={16} aria-hidden="true" /> {busy ? "Criando rascunho…" : "Criar rascunho"}
-                </Button>
+                <div className={styles.formActions}>
+                    <Button variant="primary" type="submit" loading={busy}>
+                        <Plus size={16} aria-hidden="true" /> {busy ? "Criando rascunho…" : "Criar rascunho"}
+                    </Button>
+                </div>
             </fieldset>
         </form>
     );

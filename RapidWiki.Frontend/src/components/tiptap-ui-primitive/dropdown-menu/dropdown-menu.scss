@@ -1,14 +1,7 @@
-:root {
-  --tt-dropdown-menu-bg-color: var(--white);
-  --tt-dropdown-menu-text-color: var(--tt-gray-light-a-600);
-  --tt-dropdown-menu-label-color: var(--tt-gray-light-a-800);
-}
-
-:root.dark,
-.dark {
-  --tt-dropdown-menu-bg-color: var(--tt-gray-dark-50);
-  --tt-dropdown-menu-text-color: var(--tt-gray-dark-a-600);
-  --tt-dropdown-menu-label-color: var(--tt-gray-dark-a-800);
+[data-rw-theme] {
+  --tt-dropdown-menu-bg-color: var(--rw-surface);
+  --tt-dropdown-menu-text-color: var(--rw-text);
+  --tt-dropdown-menu-label-color: var(--rw-text-muted);
 }
 
 /* ============================================================
@@ -30,6 +23,7 @@
   overflow-y: auto;
   border-radius: calc(var(--padding) + var(--tt-radius-lg));
   padding: 0.375rem;
+  border: 1px solid var(--rw-border);
   background-color: var(--tt-dropdown-menu-bg-color);
   color: var(--tt-dropdown-menu-text-color);
   box-shadow: var(--tt-shadow-elevated-md);
@@ -71,6 +65,7 @@
   overflow: hidden;
   border-radius: calc(var(--padding) + var(--tt-radius-lg));
   padding: 0.25rem;
+  border: 1px solid var(--rw-border);
   background-color: var(--tt-dropdown-menu-bg-color);
   box-shadow: var(--tt-shadow-elevated-md);
   color: var(--tt-dropdown-menu-text-color);
