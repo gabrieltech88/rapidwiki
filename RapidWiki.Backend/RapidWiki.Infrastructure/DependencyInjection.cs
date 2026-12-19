@@ -1,3 +1,4 @@
+using RapidWiki.Application.Atividades;
 using RapidWiki.Application.Versoes;
 
 using RapidWiki.Application.Avisos;
@@ -81,6 +82,7 @@ public static class DependencyInjection
         services.AddScoped<IImageStorageService, ImageStorageService>();
         services.AddScoped<IImagemProcedimento, ImagemProcedimentoRepository>();
         services.AddScoped<IVersoesPublicadas, VersoesPublicadasRepository>();
+        services.AddScoped<IAtividadesConteudo, AtividadesConteudoRepository>();
 
         services.AddScoped<IProcedurePdfService, ProcedurePdfService>();
         services.AddScoped<IGmudPdfService, GmudPdfService>();

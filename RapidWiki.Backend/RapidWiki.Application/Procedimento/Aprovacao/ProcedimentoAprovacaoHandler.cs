@@ -1,3 +1,4 @@
+using RapidWiki.Application.Atividades;
 using RapidWiki.Application.Avisos;
 using RapidWiki.Application.Versoes;
 using MediatR;
@@ -13,7 +14,7 @@ namespace RapidWiki.Application.ProcedimentoAprovacoes;
 public sealed class ProcedimentoAprovacaoHandler(ICurrentUser usuario, IProcedimentoRepository procedimentos,
     IProcedimentoRascunhoRepository rascunhos, IDepartamentoRepository departamentos,
     IProcedimentoAprovacaoRepository aprovacoes, ICommunicationOutbox outbox, IUnitOfWork unitOfWork, IVersoesPublicadas versoes,
-    IAvisoAutomatico avisos)
+    IAtividadesConteudo atividades, IAvisoAutomatico avisos)
     : IRequestHandler<ConsultarAprovacaoProcedimento, EstadoAprovacaoProcedimento>,
       IRequestHandler<EnviarProcedimento, EstadoAprovacaoProcedimento>,
       IRequestHandler<DecidirAprovacaoProcedimento, EstadoAprovacaoProcedimento>,
@@ -40,6 +41,13 @@ public sealed class ProcedimentoAprovacaoHandler(ICurrentUser usuario, IProcedim
                 submissao.Aprovar(automaticas, gestor.UsuarioId, gestor.RoleId, gestor.Selo, true, agora);
             }
             aprovacoes.Adicionar(submissao);
+            var contexto = ContextoAtividade.De(estado.Procedimento, estado.Rascunho);
+            await atividades.RegistrarAsync(contexto, usuario.Id, AcaoAtividade.EnvioAprovacao, ct,
+                new(AprovacaoId: submissao.Id), ocorridoEm: agora);
+            if (submissao.Aprovacoes.Count > 0)
+                await atividades.RegistrarAsync(contexto, usuario.Id, AcaoAtividade.Aprovacao, ct,
+                    new(AprovacaoId: submissao.Id, Automatica: true, DepartamentosAprovados: submissao.Aprovacoes.Count),
+                    ocorridoEm: agora);
             var pendentes = estado.Departamentos.Select(d => d.Id)
                 .Except(submissao.Aprovacoes.Select(a => a.DepartamentoId)).ToHashSet();
             var destinatarios = estado.Gestores.Values.Where(g => g.Departamentos.Overlaps(pendentes))
@@ -83,6 +91,10 @@ public sealed class ProcedimentoAprovacaoHandler(ICurrentUser usuario, IProcedim
 
             estado.Procedimento.RegistrarAlteracaoDeRevisao();
             submissao.RegistrarDecisao(estado.Procedimento.Versao);
+            await atividades.RegistrarAsync(ContextoAtividade.De(estado.Procedimento, estado.Rascunho), usuario.Id,
+                request.Aprovar ? AcaoAtividade.Aprovacao : AcaoAtividade.Reprovacao, ct,
+                new(AprovacaoId: submissao.Id, Automatica: request.Aprovar ? false : null,
+                    DepartamentosAprovados: request.Aprovar ? pendentes.Length : null), ocorridoEm: agora);
             outbox.Registrar(request.Id, ProcedimentoComunicacao.Decisao,
                 request.Aprovar ? "Aprovação de procedimento registrada" : "Revisão de procedimento reprovada",
                 "Consulte o andamento e o parecer na revisão do procedimento.",
@@ -104,6 +116,8 @@ public sealed class ProcedimentoAprovacaoHandler(ICurrentUser usuario, IProcedim
 
             var procedimento = estado.Procedimento;
             var rascunho = estado.Rascunho;
+            var revisaoId = ContextoAtividade.De(procedimento, rascunho).RevisaoId;
+            var departamentosAnteriores = procedimento.Departamentos.Select(d => d.Id).ToHashSet();
             var jaPublicado = procedimento.Status == StatusProcedimento.Publicado;
             procedimento.Atualizar(rascunho?.Titulo ?? procedimento.Titulo, rascunho?.Descricao ?? procedimento.Descricao,
                 rascunho?.Conteudo ?? procedimento.Conteudo, StatusProcedimento.Publicado, estado.Departamentos, usuario.Id);
@@ -111,6 +125,10 @@ public sealed class ProcedimentoAprovacaoHandler(ICurrentUser usuario, IProcedim
                 rascunhos.Delete(rascunho);
             estado.Submissao?.RegistrarPublicacao(procedimento.AtualizadoEm);
             procedimento.RegistrarPublicacao();
+            var contexto = ContextoAtividade.De(procedimento) with { RevisaoId = revisaoId };
+            await DadosAntesDaEdicao.RegistrarDepartamentosAsync(atividades, contexto, usuario.Id,
+                departamentosAnteriores, ct);
+            await atividades.RegistrarAsync(contexto, usuario.Id, AcaoAtividade.Publicacao, ct, exigeEdicao: false);
             var aprovacao = estado.Submissao is { } rodada
                 ? new AprovacaoDaVersao(rodada.Id, rodada.Versao, rodada.SolicitanteId, rodada.SolicitadoEm,
                     AprovacoesVigentes(estado).Values.Select(d => new DecisaoDaVersao(d.DepartamentoId,

@@ -69,7 +69,7 @@ O módulo usa operações MediatR, escopo por departamento e uma revisão compar
 
 A lista de rascunhos combina procedimentos nunca publicados e revisões pendentes. A versão publicada permanece acessível enquanto houver revisão. O envio cria uma rodada vinculada à versão salva. Um Gestor ativo autorizado aprova de uma vez os departamentos pendentes que representa. Se ele for o autor da revisão que envia, a rodada registra aprovação automática nos departamentos que representa. O Gestor autorizado de um departamento adicionado pode consultar a revisão enviada e decidir pelo seu departamento. O acesso à publicação vigente e às operações de edição continua sujeito ao escopo original. Reprovação exige parecer. Reenvio ou alteração de texto, título, descrição ou departamentos exige uma nova rodada.
 
-A publicação revalida as permissões e os vínculos departamentais vigentes do editor e dos gestores. A alteração de conta, role ou concessões usadas na decisão pode invalidar uma aprovação. Versões e decisões concorrentes são protegidas por transação e controle de concorrência. Solicitação, decisão manual ou automática e publicação geram eventos internos na outbox com autorização de leitura do procedimento. [Contratos de aprovação](api.md#aprovação-de-procedimentos) · [Escopo e hierarquia](authentication.md#acesso-a-conteúdos)
+A publicação revalida as permissões e os vínculos departamentais vigentes do editor e dos gestores. A alteração de conta, role ou concessões usadas na decisão pode invalidar uma aprovação. Versões e decisões concorrentes são protegidas por transação e controle de concorrência. O envio e as decisões geram eventos internos na outbox. A publicação gera uma notificação do aviso automático, que também exige acesso ao procedimento. [Contratos de aprovação](api.md#aprovação-de-procedimentos) · [Escopo e hierarquia](authentication.md#acesso-a-conteúdos)
 
 ## Exportação de procedimentos para PDF
 
@@ -137,3 +137,18 @@ A publicação cria a versão 1. O sistema solicita ciência quando o autor marc
 O acompanhamento usa a coorte publicada como denominador, inclusive para versões anteriores. Visualização e confirmação são contadas por pessoa e versão. A confirmação também registra uma visualização quando ela ainda está ausente. Para avisos sem exigência de ciência, a quantidade de pendências é zero e o percentual de confirmação é nulo.
 
 O IP vem de `HttpContext.Connection.RemoteIpAddress`, após o middleware de forwarded headers quando `PasswordRecovery__TrustLoopbackProxy` habilita a confiança no proxy local. O controller não lê cabeçalhos de IP enviados pelo cliente. O worker limpa IP e User-Agent após 90 dias, com verificação diária. Os horários das interações e os snapshots de versão ficam associados ao aviso publicado. [Persistência](database.md#ciência-e-versões-de-avisos)
+
+## Atividades de conteúdo
+
+Os handlers de procedimentos e mapas mentais adicionam atividades ao mesmo
+`DbContext` que grava a operação. A gravação única também inclui, quando
+aplicável, as decisões. Cada publicação grava o snapshot imutável do conteúdo,
+a atividade de publicação, o aviso automático com ciência obrigatória e o
+evento interno da outbox na mesma transação. Um salvamento sem
+alteração relevante ou uma tentativa rejeitada não acrescenta eventos.
+
+No mapa mental, a linha do tempo registra o salvamento integral quando há
+mudança e registra operações colaborativas quando mudam título, descrição ou
+departamentos. As operações individuais de nós e conexões ficam no fluxo de
+colaboração, e a publicação registra o resultado da revisão.
+[Contrato da API](api.md#atividades-de-conteúdo) · [Persistência](database.md#atividades-de-procedimentos-e-mapas-mentais)

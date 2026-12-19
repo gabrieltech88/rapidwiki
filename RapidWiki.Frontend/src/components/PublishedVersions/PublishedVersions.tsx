@@ -1,6 +1,6 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { useLocation, useSearchParams } from "react-router";
-import { SectionNav } from "@/design-system/SectionNav";
+import { useSearchParams } from "react-router";
+import { ContentActivities, ContentSectionNav } from "@/components/ContentActivities/ContentActivities";
 import { Button } from "@/design-system/Controls";
 import { Callout } from "@/design-system/Feedback";
 import { useMindMapQuery } from "@/hooks/useMindMapQuery";
@@ -15,21 +15,12 @@ export function PublishedVersionTabs({ children, path, renderVersion }: {
     renderVersion: (version: PublishedVersion) => ReactNode;
 }) {
     const [search] = useSearchParams();
-    const { state } = useLocation();
-    const showingVersions = search.get("aba") === "versoes";
-    function sectionUrl(versions: boolean) {
-        const next = new URLSearchParams(search);
-        if (versions) next.set("aba", "versoes");
-        else next.delete("aba");
-        return `?${next}`;
-    }
+    const tab = search.get("aba");
 
     return <>
-        <SectionNav label="Visualização do conteúdo" state={state} sections={[
-            { to: sectionUrl(false), label: "Publicado", current: !showingVersions },
-            { to: sectionUrl(true), label: "Versões", current: showingVersions },
-        ]} />
-        {showingVersions ? <VersionList key={path} path={path} renderVersion={renderVersion} /> : children}
+        <ContentSectionNav label="Visualização do conteúdo" primary="Publicado" showVersions />
+        {tab === "atividades" ? <ContentActivities key={path} path={path} /> :
+            tab === "versoes" ? <VersionList key={path} path={`${path}/versoes`} renderVersion={renderVersion} /> : children}
     </>;
 }
 

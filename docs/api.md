@@ -404,3 +404,25 @@ visibilidade, aprovações e conteúdo da publicação. O detalhe de procediment
 retorna o conteúdo em `conteudo`. O de mapa retorna o documento em `mapa`, com
 os vínculos de procedimento filtrados pelas permissões vigentes. A API exige
 acesso tanto à publicação atual quanto à versão consultada.
+
+### Atividades de conteúdo
+
+`GET /app/v1/procedimento/{id}/atividades` e `GET /app/v1/mapamental/{id}/atividades`
+retornam `itens` com até 20 eventos, do mais recente para o mais antigo.
+Passe o valor de `proximoAntesDe` em `antesDe` para avançar. Um cursor nulo
+indica a última página. Um conteúdo acessível sem eventos retorna a lista vazia.
+
+Cada item contém `id`, `atorId`, `ator`, `ocorridoEm` em UTC, `acao`,
+`revisaoId` quando aplicável, `versao` do conteúdo e `numeroPublicacao` quando
+já existe publicação numerada. O rascunho inicial de procedimento usa o
+identificador do próprio procedimento como `revisaoId`. `metadados` informa,
+conforme a ação, os campos editados, as quantidades de departamentos adicionados
+e removidos, os níveis de visibilidade ou os dados da decisão de aprovação.
+O parecer permanece na API de aprovação.
+
+A API exige permissão de consulta ou de consulta para edição e aplica o
+escopo atual e o escopo registrado no evento. A leitura da publicação inclui os
+eventos públicos. As atividades de rascunhos, decisões e alterações de acesso
+exigem consulta autorizada para edição. O fluxo de aprovação também permite a
+consulta a gestores com acesso à revisão submetida. Um conteúdo indisponível
+retorna 404 e a falta das duas permissões de consulta retorna 403.

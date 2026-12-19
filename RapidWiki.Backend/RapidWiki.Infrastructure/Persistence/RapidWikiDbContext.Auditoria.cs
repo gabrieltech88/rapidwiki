@@ -58,6 +58,9 @@ public partial class RapidWikiDbContext
         var registros = new List<RegistroAuditoriaAdministrativa>();
         foreach (var entry in pendentes)
         {
+            if (entry.Entity is AtividadeConteudo or DepartamentoDaAtividade && entry.State != EntityState.Added)
+                throw new InvalidOperationException("Atividades de conteúdo são imutáveis.");
+
             if (entry.Entity is RegistroAuditoriaAdministrativa && entry.State != EntityState.Added)
                 throw new InvalidOperationException("Registros de auditoria administrativa são imutáveis.");
 

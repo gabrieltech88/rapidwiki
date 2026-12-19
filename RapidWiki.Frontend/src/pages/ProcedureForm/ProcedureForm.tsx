@@ -1,3 +1,5 @@
+import { isActivityTabChange } from "@/routes/activityNavigation";
+import { ContentActivities, ContentSectionNav } from "@/components/ContentActivities/ContentActivities";
 import { ProcedureApproval } from "./ProcedureApproval";
 import { ProcedureContent } from "@/pages/Procedure/ProcedureContent";
 import { ContentVisibilityEditor, InitialVisibility } from "@/components/ContentVisibility/ContentVisibility";
@@ -25,6 +27,7 @@ import {
     Link,
     Navigate,
     useBlocker,
+    type BlockerFunction,
     useNavigate,
     useLocation,
     useParams,
@@ -89,6 +92,8 @@ export function ProcedureForm() {
 function ProcedureFormPage({ procedureId, department }: { procedureId?: string; department: string | null }) {
     const navigate = useNavigate();
     const { state } = useLocation();
+    const [search] = useSearchParams();
+    const showingActivities = !!procedureId && search.get("aba") === "atividades";
     const { theme } = useTheme();
     const [container, setContainer] = useState<HTMLDivElement | null>(null);
     const origin = procedureListBack(state);
@@ -171,8 +176,9 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
         (!procedureId && nivelMinimo !== 0)
     );
 
-    const shouldBlock = useCallback(
-        () => isDirty && !navigatingAfterSave.current,
+    const shouldBlock = useCallback<BlockerFunction>(
+        ({ currentLocation, nextLocation }) => isDirty && !navigatingAfterSave.current &&
+            !isActivityTabChange(currentLocation, nextLocation),
         [isDirty]
     );
     const blocker = useBlocker(shouldBlock);
@@ -441,8 +447,11 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
             <ButtonLink variant="ghost" to={fromDrafts ? back : "/procedures/drafts"}>Voltar aos rascunhos</ButtonLink>
             <h1>{form.title}</h1>
             <p>{form.description}</p>
-            {approval}
-            <ProcedureContent content={form.content} />
+            <ContentSectionNav label="Revisão do procedimento" primary="Revisão" />
+            {showingActivities ? <ContentActivities path={`/procedimento/${procedureId}`} /> : <>
+                {approval}
+                <ProcedureContent content={form.content} />
+            </>}
         </div>;
     }
 
@@ -492,71 +501,75 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                 </Link>
             </header>
 
-            {approval}
+            {procedureId && <ContentSectionNav label="Edição do procedimento" primary="Edição" />}
+            {showingActivities && <ContentActivities path={`/procedimento/${procedureId}`} />}
+            <div hidden={showingActivities} className={styles.editingPanel}>
+                {approval}
 
-            <form
-                className={
-                    styles.form
-                }
-                onSubmit={
-                    handleSubmit
-                }
-            >
-                <div className={styles.formFields} inert={saving} aria-busy={saving}>
-                    <div className={styles.metadata}>
-                        <fieldset className={styles.formSection}>
-                            <legend>Identificação</legend>
-                            <Field id="title" label="Título" required>
-                                {props => <Input {...props} value={form.title} onChange={event => handleChange("title", event.target.value)} />}
-                            </Field>
-                            <Field id="description" label="Descrição" required>
-                                {props => <Textarea {...props} value={form.description} onChange={event => handleChange("description", event.target.value)} />}
-                            </Field>
-                        </fieldset>
+                <form
+                    className={
+                        styles.form
+                    }
+                    onSubmit={
+                        handleSubmit
+                    }
+                >
+                    <div className={styles.formFields} inert={saving} aria-busy={saving}>
+                        <div className={styles.metadata}>
+                            <fieldset className={styles.formSection}>
+                                <legend>Identificação</legend>
+                                <Field id="title" label="Título" required>
+                                    {props => <Input {...props} value={form.title} onChange={event => handleChange("title", event.target.value)} />}
+                                </Field>
+                                <Field id="description" label="Descrição" required>
+                                    {props => <Textarea {...props} value={form.description} onChange={event => handleChange("description", event.target.value)} />}
+                                </Field>
+                            </fieldset>
 
-                        <fieldset className={styles.formSection}>
-                            <legend>Acesso e publicação</legend>
-                            <Field id="procedure-departments" label="Departamentos">
-                                {props => <MultiSelect {...props} value={form.departmentIds} options={departmentOptions}
-                                    placeholder="Selecione um ou mais departamentos" onValueChange={departmentIds => {
-                                        setForm(current => ({ ...current, departmentIds }));
-                                        setError("");
-                                    }} />}
-                            </Field>
-                            <div className={styles.settings}>
-                                {procedureId
-                                    ? <ContentVisibilityEditor kind="procedimentos" id={procedureId} />
-                                    : <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} disabled={saving} />}
-                                {isAdmin && <Field id="status" label="Status">
-                                    {props => <Select {...props} value={form.status} onValueChange={handleStatusChange}
-                                        options={[{ value: 0, label: "Rascunho" }, { value: 1, label: "Publicado" }]} />}
-                                </Field>}
-                            </div>
-                        </fieldset>
-                    </div>
-
-                    <section className={styles.contentSection} aria-labelledby="procedure-content-title">
-                        <h2 id="procedure-content-title">Conteúdo</h2>
-                        <div className={styles.editorWrapper}>
-                            <SimpleEditor
-                                onReady={content => setInitialEditorContent(initial => initial ?? content)}
-                                value={form.content}
-                                onChange={content => handleChange("content", content)}
-                            />
+                            <fieldset className={styles.formSection}>
+                                <legend>Acesso e publicação</legend>
+                                <Field id="procedure-departments" label="Departamentos">
+                                    {props => <MultiSelect {...props} value={form.departmentIds} options={departmentOptions}
+                                        placeholder="Selecione um ou mais departamentos" onValueChange={departmentIds => {
+                                            setForm(current => ({ ...current, departmentIds }));
+                                            setError("");
+                                        }} />}
+                                </Field>
+                                <div className={styles.settings}>
+                                    {procedureId
+                                        ? <ContentVisibilityEditor kind="procedimentos" id={procedureId} />
+                                        : <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} disabled={saving} />}
+                                    {isAdmin && <Field id="status" label="Status">
+                                        {props => <Select {...props} value={form.status} onValueChange={handleStatusChange}
+                                            options={[{ value: 0, label: "Rascunho" }, { value: 1, label: "Publicado" }]} />}
+                                    </Field>}
+                                </div>
+                            </fieldset>
                         </div>
-                    </section>
-                </div>
-                {error && <Callout tone="danger" role="alert" title={error} />}
-                <div className={styles.actions}>
-                    <span className={styles.saveStatus} role="status">
-                        {saving ? "Salvando…" : isDirty ? "Alterações não salvas" : isEditing ? "Alterações salvas" : ""}
-                    </span>
-                    <ButtonLink to={back} state={backState} inert={saving}>Cancelar</ButtonLink>
-                    <Button type="submit" variant="primary" loading={saving} disabled={!savedForm}>
-                        {form.status === 0 ? "Salvar rascunho" : isEditing ? "Publicar alterações" : "Publicar procedimento"}
-                    </Button>
-                </div>
-            </form>
+
+                        <section className={styles.contentSection} aria-labelledby="procedure-content-title">
+                            <h2 id="procedure-content-title">Conteúdo</h2>
+                            <div className={styles.editorWrapper}>
+                                <SimpleEditor
+                                    onReady={content => setInitialEditorContent(initial => initial ?? content)}
+                                    value={form.content}
+                                    onChange={content => handleChange("content", content)}
+                                />
+                            </div>
+                        </section>
+                    </div>
+                    {error && <Callout tone="danger" role="alert" title={error} />}
+                    <div className={styles.actions}>
+                        <span className={styles.saveStatus} role="status">
+                            {saving ? "Salvando…" : isDirty ? "Alterações não salvas" : isEditing ? "Alterações salvas" : ""}
+                        </span>
+                        <ButtonLink to={back} state={backState} inert={saving}>Cancelar</ButtonLink>
+                        <Button type="submit" variant="primary" loading={saving} disabled={!savedForm}>
+                            {form.status === 0 ? "Salvar rascunho" : isEditing ? "Publicar alterações" : "Publicar procedimento"}
+                        </Button>
+                    </div>
+                </form>
+            </div>
 
 
         </div>

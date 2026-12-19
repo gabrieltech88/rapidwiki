@@ -1,0 +1,26 @@
+.panel,
+.timeline {
+    display: grid;
+    gap: var(--rw-space-3);
+}
+
+.timeline {
+    padding: 0;
+    list-style: none;
+}
+
+.timeline li {
+    border-inline-start: 2px solid var(--rw-border);
+    padding-inline-start: var(--rw-space-4);
+    overflow-wrap: anywhere;
+}
+
+.meta {
+    color: var(--rw-text-muted);
+}
+
+.navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--rw-space-2);
+}

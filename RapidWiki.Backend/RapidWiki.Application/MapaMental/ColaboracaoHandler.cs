@@ -1,3 +1,4 @@
+using RapidWiki.Application.Atividades;
 using RapidWiki.Application.Common.Authorization;
 using System.Security.Cryptography;
 using System.Text;
@@ -8,7 +9,7 @@ using RapidWiki.Domain.Entities;
 
 namespace RapidWiki.Application.MapasMentais;
 
-public sealed class ColaboracaoHandler(IMapaMentalRepository repositorio) :
+public sealed class ColaboracaoHandler(IMapaMentalRepository repositorio, IAtividadesConteudo atividades) :
     IRequestHandler<ConsultarSessaoColaborativa, SessaoColaborativa>,
     IRequestHandler<AplicarOperacaoColaborativa, OperacaoPersistida>,
     IRequestHandler<ProjetarAlteracaoColaborativa, EventoColaborativo>
@@ -77,6 +78,10 @@ public sealed class ColaboracaoHandler(IMapaMentalRepository repositorio) :
                 throw MapaMentalException.Invalido("Um ou mais departamentos não existem.");
 
             estado.Mapa.AtualizarRascunho(request.UsuarioId, novo.Titulo, novo.Descricao, conteudo, departamentos, agora);
+            // O documento colaborativo é persistido em operações individuais. Só os dados do mapa entram na linha do tempo.
+            var anteriores = new DadosAntesDaEdicao(atual.Titulo, atual.Descricao, atual.DepartamentosIds.ToHashSet());
+            await anteriores.RegistrarAlteracoesAsync(atividades, ContextoAtividade.De(estado.Mapa, estado.Rascunho),
+                request.UsuarioId, novo.Titulo, novo.Descricao, ct);
         }
 
         repositorio.RegistrarOperacao(new MapaMentalOperacao(request.MapaId, request.RevisaoId, op.Id,

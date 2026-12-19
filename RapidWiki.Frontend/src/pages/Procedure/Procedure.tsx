@@ -120,7 +120,7 @@ export function Procedure() {
                             </>}
                         </div>
                     </header>
-                    {procedure.status === "Publicado" ? <PublishedVersionTabs path={`/procedimento/${procedure.id}/versoes`}
+                    {procedure.status === "Publicado" ? <PublishedVersionTabs path={`/procedimento/${procedure.id}`}
                         renderVersion={version => <ProcedureContent content={version.conteudo} />}>
                         <ProcedureContent content={procedure.content} />
                     </PublishedVersionTabs> : <ProcedureContent content={procedure.content} />}

@@ -167,3 +167,5 @@
 
 .saveStatus { margin-inline-end: auto; color: var(--rw-text-muted); font-size: var(--rw-font-sm); }
 .discardDialog { color: var(--rw-text); background: var(--rw-surface); border-color: var(--rw-border); }
+
+.editingPanel:not([hidden]) { display: contents; }

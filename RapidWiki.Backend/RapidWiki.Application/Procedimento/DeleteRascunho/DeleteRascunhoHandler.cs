@@ -1,7 +1,9 @@
+using RapidWiki.Application.Atividades;
 using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Enums;
+using RapidWiki.Domain.Entities;
 
 namespace RapidWiki.Application.DeleteRascunho;
 
@@ -11,13 +13,15 @@ public class DeleteRascunhoHandler : IRequestHandler<DeleteRascunhoRequest, Guid
     private readonly IProcedimentoRepository _procedimentoRepository;
     private readonly IProcedimentoRascunhoRepository _procedimentoRascunhoRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IAtividadesConteudo _atividades;
 
-    public DeleteRascunhoHandler(ICurrentUser currentUser, IProcedimentoRepository procedimentoRepository, IProcedimentoRascunhoRepository procedimentoRascunhoRepository, IUnitOfWork unitOfWork)
+    public DeleteRascunhoHandler(ICurrentUser currentUser, IProcedimentoRepository procedimentoRepository, IProcedimentoRascunhoRepository procedimentoRascunhoRepository, IUnitOfWork unitOfWork, IAtividadesConteudo atividades)
     {
         _currentUser = currentUser;
         _procedimentoRepository = procedimentoRepository;
         _procedimentoRascunhoRepository = procedimentoRascunhoRepository;
         _unitOfWork = unitOfWork;
+        _atividades = atividades;
     }
 
     public async Task<Guid> Handle(DeleteRascunhoRequest request, CancellationToken cancellationToken)
@@ -34,6 +38,8 @@ public class DeleteRascunhoHandler : IRequestHandler<DeleteRascunhoRequest, Guid
         if (revisao is not null)
         {
             revisao.Procedimento.RegistrarAlteracaoDeRevisao();
+            await _atividades.RegistrarAsync(ContextoAtividade.De(revisao.Procedimento, revisao),
+                acesso.Id, AcaoAtividade.DescarteRevisao, cancellationToken);
             _procedimentoRascunhoRepository.Delete(revisao);
             await _unitOfWork.SaveChangesAsync();
 
@@ -47,6 +53,8 @@ public class DeleteRascunhoHandler : IRequestHandler<DeleteRascunhoRequest, Guid
             throw new KeyNotFoundException("Rascunho não encontrado.");
         }
 
+        await _atividades.RegistrarAsync(ContextoAtividade.De(procedimento), acesso.Id,
+            AcaoAtividade.DescarteRevisao, cancellationToken);
         await _procedimentoRepository.DeleteAsync(procedimento.Id);
         await _unitOfWork.SaveChangesAsync();
 

@@ -1,3 +1,5 @@
+using RapidWiki.Application.Atividades;
+using RapidWiki.Domain.Enums;
 using MediatR;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Entities;
@@ -11,7 +13,7 @@ public sealed record VisibilidadeConteudo(int NivelMinimo, int NivelMaximo, bool
 
 public sealed class VisibilidadeConteudoHandler(ICurrentUser usuario, IProcedimentoRepository procedimentos,
     IProcedimentoRascunhoRepository revisoes, IMapaMentalRepository mapas, IArquivoRepository arquivos,
-    IUnitOfWork unitOfWork) : IRequestHandler<ConsultarVisibilidadeConteudo, VisibilidadeConteudo>
+    IUnitOfWork unitOfWork, IAtividadesConteudo atividades) : IRequestHandler<ConsultarVisibilidadeConteudo, VisibilidadeConteudo>
 {
     public async Task<VisibilidadeConteudo> Handle(ConsultarVisibilidadeConteudo request, CancellationToken ct)
     {
@@ -31,12 +33,31 @@ public sealed class VisibilidadeConteudoHandler(ICurrentUser usuario, IProcedime
 
         if (request.NovoNivel is { } nivel)
         {
+            var anterior = conteudo.NivelMinimo;
+            var restritoPor = conteudo.RestritoPorId;
             acesso.AlterarVisibilidade(conteudo, nivel);
+            if (anterior != nivel && Contexto(conteudo) is { } contexto)
+            {
+                if (anterior > nivel)
+                    contexto = contexto with { NivelMinimo = anterior, RestritoPorId = restritoPor };
+                await atividades.RegistrarAsync(contexto, acesso.Id, AcaoAtividade.AlteracaoVisibilidade, ct,
+                    new(NivelAnterior: anterior, NivelNovo: nivel));
+            }
             await unitOfWork.SaveChangesAsync();
         }
 
         return new(conteudo.NivelMinimo, acesso.Nivel, acesso.PodeAlterarVisibilidade(conteudo));
     }
+
+    private static ContextoAtividade? Contexto(IConteudoDepartamental conteudo) => conteudo switch
+    {
+        Procedimento p when p.Status == StatusProcedimento.Publicado =>
+            ContextoAtividade.De(p, p.Rascunho) with { Departamentos = p.Departamentos },
+        Procedimento p => ContextoAtividade.De(p),
+        MapaMental m when m.VersaoPublicada > 0 => ContextoAtividade.De(m, m.Rascunho) with { Departamentos = m.Departamentos },
+        MapaMental m => ContextoAtividade.De(m, m.Rascunho),
+        _ => null
+    };
 
     private async Task<Procedimento?> ObterProcedimentoAsync(Guid id, ContentAccess acesso, CancellationToken ct)
     {

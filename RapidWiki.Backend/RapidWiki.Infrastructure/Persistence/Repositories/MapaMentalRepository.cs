@@ -16,12 +16,12 @@ public sealed class MapaMentalRepository(RapidWikiDbContext context) : IMapaMent
 
     public Task<MapaMental?> ConsultarParaEdicaoAsync(Guid id, ContentAccess acesso, bool rastrear, CancellationToken ct)
     {
-        var query = Editaveis(acesso).Include(m => m.Autor).Include(m => m.Departamentos)
+        var query = Editaveis(context, acesso).Include(m => m.Autor).Include(m => m.Departamentos)
             .Include(m => m.Rascunho!).ThenInclude(r => r.Departamentos).AsSingleQuery();
         return (rastrear ? query : query.AsNoTracking()).FirstOrDefaultAsync(m => m.Id == id, ct);
     }
 
-    private IQueryable<MapaMental> Editaveis(ContentAccess acesso)
+    internal static IQueryable<MapaMental> Editaveis(RapidWikiDbContext context, ContentAccess acesso)
     {
         var mapas = context.MapasMentais.Editaveis(acesso, exigirDepartamento: false);
         return acesso.Global ? mapas : mapas.Where(m =>
@@ -42,7 +42,7 @@ public sealed class MapaMentalRepository(RapidWikiDbContext context) : IMapaMent
         var offset = (filtro.Page - 1) * pageSize;
         if (filtro.Rascunhos)
         {
-            var mapas = Editaveis(acesso).AsNoTracking().Where(m => m.Rascunho != null);
+            var mapas = Editaveis(context, acesso).AsNoTracking().Where(m => m.Rascunho != null);
 
             if (departamentoId.HasValue)
                 mapas = mapas.Where(m => m.Rascunho!.Departamentos.Any(d => d.Id == departamento));

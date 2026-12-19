@@ -170,3 +170,11 @@ A aba **Versões** das páginas de procedimento e mapa mental apresenta número,
 data e publicador. Ao abrir uma versão, a tela usa os mesmos leitores estáticos
 da publicação atual. A navegação usa `aba=versoes` e preserva os parâmetros
 de origem da página.
+
+### Atividades
+
+Use **Atividades** nas páginas de procedimentos e mapas mentais ou na tela de
+edição e revisão. A aba lista ações por ordem decrescente, com ator e data,
+e oferece navegação entre páginas. A API determina quais eventos o usuário
+pode consultar. O componente usa a navegação, os botões e os avisos do Design
+System.
