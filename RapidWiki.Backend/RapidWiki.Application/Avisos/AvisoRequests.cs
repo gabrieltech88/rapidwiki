@@ -1,6 +1,7 @@
 using MediatR;
 using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.Interfaces;
+using RapidWiki.Domain.Entities;
 
 namespace RapidWiki.Application.Avisos;
 
@@ -50,7 +51,7 @@ public sealed class AvisoHandlers(IAvisoRepository repository, ICurrentUser usua
             string.IsNullOrWhiteSpace(input.Conteudo) || input.Conteudo.Length > 20000 ||
             input.CategoriaId == Guid.Empty || !Enum.IsDefined(input.Prioridade) || input.Versao <= 0 ||
             input.RecursoTipo.HasValue != input.RecursoId.HasValue || input.RecursoId == Guid.Empty ||
-            input.RecursoTipo is { } tipo && !Enum.IsDefined(tipo))
+            input.RecursoTipo is not (null or RecursoAviso.Procedimento or RecursoAviso.Gmud))
             throw new AvisoInvalidoException("Confira o título, o conteúdo, a categoria, a prioridade, o público e o recurso relacionado.");
 
         if (input.Publico.Geral && !acesso.Global)

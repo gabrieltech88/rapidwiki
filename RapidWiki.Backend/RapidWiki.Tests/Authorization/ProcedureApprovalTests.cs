@@ -8,6 +8,7 @@ using RapidWiki.Domain.Entities;
 using RapidWiki.Application.Versoes;
 using RapidWiki.Domain.Enums;
 using RapidWiki.Infrastructure.Communication;
+using RapidWiki.Infrastructure.Avisos;
 using RapidWiki.Tests.Gmuds;
 
 namespace RapidWiki.Tests.Authorization;
@@ -119,7 +120,12 @@ public sealed class ProcedureApprovalTests(GmudMySqlFixture mysql) : IClassFixtu
             var eventos = await db.Set<OutboxEvent>().Where(e => e.ResourceId == id).Select(e => e.ResourceKind).ToListAsync();
             Assert.Equal(2, eventos.Count(e => e == ProcedimentoComunicacao.Solicitacao));
             Assert.Contains(ProcedimentoComunicacao.Decisao, eventos);
-            Assert.Contains(ProcedimentoComunicacao.Publicacao, eventos);
+            Assert.DoesNotContain(ProcedimentoComunicacao.Publicacao, eventos);
+            var aviso = await db.Set<Aviso>().Include(item => item.Destinatarios).SingleAsync(item => item.RecursoId == id);
+            Assert.True(aviso.RequerCiencia);
+            Assert.Contains(aviso.Destinatarios, item => item.UsuarioId == leitor.Id);
+            Assert.Single(await db.Set<OutboxEvent>().Where(e =>
+                e.ResourceId == aviso.Id && e.ResourceKind == AvisoAutomaticoNotificationAccess.Kind).ToListAsync());
         }
         finally
         {

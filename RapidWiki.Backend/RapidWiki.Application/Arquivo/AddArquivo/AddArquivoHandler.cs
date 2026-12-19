@@ -1,3 +1,4 @@
+using RapidWiki.Application.Avisos;
 using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.Interfaces;
@@ -12,19 +13,22 @@ public class AddArquivoHandler : IRequestHandler<AddArquivoRequest, Guid>
     private readonly IDepartamentoRepository _departamentoRepository;
     private readonly IArquivoStorageService _arquivoStorageService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IAvisoAutomatico _avisos;
 
     public AddArquivoHandler(
         ICurrentUser currentUser,
         IArquivoRepository arquivoRepository,
         IDepartamentoRepository departamentoRepository,
         IArquivoStorageService arquivoStorageService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IAvisoAutomatico avisos)
     {
         _currentUser = currentUser;
         _arquivoRepository = arquivoRepository;
         _departamentoRepository = departamentoRepository;
         _arquivoStorageService = arquivoStorageService;
         _unitOfWork = unitOfWork;
+        _avisos = avisos;
     }
 
     public async Task<Guid> Handle(AddArquivoRequest request, CancellationToken cancellationToken)
@@ -87,6 +91,7 @@ public class AddArquivoHandler : IRequestHandler<AddArquivoRequest, Guid>
                 request.Conteudo
             );
 
+            await _avisos.RegistrarAsync(RecursoAviso.Arquivo, arquivo.Id, arquivo, acesso, revisao: false, cancellationToken);
             await _unitOfWork.SaveChangesAsync();
         }
         catch

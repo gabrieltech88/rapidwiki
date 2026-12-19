@@ -95,7 +95,14 @@ public static class DependencyInjection
         services.AddScoped<IProcedimentoAprovacaoRepository, ProcedimentoAprovacaoRepository>();
         services.AddScoped<ICommunicationResourceAccess, ProcedimentoSolicitacaoAccess>();
         services.AddScoped<ICommunicationResourceAccess, ProcedimentoDecisaoAccess>();
-        services.AddScoped<ICommunicationResourceAccess, ProcedimentoPublicacaoAccess>();
+        services.AddScoped<ProcedimentoPublicacaoAccess>();
+        services.AddScoped<MapaPublicadoAccess>();
+        services.AddScoped<ArquivoDisponivelAccess>();
+        services.AddScoped<ICommunicationResourceAccess>(provider => provider.GetRequiredService<ProcedimentoPublicacaoAccess>());
+        services.AddScoped<ICommunicationResourceAccess>(provider => provider.GetRequiredService<MapaPublicadoAccess>());
+        services.AddScoped<ICommunicationResourceAccess>(provider => provider.GetRequiredService<ArquivoDisponivelAccess>());
+        services.AddScoped<ICommunicationResourceAccess, AvisoAutomaticoNotificationAccess>();
+        services.AddScoped<IAvisoAutomatico, AvisoAutomatico>();
         services.AddScoped<IProcedimentoRascunhoRepository, ProcedimentoRascunhoRepository>();
         services.AddScoped<IArquivoRepository, ArquivoRepository>();
         services.AddScoped<IMapaMentalRepository, MapaMentalRepository>();

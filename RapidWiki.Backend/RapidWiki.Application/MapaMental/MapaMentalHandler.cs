@@ -1,3 +1,4 @@
+using RapidWiki.Application.Avisos;
 using RapidWiki.Application.Versoes;
 using MediatR;
 using RapidWiki.Application.Common.Authorization;
@@ -6,7 +7,8 @@ using RapidWiki.Domain.Entities;
 
 namespace RapidWiki.Application.MapasMentais;
 
-public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurrentUser usuario, IVersoesPublicadas versoes) :
+public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurrentUser usuario, IVersoesPublicadas versoes,
+    IAvisoAutomatico avisos) :
     IRequestHandler<CriarMapaMental, MapaMentalEmEdicao>,
     IRequestHandler<ListarMapasMentais, PaginaMapasMentais>,
     IRequestHandler<ConsultarMapaMental, MapaMentalPublicado>,
@@ -105,8 +107,10 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
         var atuais = mapa.VersaoPublicada == 0 ? rascunho.Departamentos : mapa.Departamentos;
         if (!Acesso.PodeAlterarDepartamentos(escopo, atuais, rascunho.Departamentos.Select(d => d.Id)))
             throw MapaMentalException.Proibido();
+        var jaPublicado = mapa.VersaoPublicada > 0;
         mapa.Publicar(DateTime.UtcNow);
         await versoes.RegistrarAsync(new(mapa, usuario.Id), ct);
+        await avisos.RegistrarAsync(RecursoAviso.MapaMental, mapa.Id, mapa, Acesso, jaPublicado, ct);
         await repositorio.SalvarAsync(ct);
         return await ProjetarEdicaoAsync(mapa, ct);
     }
