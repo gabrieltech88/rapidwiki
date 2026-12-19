@@ -1,6 +1,17 @@
 import shapes from "./mind-map-shapes.json";
 import type { CanvasPoint, MindMapConnection, MindMapDocument, MindMapNode, MindMapNodeStyle, MindMapPort } from "@/types/MindMap";
 
+// UUID v4 identifiers are also needed on HTTP origins where randomUUID is unavailable.
+export function createMindMapId(): string {
+    if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+    return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+}
+
 export const mindMapLimits = {
     nodes: 300,
     connections: 900,
@@ -29,7 +40,7 @@ export function mindMapPortPoint(node: MindMapNode, port: MindMapPort): CanvasPo
 export function createMindMapDocument(title: string, blank = false): MindMapDocument {
     if (blank) return { schemaVersion: 2, noCentralId: null, nos: [], conexoes: [] };
     const central: MindMapNode = {
-        id: crypto.randomUUID(), tipo: "central", texto: title,
+        id: createMindMapId(), tipo: "central", texto: title,
         x: 0, y: 0, largura: 220, altura: 92, estilo: "arredondado",
     };
     return { schemaVersion: 1, noCentralId: central.id, nos: [central], conexoes: [] };
@@ -105,7 +116,7 @@ export function canvasCoordinate(value: number) {
 }
 
 export function addCanvasNode(document: MindMapDocument, tool: "central" | "texto" | "nota" | keyof typeof shapeNames,
-    position: CanvasPoint, size?: { width: number; height: number }, id = crypto.randomUUID()): MindMapDocument {
+    position: CanvasPoint, size?: { width: number; height: number }, id = createMindMapId()): MindMapDocument {
     if (document.nos.length >= mindMapLimits.nodes || (tool === "central" && document.noCentralId)) return document;
     const tipo = tool === "central" || tool === "texto" || tool === "nota" ? tool : "forma";
     const locked = tool === "quadrado" || tool === "circulo";

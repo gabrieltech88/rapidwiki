@@ -4,7 +4,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
 import { confirmarCiencia, registrarVisualizacao, erroAviso, excluirAviso, fixarAviso, listarAvisos, obterAviso, publicarAviso } from "@/services/avisoService";
 import { permissoesAviso, prioridadesAviso, type AbaAvisos, type AvisoDetalhe, type AvisoResumo, type PaginaAvisos } from "@/types/Aviso";
-import { ArrowLeft, ChevronRight, Pin, Plus } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronRight, Pin, Plus } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Button, ButtonLink, Field, SearchInput } from "@/design-system/Controls";
 import { Select } from "@/design-system/Selectors";
@@ -30,20 +30,18 @@ function dataAviso(aviso: AvisoResumo) {
     return aviso.publicadoEm ?? aviso.agendadoPara ?? aviso.criadoEm;
 }
 
-function EstadoAviso({ aviso, completo = false }: { aviso: AvisoResumo; completo?: boolean }) {
+function EstadoAviso({ aviso }: { aviso: AvisoResumo }) {
     return <div className={styles.badges}>
-        {(completo || !aviso.publicadoEm) &&
+        {!aviso.publicadoEm &&
             <Badge tone={aviso.publicadoEm ? "success" : aviso.agendadoPara ? "info" : "neutral"}>
                 {aviso.publicadoEm ? "Publicado" : aviso.agendadoPara ? "Agendado" : "Rascunho"}
             </Badge>}
-        {completo && <Badge>{aviso.categoria}</Badge>}
         <Badge tone={aviso.prioridade === "Urgente" ? "danger" : aviso.prioridade === "Importante" ? "warning" : "neutral"}>
             {aviso.prioridade}
         </Badge>
-        {completo && <Badge>{aviso.geral ? "Público geral" : "Público selecionado"}</Badge>}
         {aviso.fixado && <span className={styles.pinned}><Pin size={14} aria-hidden="true" /> Fixado</span>}
         {aviso.cienciaPendente && <Badge tone="warning">Ciência pendente</Badge>}
-        {!completo && aviso.falhaAgendamento && <Badge tone="warning">Falha no agendamento</Badge>}
+        {aviso.falhaAgendamento && <Badge tone="warning">Falha no agendamento</Badge>}
     </div>;
 }
 
@@ -243,46 +241,14 @@ function AvisoLeitura({ id }: { id: string }) {
     }, [id, versaoVisualizada, notify]);
 
     return (
-        <section className={styles.page} data-rw-theme={theme} ref={setContainer}>
-            <ButtonLink variant="ghost" to={origem}><ArrowLeft size={16} aria-hidden="true" />
-                {origem.startsWith("/notifications") ? "Voltar às notificações" : "Voltar ao mural"}
-            </ButtonLink>
-            {!estado && <p role="status">Carregando aviso…</p>}
-            {estado?.erro && <Callout tone="danger" title={estado.erro} role="alert">
-                <Button onClick={() => setTentativa(atual => atual + 1)}>Tentar novamente</Button>
-            </Callout>}
-            {dados && resumo && <>
-                <article className={styles.reading}>
-                    <header className={styles.readingHeader}>
-                        <h1 ref={foco} tabIndex={-1}>{resumo.titulo}</h1>
-                        <div className={styles.envelope}>
-                            <Remetente autor={resumo.autor} />
-                            <span className={styles.subtitle}>
-                                {resumo.agendadoPara && !resumo.publicadoEm ? "Publicação prevista em " : ""}
-                                <time dateTime={dataAviso(resumo)}>{dataLocal(dataAviso(resumo))}</time>
-                                {resumo.publicadoEm && ` · Versão ${resumo.versao}`}
-                            </span>
-                        </div>
-                        <EstadoAviso aviso={resumo} completo />
-                    </header>
-                    <p className={styles.content}>{dados.conteudo}</p>
-                    {dados.recursoPath && <ButtonLink variant="secondary" to={dados.recursoPath}>Abrir recurso relacionado</ButtonLink>}
-                </article>
-                {resumo.falhaAgendamento && <Callout tone="warning" title="Agendamento devolvido a rascunho">
-                    {resumo.falhaAgendamento}
-                </Callout>}
-                {dados.destinatario && resumo.requerCiencia && !resumo.cienciaPendente &&
-                    <Callout tone="success" role="status" title="Ciência confirmada para esta versão." />}
-                {(ocupado || atualizando) && <p role="status">Atualizando aviso…</p>}
-                <div className={styles.actions}>
-                    {resumo.cienciaPendente && can(permissoesAviso.confirmar) && (
-                        <Button variant="primary" disabled={ocupado || !!atualizando}
-                            onClick={() => void executar(() => confirmarCiencia(id, resumo.versao), "Ciência confirmada.")}>
-                            Confirmar ciência
-                        </Button>
-                    )}
+        <section className={`${styles.page} ${styles.readingPage}`} data-rw-theme={theme} ref={setContainer}>
+            <div className={styles.readingActions}>
+                <ButtonLink variant="ghost" to={origem}><ArrowLeft size={16} aria-hidden="true" />
+                    {origem.startsWith("/notifications") ? "Voltar às notificações" : "Voltar ao mural"}
+                </ButtonLink>
+                {dados && resumo && <div className={styles.actions} role="group" aria-label="Ações do aviso">
                     {dados.podeConsultarIndicadores &&
-                        <ButtonLink to={`/avisos/${id}/indicadores`} state={state}>Versões e indicadores</ButtonLink>}
+                        <ButtonLink variant="ghost" to={`/avisos/${id}/indicadores`} state={state}>Versões e indicadores</ButtonLink>}
                     {resumo.podeGerenciar && <>
                         {!ocupado && !atualizando && can(permissoesAviso.atualizar) && (
                             <ButtonLink to={`/avisos/${id}/editar`} state={state}>
@@ -302,7 +268,63 @@ function AvisoLeitura({ id }: { id: string }) {
                         onClick={() => void executar(() => fixarAviso(id, !resumo.fixado), resumo.fixado ? "Aviso desafixado." : "Aviso fixado.")}>
                         {resumo.fixado ? "Desafixar aviso" : "Fixar aviso"}
                     </Button>}
-                </div>
+                </div>}
+            </div>
+            {!estado && <p role="status">Carregando aviso…</p>}
+            {estado?.erro && <Callout tone="danger" title={estado.erro} role="alert">
+                <Button onClick={() => setTentativa(atual => atual + 1)}>Tentar novamente</Button>
+            </Callout>}
+            {dados && resumo && <>
+                <article className={styles.reading} aria-labelledby="aviso-assunto">
+                    <header className={styles.readingHeader}>
+                        <div className={styles.badges}>
+                            <span className={styles.subtitle}>{resumo.categoria}</span>
+                            {resumo.prioridade !== "Normal" && (
+                                <Badge tone={resumo.prioridade === "Urgente" ? "danger" : "warning"}>{resumo.prioridade}</Badge>
+                            )}
+                            {!resumo.publicadoEm && <Badge tone={resumo.agendadoPara ? "info" : "neutral"}>
+                                {resumo.agendadoPara ? "Agendado" : "Rascunho"}
+                            </Badge>}
+                            {resumo.fixado && <span className={styles.pinned}><Pin size={14} aria-hidden="true" /> Fixado</span>}
+                        </div>
+                        <h1 id="aviso-assunto" ref={foco} tabIndex={-1}>{resumo.titulo}</h1>
+                        <div className={styles.envelope}>
+                            <div className={styles.senderDetails}>
+                                <Remetente autor={resumo.autor} />
+                                <p className={styles.subtitle}>Para {resumo.geral ? "todas as contas ativas" : "destinatários selecionados"}</p>
+                            </div>
+                            <p className={styles.subtitle}>
+                                {resumo.agendadoPara && !resumo.publicadoEm ? "Publicação prevista em " : ""}
+                                <time dateTime={dataAviso(resumo)}>{dataLocal(dataAviso(resumo))}</time>
+                                {resumo.publicadoEm && ` · Versão ${resumo.versao}`}
+                            </p>
+                        </div>
+                    </header>
+
+                    {resumo.falhaAgendamento && <Callout tone="warning" title="Agendamento devolvido a rascunho">
+                        {resumo.falhaAgendamento}
+                    </Callout>}
+                    <div className={styles.readingBody}>
+                        <p className={styles.content}>{dados.conteudo}</p>
+                        {dados.recursoPath && <ButtonLink variant="secondary" to={dados.recursoPath}>Abrir recurso relacionado</ButtonLink>}
+                    </div>
+                    {dados.destinatario && resumo.requerCiencia && (
+                        <footer className={styles.receipt}>
+                            {resumo.cienciaPendente
+                                ? <p>Ciência pendente para esta versão.</p>
+                                : <p className={styles.confirmed} role="status">
+                                    <CheckCircle2 size={17} aria-hidden="true" /> Ciência confirmada para esta versão.
+                                </p>}
+                            {resumo.cienciaPendente && can(permissoesAviso.confirmar) && (
+                                <Button variant="primary" disabled={ocupado || !!atualizando}
+                                    onClick={() => void executar(() => confirmarCiencia(id, resumo.versao), "Ciência confirmada.")}>
+                                    Confirmar ciência
+                                </Button>
+                            )}
+                        </footer>
+                    )}
+                </article>
+                {(ocupado || atualizando) && <p role="status" className={styles.subtitle}>Atualizando aviso…</p>}
             </>}
         </section>
     );
