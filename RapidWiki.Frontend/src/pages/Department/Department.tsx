@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
-import { DepartmentSections } from "@/components/DepartmentSections/DepartmentSections";
+import { DepartmentHeader } from "@/components/DepartmentSections/DepartmentSections";
 import { ProcedureItem } from "@/components/ProcedureItem/ProcedureItem";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Button, Field, Input } from "@/design-system/Controls";
+import { Button, Field, SearchInput } from "@/design-system/Controls";
 import { Pagination } from "@/design-system/DataTable";
 import { Callout, EmptyState } from "@/design-system/Feedback";
 import { listPage, withListPage } from "@/routes/contentNavigation";
@@ -68,14 +68,13 @@ export function Department() {
             {department?.id !== departmentId ? <p role="status">Carregando departamento…</p>
                 : !department.data ? <Callout tone="danger" role="alert" title="Departamento indisponível." />
                 : <>
-                    <header><h1>{department.data.name}</h1></header>
-                    <DepartmentSections departmentId={departmentId} active="procedures" />
+                    <DepartmentHeader departmentId={departmentId} name={department.data.name} active="procedures" />
                     <section className={styles.section} aria-labelledby="department-procedures">
                         <div className={styles.toolbar}>
                             <h2 id="department-procedures">Procedimentos</h2>
                             <div role="search" aria-label="Procedimentos do departamento">
                                 <Field label="Buscar procedimentos">
-                                    {props => <Input {...props} type="search" value={search}
+                                    {props => <SearchInput {...props} value={search}
                                         onChange={event => changeSearch(event.target.value)} />}
                                 </Field>
                             </div>

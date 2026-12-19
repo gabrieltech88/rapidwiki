@@ -1,12 +1,12 @@
+import { MultiSelect } from "@/design-system/Selectors";
 import { InitialVisibility } from "@/components/ContentVisibility/ContentVisibility";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Badge, Callout } from "@/design-system/Feedback";
-import { Button, ButtonLink } from "@/design-system/Controls";
+import { Button, ButtonLink, Field } from "@/design-system/Controls";
 import { useToast } from "@/contexts/ToastContext";
 import { getOperationError } from "@/api/operationError";
 import {
     ArrowLeft,
-    Check,
     FileText,
     LoaderCircle,
     Upload,
@@ -244,29 +244,6 @@ export function ArquivoForm() {
             event.dataTransfer.files?.[0] ??
                 null
         );
-    }
-
-
-    function handleDepartmentToggle(
-        selectedId: string
-    ) {
-        setSelectedDepartmentIds(
-            (current) =>
-                current.includes(
-                    selectedId
-                )
-                    ? current.filter(
-                          (id) =>
-                              id !==
-                              selectedId
-                      )
-                    : [
-                          ...current,
-                          selectedId,
-                      ]
-        );
-
-        setError("");
     }
 
 
@@ -610,61 +587,11 @@ export function ArquivoForm() {
                         </Badge>
                     </div>
 
-                    <div
-                        className={
-                            styles.departmentGrid
-                        }
-                    >
-                        {departments.map(
-                            (
-                                department
-                            ) => {
-                                const selected =
-                                    selectedDepartmentIds.includes(
-                                        department.id
-                                    );
-
-                                return (
-                                    <Button
-                                        aria-pressed={selected}
-                                        disabled={saving}
-                                        key={
-                                            department.id
-                                        }
-                                        type="button"
-                                        className={`${styles.departmentOption} ${
-                                            selected
-                                                ? styles.departmentOptionSelected
-                                                : ""
-                                        }`}
-                                        onClick={() =>
-                                            handleDepartmentToggle(
-                                                department.id
-                                            )
-                                        }
-                                    >
-                                        <span
-                                            className={
-                                                styles.checkbox
-                                            }
-                                        >
-                                            {selected && (
-                                                <Check
-                                                    size={14}
-                                                />
-                                            )}
-                                        </span>
-
-                                        <span>
-                                            {
-                                                department.name
-                                            }
-                                        </span>
-                                    </Button>
-                                );
-                            }
-                        )}
-                    </div>
+                    <Field label="Departamentos com acesso">
+                        {props => <MultiSelect {...props} value={selectedDepartmentIds} disabled={saving}
+                            options={departments.map(item => ({ value: item.id, label: item.name }))}
+                            onValueChange={ids => { setSelectedDepartmentIds(ids); setError(""); }} />}
+                    </Field>
                 </section>
 
                 {error && <Callout tone="danger" role="alert" title={error} />}

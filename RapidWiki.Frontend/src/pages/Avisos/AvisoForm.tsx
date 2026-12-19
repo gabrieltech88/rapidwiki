@@ -7,7 +7,8 @@ import { permissoesAviso, prioridadesAviso, type AvisoDetalhe, type AvisoInput, 
 import { PublicoAvisoFields } from "./PublicoAvisoFields";
 import { ArrowLeft } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Button, ButtonLink, Checkbox, Input, Select, Textarea } from "@/design-system/Controls";
+import { Button, ButtonLink, Checkbox, Input, Textarea } from "@/design-system/Controls";
+import { Select } from "@/design-system/Selectors";
 import { Callout } from "@/design-system/Feedback";
 import { avisoOrigem } from "./avisoNavigation";
 import { RecursoAvisoFields } from "./RecursoAvisoFields";
@@ -152,22 +153,23 @@ function EditorAviso({ id, detalhe, opcoes, admin }: { id?: string; detalhe?: Av
                     <div className={styles.field}>
                         <label htmlFor="aviso-categoria">Categoria</label>
                         <Select id="aviso-categoria" value={input.categoriaId} disabled={publicado} required
-                            onChange={event => atualizar("categoriaId", event.target.value)}>
-                            <option value="">Selecione</option>
-                            {detalhe && !opcoes.categorias.some(item => item.id === detalhe.resumo.categoriaId) &&
-                                <option value={detalhe.resumo.categoriaId}>{detalhe.resumo.categoria} (inativa)</option>}
-                            {opcoes.categorias.map(item => <option value={item.id} key={item.id}>{item.nome}</option>)}
-                        </Select>
+                            onValueChange={choice => atualizar("categoriaId", choice)}
+                            options={[
+                                { value: "", label: "Selecione" },
+                                ...(detalhe && !opcoes.categorias.some(item => item.id === detalhe.resumo.categoriaId) ? [{ value: detalhe.resumo.categoriaId, label: `${detalhe.resumo.categoria} (inativa)` }] : []),
+                                ...opcoes.categorias.map(item => ({ value: item.id, label: item.nome })),
+                            ]} />
                     </div>
                     <div className={styles.field}>
                         <label htmlFor="aviso-prioridade">Prioridade</label>
                         <Select id="aviso-prioridade" value={input.prioridade}
-                            onChange={event => {
-                                const valor = prioridadesAviso.find(item => item === event.target.value);
+                            onValueChange={choice => {
+                                const valor = prioridadesAviso.find(item => item === choice);
                                 if (valor) atualizar("prioridade", valor);
-                            }}>
-                            {prioridadesAviso.map(item => <option key={item}>{item}</option>)}
-                        </Select>
+                            }}
+                            options={[
+                                ...prioridadesAviso.map(item => ({ value: item, label: item })),
+                            ]} />
                     </div>
                 </div>
                 <div className={styles.field}>
@@ -180,14 +182,15 @@ function EditorAviso({ id, detalhe, opcoes, admin }: { id?: string; detalhe?: Av
                 <legend>Recurso relacionado</legend>
                 <div className={styles.field}>
                     <label htmlFor="aviso-recurso">Tipo de recurso relacionado</label>
-                    <Select id="aviso-recurso" value={input.recursoTipo ?? ""} onChange={event => {
-                        const valor = event.target.value;
+                    <Select id="aviso-recurso" value={input.recursoTipo ?? ""} onValueChange={choice => {
+                        const valor = choice;
                         setInput(atual => ({ ...atual, recursoTipo: valor === "Procedimento" || valor === "Gmud" ? valor : null, recursoId: null }));
-                    }}>
-                        <option value="">Nenhum</option>
-                        <option value="Procedimento">Procedimento publicado</option>
-                        <option value="Gmud">GMUD</option>
-                    </Select>
+                    }}
+                        options={[
+                            { value: "", label: "Nenhum" },
+                            { value: "Procedimento", label: "Procedimento publicado" },
+                            { value: "Gmud", label: "GMUD" },
+                        ]} />
                 </div>
                 {input.recursoTipo && <RecursoAvisoFields key={input.recursoTipo} tipo={input.recursoTipo}
                     idInicial={id && inicial.recursoTipo === input.recursoTipo ? inicial.recursoId ?? undefined : undefined}

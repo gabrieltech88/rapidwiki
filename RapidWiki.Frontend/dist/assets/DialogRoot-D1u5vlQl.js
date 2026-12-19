@@ -1,1 +1,0 @@
-import{S as e}from"./useScrollLock-B6HOn5YZ.js";import{n as t}from"./DialogTitle-C0b0RA7X.js";var n=e(function(e){return t(`dialog`,e)});export{n as t};

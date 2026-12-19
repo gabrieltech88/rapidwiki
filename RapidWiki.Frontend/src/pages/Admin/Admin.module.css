@@ -21,7 +21,7 @@
 .categoryRow { display: flex; align-items: center; flex-wrap: wrap; gap: var(--rw-space-3); }
 .categoryRow svg { vertical-align: middle; }
 .categoryRow [aria-pressed="true"] { background: var(--rw-selected); }
-.stack, .panel, .form, .formFields, .label, .passwordField, .departmentSelector { display: grid; gap: var(--rw-space-2); min-width: 0; }
+.stack, .panel, .form, .formFields, .label, .passwordField { display: grid; gap: var(--rw-space-2); min-width: 0; }
 .panel, .form, .formFields { gap: var(--rw-space-3); }
 .formFields { margin: 0; padding: 0; border: none; }
 .form > label, .label { font-size: var(--rw-font-sm); font-weight: 600; }
@@ -34,7 +34,6 @@
 .passwordRequirements li { display: flex; align-items: center; gap: var(--rw-space-2); }
 .passwordRequirements [data-met="true"] { color: var(--rw-success); }
 .fieldError { color: var(--rw-danger); font-size: var(--rw-font-sm); overflow-wrap: anywhere; }
-.checkboxGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
 .permissionList { border: 0; padding: 0; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .permissionList label { border-bottom: 1px solid var(--rw-border); }
 .roleLayout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: var(--rw-space-4); align-items: start; }

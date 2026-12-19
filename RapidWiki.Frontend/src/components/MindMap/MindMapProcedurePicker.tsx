@@ -1,3 +1,4 @@
+import { Select } from "@/design-system/Selectors";
 import { ChevronLeft, ChevronRight, FileText, Search, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -59,13 +60,14 @@ export function MindMapProcedurePicker({ selectedId, onSelect, onDismiss }: {
                 <button type="submit"><Search size={16} /> Buscar</button>
             </form>
             <label className={styles.field}>Departamento
-                <select value={department} onChange={event => {
-                    setDepartment(event.target.value);
+                <Select value={department} onValueChange={choice => {
+                    setDepartment(choice);
                     setPage(1);
-                }}>
-                    <option value="">Todos os departamentos acessíveis</option>
-                    {departments.data?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-                </select>
+                }}
+                    options={[
+                        { value: "", label: "Todos os departamentos acessíveis" },
+                        ...(departments.data?.map(item => ({ value: item.id, label: item.name })) ?? []),
+                    ]} />
             </label>
             {departments.error && <button type="button" onClick={departments.retry}>Recarregar departamentos</button>}
             <div className={styles.results}>

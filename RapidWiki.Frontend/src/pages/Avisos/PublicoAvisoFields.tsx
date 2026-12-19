@@ -1,3 +1,4 @@
+import { MultiSelect } from "@/design-system/Selectors";
 import { useState } from "react";
 import type { OpcaoAviso, OpcoesAviso, PublicoAviso } from "@/types/Aviso";
 import { fontesDestinatario } from "./fontesDestinatario";
@@ -17,13 +18,10 @@ function GrupoPublico({ label, opcoes, ids, onChange }: {
     onChange: (ids: string[]) => void;
 }) {
     return (
-        <fieldset className={styles.group}>
-            <legend>{label} ({ids.length})</legend>
-            {opcoes.length ? <div className={styles.options}>
-                {opcoes.map(item => <Checkbox key={item.id} checked={ids.includes(item.id)}
-                    onChange={event => onChange(marcar(ids, item.id, event.target.checked))}>{item.nome}</Checkbox>)}
-            </div> : <p className={styles.hint}>Nenhuma opção disponível.</p>}
-        </fieldset>
+        <Field label={`${label} (${ids.length})`}>
+            {props => <MultiSelect {...props} value={ids} onValueChange={onChange}
+                options={opcoes.map(item => ({ value: item.id, label: item.nome }))} />}
+        </Field>
     );
 }
 

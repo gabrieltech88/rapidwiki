@@ -1,3 +1,4 @@
+import { Select } from "@/design-system/Selectors";
 import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Copy, X } from "lucide-react";
 import { shapeNames, stickyColors } from "@/lib/mind-map-document";
 import type { MindMapAppearance, MindMapConnection, MindMapNode } from "@/types/MindMap";
@@ -11,9 +12,10 @@ const routes = {
 function Choice<T extends string>({ label, value, options, onChange }: {
     label: string; value: T; options: Record<T, string>; onChange: (value: T) => void;
 }) {
-    return <label>{label}<select value={value} onChange={event => onChange(event.target.value as T)}>
-        {Object.entries(options).map(([key, name]) => <option key={key} value={key}>{String(name)}</option>)}
-    </select></label>;
+    return <label>{label}<Select value={value} onValueChange={choice => onChange(choice as T)}
+        options={[
+            ...Object.entries(options).map(([key, name]) => ({ value: key, label: String(name) })),
+        ]} /></label>;
 }
 function Measure({ label, value, min, max, step = 1, onChange }: {
     label: string; value: number; min: number; max: number; step?: number; onChange: (value: number) => void;

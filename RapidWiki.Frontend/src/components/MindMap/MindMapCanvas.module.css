@@ -63,7 +63,7 @@
 
 .iconButton:hover { background: var(--color-hover); }
 .iconButton[aria-pressed="true"] { background: var(--color-primary-soft); color: var(--map-cross-edge); }
-.iconButton:focus-visible, .textButton:focus-visible, .inspector :is(textarea, select, input):focus-visible {
+.iconButton:focus-visible, .textButton:focus-visible, .inspector :is(textarea, input):focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
 }
@@ -234,7 +234,7 @@
 .inspectorHeader h2 { font-size: .875rem; margin: 0; }
 .inspectorHeader button { min-width: 30px; min-height: 30px; }
 .inspector label { display: grid; gap: 4px; font-size: .8125rem; font-weight: 600; }
-.inspector :is(textarea, select) {
+.inspector textarea {
     width: 100%;
     padding: 6px 8px;
     color: var(--color-text-primary);
@@ -359,9 +359,9 @@
 .insertGhost { position: absolute; pointer-events: none; z-index: 2200000; }
 .insertGhost svg { width: 100%; height: 100%; overflow: visible; }
 
-.layoutControl {position:relative;display:grid;place-items:center;min-height:33px;width:34px;border-radius:var(--radius-md);color:var(--color-text-primary)}
-.layoutControl:hover,.layoutControl:focus-within {background:var(--color-hover)}
-.layoutControl:has(select:focus-visible) {outline:2px solid var(--color-primary);outline-offset:2px}
-.layoutControl:has(select:disabled) {opacity:.45}
-.layoutControl select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.layoutControl select:disabled {cursor:default}
+.layoutControl {
+    width: auto;
+    min-height: 2rem;
+    padding-block: 0;
+    font-size: var(--rw-font-sm);
+}

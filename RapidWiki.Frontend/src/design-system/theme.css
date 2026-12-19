@@ -78,6 +78,9 @@
     font-family: var(--rw-font-body);
     line-height: var(--rw-line-body);
     color: var(--rw-text);
+}
+
+[data-rw-canvas] {
     background: var(--rw-canvas);
 }
 

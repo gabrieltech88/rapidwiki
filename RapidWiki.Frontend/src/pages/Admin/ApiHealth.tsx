@@ -3,7 +3,8 @@ import { Navigate, useLocation, useSearchParams } from "react-router";
 import { isAxiosError } from "axios";
 import { getOperationError } from "@/api/operationError";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Button, ButtonLink, Field, Input, Select } from "@/design-system/Controls";
+import { Button, ButtonLink, Field, Input } from "@/design-system/Controls";
+import { Select } from "@/design-system/Selectors";
 import { DataTable } from "@/design-system/DataTable";
 import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
 import { healthForPeriod } from "./healthPeriod";
@@ -236,9 +237,10 @@ function Endpoints({ endpoints }: { endpoints: EndpointHealth[] }) {
             {endpoints.length > 0 && <div className={adminStyles.toolbar}>
                 <Field label="Buscar método ou rota">{props => <Input {...props} type="search" value={search}
                     onChange={event => update("rota", event.target.value)} />}</Field>
-                <Field label="Ordenar por">{props => <Select {...props} value={key} onChange={event => update("ordenar", event.target.value)}>
-                    {Object.entries(sortOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </Select>}</Field>
+                <Field label="Ordenar por">{props => <Select {...props} value={key} onValueChange={choice => update("ordenar", choice)}
+                    options={[
+                        ...Object.entries(sortOptions).map(([value, label]) => ({ value: value, label: label })),
+                    ]} />}</Field>
             </div>}
             {sorted.length === 0 ? <EmptyState title="Nenhum endpoint encontrado"
                 description={endpoints.length ? "Experimente outro método ou rota." : "Ainda não há tráfego no período selecionado."} /> : (
@@ -354,20 +356,18 @@ export function ApiHealth() {
                     <h1>Saúde da API</h1>
                     <p>Atualização a cada 30 s. O histórico em memória é perdido ao reiniciar a API.</p>
                 </div>
-                <Field label="Período">{props => <Select {...props} value={hours} onChange={event => {
-                    const value = event.currentTarget.value;
-                    // Keep the visible selection aligned with the rendered snapshot until routing commits.
-                    event.currentTarget.value = String(hours);
+                <Field label="Período">{props => <Select {...props} value={hours} onValueChange={choice => {
                     setParams(previous => {
                         const next = new URLSearchParams(previous);
-                        if (value === "24") next.set("horas", "24");
+                        if (choice === "24") next.set("horas", "24");
                         else next.delete("horas");
                         return next;
                     }, { state });
-                }}>
-                    <option value={1}>Última hora</option>
-                    <option value={24}>Últimas 24 horas</option>
-                </Select>}</Field>
+                }}
+                    options={[
+                        { value: 1, label: "Última hora" },
+                        { value: 24, label: "Últimas 24 horas" },
+                    ]} />}</Field>
             </header>
             <HealthWindowContent key={hours} hours={hours} />
         </div>

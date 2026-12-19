@@ -1,8 +1,6 @@
 .page { display: grid; gap: var(--rw-space-3); max-width: 76rem; margin-inline: auto; min-width: 0; }
-.header, .search, .actions, .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rw-space-2); }
-.header { justify-content: space-between; }
-.header p, .count, .departments { margin: 0; color: var(--rw-text-muted); }
-.header h1 { margin: 0; font: 700 var(--rw-font-display)/var(--rw-line-heading) var(--rw-font-heading); }
+.search, .actions, .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rw-space-2); }
+.count, .departments { margin: 0; color: var(--rw-text-muted); }
 .search { align-items: end; }
 .search > div { flex: 0 1 24rem; }
 .count, .meta, .departments { font-size: var(--rw-font-sm); }

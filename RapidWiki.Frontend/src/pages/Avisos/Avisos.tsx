@@ -4,9 +4,11 @@ import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
 import { confirmarCiencia, registrarVisualizacao, erroAviso, excluirAviso, fixarAviso, listarAvisos, obterAviso, publicarAviso } from "@/services/avisoService";
 import { permissoesAviso, prioridadesAviso, type AbaAvisos, type AvisoDetalhe, type AvisoResumo, type PaginaAvisos } from "@/types/Aviso";
-import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
+import { ArrowLeft, ChevronRight, Pin, Plus } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Button, ButtonLink, Field, Input, Select } from "@/design-system/Controls";
+import { Button, ButtonLink, Field, SearchInput } from "@/design-system/Controls";
+import { Select } from "@/design-system/Selectors";
+import { SectionNav } from "@/design-system/SectionNav";
 import { Pagination } from "@/design-system/DataTable";
 import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
 import { ConfirmDialog } from "@/design-system/Overlays";
@@ -24,27 +26,33 @@ function dataLocal(iso: string) {
     return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
 
-function Metadados({ aviso }: { aviso: AvisoResumo }) {
-    return <>
-        <div className={styles.badges}>
+function dataAviso(aviso: AvisoResumo) {
+    return aviso.publicadoEm ?? aviso.agendadoPara ?? aviso.criadoEm;
+}
+
+function EstadoAviso({ aviso, completo = false }: { aviso: AvisoResumo; completo?: boolean }) {
+    return <div className={styles.badges}>
+        {(completo || !aviso.publicadoEm) &&
             <Badge tone={aviso.publicadoEm ? "success" : aviso.agendadoPara ? "info" : "neutral"}>
                 {aviso.publicadoEm ? "Publicado" : aviso.agendadoPara ? "Agendado" : "Rascunho"}
-            </Badge>
-            <Badge>{aviso.categoria}</Badge>
-            <Badge tone={aviso.prioridade === "Urgente" ? "danger" : aviso.prioridade === "Importante" ? "warning" : "neutral"}>
-                {aviso.prioridade}
-            </Badge>
-            <Badge>{aviso.geral ? "Público geral" : "Público selecionado"}</Badge>
-            {aviso.fixado && <Badge tone="info">Fixado</Badge>}
-            {aviso.cienciaPendente && <Badge tone="warning">Ciência pendente</Badge>}
-        </div>
-        <p className={styles.subtitle}>{aviso.autor} · {aviso.agendadoPara && !aviso.publicadoEm ? "Publicação prevista em " : ""}
-            {dataLocal(aviso.publicadoEm ?? aviso.agendadoPara ?? aviso.criadoEm)}
-        </p>
-        {aviso.falhaAgendamento && <Callout tone="warning" title="Agendamento devolvido a rascunho">
-            {aviso.falhaAgendamento}
-        </Callout>}
-    </>;
+            </Badge>}
+        {completo && <Badge>{aviso.categoria}</Badge>}
+        <Badge tone={aviso.prioridade === "Urgente" ? "danger" : aviso.prioridade === "Importante" ? "warning" : "neutral"}>
+            {aviso.prioridade}
+        </Badge>
+        {completo && <Badge>{aviso.geral ? "Público geral" : "Público selecionado"}</Badge>}
+        {aviso.fixado && <span className={styles.pinned}><Pin size={14} aria-hidden="true" /> Fixado</span>}
+        {aviso.cienciaPendente && <Badge tone="warning">Ciência pendente</Badge>}
+        {!completo && aviso.falhaAgendamento && <Badge tone="warning">Falha no agendamento</Badge>}
+    </div>;
+}
+
+function Remetente({ autor }: { autor: string }) {
+    const iniciais = autor.trim().split(/\s+/).slice(0, 2).map(nome => nome[0]).join("").toLocaleUpperCase("pt-BR");
+    return <span className={styles.sender}>
+        <span className={styles.avatar} aria-hidden="true">{iniciais || "?"}</span>
+        <span>{autor}</span>
+    </span>;
 }
 
 export function Avisos() {
@@ -101,15 +109,12 @@ export function Avisos() {
                 <h1 id="titulo-mural">Mural de avisos</h1>
                 {podeCriar && <ButtonLink variant="primary" to="/avisos/novo" state={origem}><Plus size={17} aria-hidden="true" /> Novo aviso</ButtonLink>}
             </header>
-            <nav className={styles.tabs} aria-label="Seções do mural">
-                {abas.filter(item => podeGerenciar || item.id !== "Gerenciar").map(item => {
-                    const destino = new URLSearchParams(params);
-                    if (aba !== item.id) destino.delete("pagina");
-                    destino.set("aba", item.id);
-                    return <ButtonLink key={item.id} aria-current={aba === item.id ? "page" : undefined}
-                        variant={aba === item.id ? "secondary" : "ghost"} to={`/avisos?${destino}`}>{item.texto}</ButtonLink>;
-                })}
-            </nav>
+            <SectionNav label="Seções do mural" sections={abas.filter(item => podeGerenciar || item.id !== "Gerenciar").map(item => {
+                const destino = new URLSearchParams(params);
+                if (aba !== item.id) destino.delete("pagina");
+                destino.set("aba", item.id);
+                return { to: `/avisos?${destino}`, label: item.texto, current: aba === item.id };
+            })} />
             <form className={styles.filters} role="search" aria-label="Avisos" onSubmit={event => {
                 event.preventDefault();
                 const valor = String(new FormData(event.currentTarget).get("busca") ?? "").trim();
@@ -117,21 +122,23 @@ export function Avisos() {
                 filtro("busca", valor);
             }}>
                 <Field label="Buscar avisos">
-                    {props => <Input {...props} name="busca" type="search" maxLength={200}
+                    {props => <SearchInput {...props} name="busca" maxLength={200}
                         value={rascunhoBusca.busca === busca ? rascunhoBusca.texto : busca}
                         onChange={event => setRascunhoBusca({ busca, texto: event.target.value })} />}
                 </Field>
                 <Field label="Categoria">
-                    {props => <Select {...props} value={categoria} onChange={event => filtro("categoriaId", event.target.value)}>
-                        <option value="">Todas</option>
-                        {resultado?.dados?.categorias.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
-                    </Select>}
+                    {props => <Select {...props} value={categoria} onValueChange={choice => filtro("categoriaId", choice)}
+                        options={[
+                            { value: "", label: "Todas" },
+                            ...(resultado?.dados?.categorias.map(item => ({ value: item.id, label: item.nome })) ?? []),
+                        ]} />}
                 </Field>
                 <Field label="Prioridade">
-                    {props => <Select {...props} value={prioridade} onChange={event => filtro("prioridade", event.target.value)}>
-                        <option value="">Todas</option>
-                        {prioridadesAviso.map(item => <option key={item}>{item}</option>)}
-                    </Select>}
+                    {props => <Select {...props} value={prioridade} onValueChange={choice => filtro("prioridade", choice)}
+                        options={[
+                            { value: "", label: "Todas" },
+                            ...prioridadesAviso.map(item => ({ value: item, label: item })),
+                        ]} />}
                 </Field>
                 <Button type="submit">Buscar</Button>
                 {(busca || categoria || prioridade) && <Button variant="ghost" onClick={() => {
@@ -145,14 +152,22 @@ export function Avisos() {
             </Callout>}
             {estado?.dados?.itens.length === 0 && <EmptyState title="Nenhum aviso encontrado"
                 description={aba === "Pendentes" ? "As versões que aguardam sua ciência aparecem aqui." : "Ajuste os filtros ou consulte outra seção do mural."} />}
-            <div className={styles.list}>
-                {estado?.dados?.itens.map(item => (
-                    <article key={item.id} className={styles.section}>
-                        <h2><Link to={`/avisos/${item.id}`} state={origem}>{item.titulo} <ArrowRight size={16} aria-hidden="true" /></Link></h2>
-                        <Metadados aviso={item} />
-                    </article>
+            {!!estado?.dados?.itens.length && <ul className={styles.inbox} aria-label="Avisos">
+                {estado.dados.itens.map(item => (
+                    <li key={item.id}>
+                        <Link className={styles.message} to={`/avisos/${item.id}`} state={origem}>
+                            <Remetente autor={item.autor} />
+                            <span className={styles.messageText}>
+                                <strong>{item.titulo}</strong>
+                                <span className={styles.preview}>{item.previa?.trim() || item.categoria}</span>
+                            </span>
+                            <time className={styles.date} dateTime={dataAviso(item)}>{dataLocal(dataAviso(item))}</time>
+                            <EstadoAviso aviso={item} />
+                            <ChevronRight size={16} className={styles.openIcon} aria-hidden="true" />
+                        </Link>
+                    </li>
                 ))}
-            </div>
+            </ul>}
             {(pagina > 1 || estado?.dados?.temProxima) && <Pagination page={pagina} hasNext={estado?.dados?.temProxima}
                 label="Páginas do mural" onChange={valor => filtro("pagina", valor === 1 ? "" : String(valor))} />}
         </section>
@@ -237,13 +252,27 @@ function AvisoLeitura({ id }: { id: string }) {
                 <Button onClick={() => setTentativa(atual => atual + 1)}>Tentar novamente</Button>
             </Callout>}
             {dados && resumo && <>
-                <header><h1 ref={foco} tabIndex={-1}>{resumo.titulo}</h1></header>
-                <Metadados aviso={resumo} />
-                {resumo.publicadoEm && <p className={styles.subtitle}>Versão {resumo.versao}</p>}
-                <article className={styles.panel}><p className={styles.content}>{dados.conteudo}</p></article>
+                <article className={styles.reading}>
+                    <header className={styles.readingHeader}>
+                        <h1 ref={foco} tabIndex={-1}>{resumo.titulo}</h1>
+                        <div className={styles.envelope}>
+                            <Remetente autor={resumo.autor} />
+                            <span className={styles.subtitle}>
+                                {resumo.agendadoPara && !resumo.publicadoEm ? "Publicação prevista em " : ""}
+                                <time dateTime={dataAviso(resumo)}>{dataLocal(dataAviso(resumo))}</time>
+                                {resumo.publicadoEm && ` · Versão ${resumo.versao}`}
+                            </span>
+                        </div>
+                        <EstadoAviso aviso={resumo} completo />
+                    </header>
+                    <p className={styles.content}>{dados.conteudo}</p>
+                    {dados.recursoPath && <ButtonLink variant="secondary" to={dados.recursoPath}>Abrir recurso relacionado</ButtonLink>}
+                </article>
+                {resumo.falhaAgendamento && <Callout tone="warning" title="Agendamento devolvido a rascunho">
+                    {resumo.falhaAgendamento}
+                </Callout>}
                 {dados.destinatario && resumo.requerCiencia && !resumo.cienciaPendente &&
                     <Callout tone="success" role="status" title="Ciência confirmada para esta versão." />}
-                {dados.recursoPath && <p><Link to={dados.recursoPath}>Abrir recurso relacionado</Link></p>}
                 {(ocupado || atualizando) && <p role="status">Atualizando aviso…</p>}
                 <div className={styles.actions}>
                     {resumo.cienciaPendente && can(permissoesAviso.confirmar) && (

@@ -139,7 +139,7 @@
     }
 
     &:disabled,
-    &:read-only:not(select) {
+    &:is(input, textarea):read-only {
         background: var(--rw-surface-subtle);
         color: var(--rw-text-secondary);
     }
@@ -152,25 +152,6 @@
 .textarea {
     min-block-size: 5.5rem;
     resize: vertical;
-}
-
-.select {
-    position: relative;
-    display: block;
-
-    > select {
-        appearance: none;
-        padding-inline-end: var(--rw-space-10);
-        cursor: pointer;
-    }
-
-    > svg {
-        position: absolute;
-        inset-inline-end: var(--rw-space-3);
-        inset-block-start: 50%;
-        transform: translateY(-50%);
-        pointer-events: none;
-    }
 }
 
 .checkbox {
@@ -191,5 +172,24 @@
     &:has(input:disabled) {
         color: var(--rw-text-muted);
         cursor: not-allowed;
+    }
+}
+
+.search {
+    position: relative;
+    display: block;
+    min-width: 0;
+
+    > svg {
+        position: absolute;
+        inset-inline-start: var(--rw-space-3);
+        inset-block-start: 50%;
+        transform: translateY(-50%);
+        color: var(--rw-text-muted);
+        pointer-events: none;
+    }
+
+    > input {
+        padding-inline-start: 2.4rem;
     }
 }

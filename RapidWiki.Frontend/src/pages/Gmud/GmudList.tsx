@@ -4,7 +4,8 @@ import { useEffect, useState, useRef } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 
 import { useTheme } from "@/contexts/ThemeContext";
-import { Button, ButtonLink, Input, Select } from "@/design-system/Controls";
+import { Button, ButtonLink, Input } from "@/design-system/Controls";
+import { Select } from "@/design-system/Selectors";
 import { Pagination } from "@/design-system/DataTable";
 import { Callout, EmptyState } from "@/design-system/Feedback";
 import { listPage, withListPage } from "@/routes/contentNavigation";
@@ -155,26 +156,23 @@ export function GmudList() {
                     )}
                 </div>
 
-                <Select value={status} onChange={(event) => alterar({ status: event.target.value })} aria-label="Status">
-                    <option value="">Todos os status</option>
-                    {opcoes(STATUS_GMUD).map((opcao) => (
-                        <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
-                    ))}
-                </Select>
+                <Select value={status} onValueChange={(value) => alterar({ status: value })} aria-label="Status"
+                    options={[
+                        { value: "", label: "Todos os status" },
+                        ...opcoes(STATUS_GMUD),
+                    ]} />
 
-                <Select value={tipo} onChange={(event) => alterar({ tipo: event.target.value })} aria-label="Tipo">
-                    <option value="">Todos os tipos</option>
-                    {opcoes(TIPO_GMUD).map((opcao) => (
-                        <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
-                    ))}
-                </Select>
+                <Select value={tipo} onValueChange={(value) => alterar({ tipo: value })} aria-label="Tipo"
+                    options={[
+                        { value: "", label: "Todos os tipos" },
+                        ...opcoes(TIPO_GMUD),
+                    ]} />
 
-                <Select value={ambiente} onChange={(event) => alterar({ ambiente: event.target.value })} aria-label="Ambiente afetado">
-                    <option value="">Todos os ambientes</option>
-                    {ambientes.map((item) => (
-                        <option key={item} value={item}>{item}</option>
-                    ))}
-                </Select>
+                <Select value={ambiente} onValueChange={(value) => alterar({ ambiente: value })} aria-label="Ambiente afetado"
+                    options={[
+                        { value: "", label: "Todos os ambientes" },
+                        ...ambientes.map((item) => ({ value: item, label: item })),
+                    ]} />
             </div>
 
             <div className={styles.periodFilters}>

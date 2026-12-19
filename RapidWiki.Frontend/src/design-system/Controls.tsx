@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ChevronDown, LoaderCircle } from "lucide-react";
+import { LoaderCircle, Search } from "lucide-react";
 import { useId, type ComponentPropsWithRef, type ReactNode } from "react";
 import { Link, type LinkProps } from "react-router";
 import styles from "./Controls.module.scss";
@@ -83,17 +83,15 @@ export function Input({ className, ...props }: ComponentPropsWithRef<"input">) {
     return <input {...props} className={clsx(styles.control, className)} />;
 }
 
-export function Textarea({ className, rows = 3, ...props }: ComponentPropsWithRef<"textarea">) {
-    return <textarea {...props} rows={rows} className={clsx(styles.control, styles.textarea, className)} />;
+export function SearchInput({ className, ...props }: Omit<ComponentPropsWithRef<"input">, "type">) {
+    return <span className={styles.search}>
+        <Search size={17} aria-hidden="true" />
+        <Input {...props} className={className} type="search" />
+    </span>;
 }
 
-export function Select({ className, ...props }: ComponentPropsWithRef<"select">) {
-    return (
-        <span className={styles.select}>
-            <select {...props} className={clsx(styles.control, className)} />
-            <ChevronDown aria-hidden="true" size={16} />
-        </span>
-    );
+export function Textarea({ className, rows = 3, ...props }: ComponentPropsWithRef<"textarea">) {
+    return <textarea {...props} rows={rows} className={clsx(styles.control, styles.textarea, className)} />;
 }
 
 export function Checkbox({ children, ...props }: Omit<ComponentPropsWithRef<"input">, "type"> & { children: ReactNode }) {
