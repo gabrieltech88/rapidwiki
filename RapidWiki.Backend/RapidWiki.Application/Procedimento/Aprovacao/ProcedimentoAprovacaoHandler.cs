@@ -1,3 +1,4 @@
+using RapidWiki.Application.Versoes;
 using MediatR;
 using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.Communication;
@@ -10,7 +11,7 @@ namespace RapidWiki.Application.ProcedimentoAprovacoes;
 
 public sealed class ProcedimentoAprovacaoHandler(ICurrentUser usuario, IProcedimentoRepository procedimentos,
     IProcedimentoRascunhoRepository rascunhos, IDepartamentoRepository departamentos,
-    IProcedimentoAprovacaoRepository aprovacoes, ICommunicationOutbox outbox, IUnitOfWork unitOfWork)
+    IProcedimentoAprovacaoRepository aprovacoes, ICommunicationOutbox outbox, IUnitOfWork unitOfWork, IVersoesPublicadas versoes)
     : IRequestHandler<ConsultarAprovacaoProcedimento, EstadoAprovacaoProcedimento>,
       IRequestHandler<EnviarProcedimento, EstadoAprovacaoProcedimento>,
       IRequestHandler<DecidirAprovacaoProcedimento, EstadoAprovacaoProcedimento>,
@@ -105,7 +106,14 @@ public sealed class ProcedimentoAprovacaoHandler(ICurrentUser usuario, IProcedim
                 rascunho?.Conteudo ?? procedimento.Conteudo, StatusProcedimento.Publicado, estado.Departamentos, usuario.Id);
             if (rascunho is not null)
                 rascunhos.Delete(rascunho);
-            estado.Submissao?.RegistrarPublicacao(DateTime.UtcNow);
+            estado.Submissao?.RegistrarPublicacao(procedimento.AtualizadoEm);
+            procedimento.RegistrarPublicacao();
+            var aprovacao = estado.Submissao is { } rodada
+                ? new AprovacaoDaVersao(rodada.Id, rodada.Versao, rodada.SolicitanteId, rodada.SolicitadoEm,
+                    AprovacoesVigentes(estado).Values.Select(d => new DecisaoDaVersao(d.DepartamentoId,
+                        d.GestorId, d.RoleId, d.Selo, d.Automatica, d.DecididoEm)).ToArray())
+                : null;
+            await versoes.RegistrarAsync(new(procedimento, usuario.Id, procedimento.AtualizadoEm), ct, aprovacao);
             outbox.RegistrarPublicacao(request.Id, procedimento.AutorId, estado.Submissao?.SolicitanteId ?? usuario.Id);
             await unitOfWork.SaveChangesAsync();
             return Unit.Value;

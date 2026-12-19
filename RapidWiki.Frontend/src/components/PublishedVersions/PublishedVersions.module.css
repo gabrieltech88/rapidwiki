@@ -1,0 +1,23 @@
+.panel {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.panel > button {
+    justify-self: start;
+}
+
+.list {
+    display: grid;
+    gap: 0.5rem;
+    list-style: none;
+    padding: 0;
+}
+
+.list li,
+.navigation {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}

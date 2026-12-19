@@ -1,3 +1,4 @@
+using RapidWiki.Application.Versoes;
 using System.ComponentModel.DataAnnotations;
 using RapidWiki.Application.ProcedimentoAprovacoes;
 using RapidWiki.Api.ExceptionHandlers;
@@ -32,6 +33,16 @@ public class ProcedimentoController : ControllerBase
     {
         _sender = sender;
     }
+
+    [Authorize(Permissions.Procedimentos.Consultar)]
+    [HttpGet("{id:guid}/versoes")]
+    public Task<IReadOnlyList<ResumoVersao>> ListarVersoes(Guid id, CancellationToken ct, long? antesDe = null) =>
+        _sender.Send(new ListarVersoes(TipoPublicacao.Procedimento, id, antesDe), ct);
+
+    [Authorize(Permissions.Procedimentos.Consultar)]
+    [HttpGet("{id:guid}/versoes/{numero:long}")]
+    public Task<DetalheVersao> ConsultarVersao(Guid id, long numero, CancellationToken ct) =>
+        _sender.Send(new ConsultarVersao(TipoPublicacao.Procedimento, id, numero), ct);
 
     [Authorize(Permissions.Procedimentos.Criar)]
     [HttpPost("create_procedimento")]

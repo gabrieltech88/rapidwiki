@@ -95,6 +95,9 @@ public class ArquivoRepository : IArquivoRepository
         if (arquivo is null)
             return;
 
+        if (await _context.Set<ArquivoDaVersao>().AnyAsync(a => a.ArquivoId == id))
+            throw new RapidWiki.Application.Exceptions.ConflictException("O arquivo é usado por uma versão publicada.");
+
         _context.Arquivos.Remove(arquivo);
     }
 

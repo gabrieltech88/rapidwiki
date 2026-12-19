@@ -1,3 +1,4 @@
+using RapidWiki.Application.Versoes;
 using MediatR;
 using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.Interfaces;
@@ -5,7 +6,7 @@ using RapidWiki.Domain.Entities;
 
 namespace RapidWiki.Application.MapasMentais;
 
-public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurrentUser usuario) :
+public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurrentUser usuario, IVersoesPublicadas versoes) :
     IRequestHandler<CriarMapaMental, MapaMentalEmEdicao>,
     IRequestHandler<ListarMapasMentais, PaginaMapasMentais>,
     IRequestHandler<ConsultarMapaMental, MapaMentalPublicado>,
@@ -105,6 +106,7 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
         if (!Acesso.PodeAlterarDepartamentos(escopo, atuais, rascunho.Departamentos.Select(d => d.Id)))
             throw MapaMentalException.Proibido();
         mapa.Publicar(DateTime.UtcNow);
+        await versoes.RegistrarAsync(new(mapa, usuario.Id), ct);
         await repositorio.SalvarAsync(ct);
         return await ProjetarEdicaoAsync(mapa, ct);
     }
@@ -229,18 +231,8 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
     private static Guid[] Referencias(DocumentoMapaMental documento) => documento.Nos
         .Select(no => no.ProcedimentoId).OfType<Guid>().Distinct().ToArray();
 
-    private async Task<DocumentoMapaMental> ProjetarConteudoAsync(string json, CancellationToken ct)
-    {
-        var documento = DocumentoMapaMentalJson.Ler(json);
-        var ids = Referencias(documento);
-        var acessiveis = await ReferenciasAcessiveisAsync(ids, ct);
-        return documento with
-        {
-            Nos = documento.Nos.Select(no => no.ProcedimentoId is { } id && !acessiveis.Contains(id)
-                ? no with { ProcedimentoId = null }
-                : no).ToArray()
-        };
-    }
+    private Task<DocumentoMapaMental> ProjetarConteudoAsync(string json, CancellationToken ct) =>
+        DocumentoMapaMentalJson.FiltrarVinculosAsync(DocumentoMapaMentalJson.Ler(json), repositorio, usuario, ct);
 
     private async Task<MapaMentalPublicado> ProjetarPublicadoAsync(MapaMental mapa, CancellationToken ct) =>
         new(new ItemMapaMental(mapa.Id, mapa.Titulo!, mapa.Descricao!,

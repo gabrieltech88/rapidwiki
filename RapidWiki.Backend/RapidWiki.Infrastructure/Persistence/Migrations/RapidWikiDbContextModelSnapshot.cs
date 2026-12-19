@@ -1394,6 +1394,9 @@ namespace RapidWiki.Infrastructure.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("int");
 
+                    b.Property<long>("NumeroPublicacao")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid?>("RestritoPorId")
                         .IsConcurrencyToken()
                         .HasColumnType("char(36)");
@@ -1587,6 +1590,73 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("AvisoVersoes", (string)null);
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.VersaoPublicada", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AutorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("DadosAprovacao")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<Guid?>("MapaMentalId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("NivelMinimo")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NivelRestricao")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NomeAutor")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("NomePublicador")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<long>("Numero")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("ProcedimentoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("PublicadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("PublicadorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("RestritoPorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MapaMentalId", "Numero")
+                        .IsUnique();
+
+                    b.HasIndex("ProcedimentoId", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("VersoesPublicadas", (string)null);
+                });
+
             modelBuilder.Entity("RapidWiki.Infrastructure.Communication.CommunicationDelivery", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -1754,6 +1824,21 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasIndex("Recurso", "RecursoId", "DataUtc");
 
                     b.ToTable("AuditoriaAdministrativa", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Persistence.Repositories.ArquivoDaVersao", b =>
+                {
+                    b.Property<Guid>("VersaoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ArquivoId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("VersaoId", "ArquivoId");
+
+                    b.HasIndex("ArquivoId");
+
+                    b.ToTable("VersoesPublicadasArquivos", (string)null);
                 });
 
             modelBuilder.Entity("RapidWiki.Infrastructure.Services.RevokedNotificationSession", b =>
@@ -2243,6 +2328,42 @@ namespace RapidWiki.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.VersaoPublicada", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.MapaMental", null)
+                        .WithMany()
+                        .HasForeignKey("MapaMentalId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("RapidWiki.Domain.Entities.Procedimento", null)
+                        .WithMany()
+                        .HasForeignKey("ProcedimentoId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.OwnsMany("RapidWiki.Domain.Entities.DepartamentoDaVersao", "Departamentos", b1 =>
+                        {
+                            b1.Property<Guid>("VersaoId")
+                                .HasColumnType("char(36)");
+
+                            b1.Property<Guid>("DepartamentoId")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("char(36)");
+
+                            b1.Property<string>("Nome")
+                                .IsRequired()
+                                .HasColumnType("longtext");
+
+                            b1.HasKey("VersaoId", "DepartamentoId");
+
+                            b1.ToTable("VersoesPublicadasDepartamentos", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("VersaoId");
+                        });
+
+                    b.Navigation("Departamentos");
+                });
+
             modelBuilder.Entity("RapidWiki.Infrastructure.Communication.CommunicationDelivery", b =>
                 {
                     b.HasOne("RapidWiki.Infrastructure.Communication.OutboxEvent", null)
@@ -2257,6 +2378,21 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasOne("RapidWiki.Infrastructure.Communication.OutboxEvent", null)
                         .WithMany("Targets")
                         .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Persistence.Repositories.ArquivoDaVersao", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Arquivo", null)
+                        .WithMany()
+                        .HasForeignKey("ArquivoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RapidWiki.Domain.Entities.VersaoPublicada", null)
+                        .WithMany()
+                        .HasForeignKey("VersaoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
