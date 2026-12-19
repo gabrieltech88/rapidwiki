@@ -35,7 +35,7 @@ export function AccountMenu({ compact, container }: { compact: boolean; containe
     return (
         <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>
-                <Button variant="ghost" iconOnly={compact} aria-label={"Menu da conta de " + name} className={styles.accountButton}>
+                <Button variant="ghost" iconOnly={compact} aria-label={compact ? "Menu da conta de " + name : undefined} className={styles.accountButton}>
                     <span className={styles.avatar} aria-hidden="true">{initials || <UserRound size={16} />}</span>
                     {!compact && <><span className={styles.accountName}>{name}</span><ChevronDown size={14} aria-hidden="true" /></>}
                 </Button>
