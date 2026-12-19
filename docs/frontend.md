@@ -69,13 +69,17 @@ O catálogo usa `useToast` para informar o sucesso ou a falha ao favoritar ou de
 
 [api.ts](../RapidWiki.Frontend/src/api/api.ts) cria uma instância Axios com `VITE_API_URL` e `withCredentials: true`. Os serviços conhecem os nomes dos campos da API e os adaptam para os modelos da interface, como `titulo` para `title` e `deveAlterarSenha` para `mustChangePassword`. Listagens paginadas interpretam `items`, `page`, `pageSize` e `totalItems`. Formulários de arquivos enviam `FormData` e downloads usam resposta binária. Confira as [rotas e contratos](api.md) ao alterar serviços.
 
+## Administração
+
+As áreas de usuários, departamentos, cargos e catálogos têm navegação comum. As buscas de usuários e departamentos são independentes. Os filtros e a página ficam na URL, e o retorno da saúde e dos catálogos de GMUD recupera a tela de origem.
+
 ## Categorias de avisos
 
-Em **Gerenciamento > Administração > Comunicação**, a seção **Categorias de avisos** aparece para sessões com a permissão administrativa correspondente. A lista inclui categorias ativas e inativas. O administrador pode criar, renomear, desativar e reativar categorias. A exclusão pede confirmação e, se o banco bloquear a operação por uma referência, a interface orienta a desativação. [Contrato da API](api.md#categorias-de-avisos)
+Em **Gerenciamento > Administração > Categorias de avisos**, a seção **Categorias de avisos** aparece para sessões com a permissão administrativa correspondente. A lista inclui categorias ativas e inativas. O administrador pode criar, renomear, desativar e reativar categorias. A exclusão pede confirmação e, se o banco bloquear a operação por uma referência, a interface orienta a desativação. [Contrato da API](api.md#categorias-de-avisos)
 
 ## Saúde da API
 
-Em **Administração > Saúde da API**, a role `Admin` pode alternar entre 1h e 24h, consultar CPU, RAM, uptime e MySQL e ordenar os endpoints por volume, p95, 4xx ou 5xx. Os gráficos mostram requisições, erros, CPU média, RAM média e latência média e p95. Os três gráficos novos usam blocos de cinco minutos nas duas janelas. Lacunas indicam períodos sem amostra. O painel destaca p95 a partir de 1 s e sinaliza indisponibilidade da API após erro de comunicação. O polling a cada 30 segundos é cancelado ao sair da tela ou trocar de janela e não prolonga a sessão por renovação deslizante. A [API](api.md#saúde-da-api) valida a autorização e mantém os agregados em memória até o próximo restart.
+Em **Administração > Saúde da API**, a role `Admin` pode alternar entre 1h e 24h, consultar CPU, RAM, uptime e MySQL e ordenar os endpoints por volume, p95, 4xx ou 5xx. Os gráficos mostram requisições, erros, CPU média, RAM média e latência média e p95. Os três gráficos novos usam blocos de cinco minutos nas duas janelas. Lacunas indicam períodos sem amostra. O painel destaca p95 a partir de 1 s e sinaliza indisponibilidade da API após erro de comunicação, identificando a última amostra disponível. Período, busca por método ou rota e ordenação são preservados na URL. O polling a cada 30 segundos é cancelado ao sair da tela ou trocar de janela e não prolonga a sessão por renovação deslizante. A [API](api.md#saúde-da-api) valida a autorização e mantém os agregados em memória até o próximo restart.
 
 Se o MySQL estiver indisponível quando o login ou a revalidação da sessão precisar consultar o banco, a autenticação pode falhar mesmo com o processo da API em execução. Nessa situação o painel protegido pode ficar inacessível e a última sondagem pode não aparecer na tela. Consulte os logs da API no journal do systemd para distinguir falha de autenticação de indisponibilidade do processo.
 

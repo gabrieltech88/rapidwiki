@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router";
+import { Navigate, useLocation, useSearchParams } from "react-router";
 import { isAxiosError } from "axios";
 import { getOperationError } from "@/api/operationError";
+import { useTheme } from "@/contexts/ThemeContext";
+import { Button, ButtonLink, Field, Input, Select } from "@/design-system/Controls";
+import { DataTable } from "@/design-system/DataTable";
+import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
+import { healthForPeriod } from "./healthPeriod";
+import { adminBack } from "./adminNavigation";
 import { useAuth } from "@/hooks/useAuth";
 import { getApiHealth } from "@/services/apiHealthService";
 import type { ApiHealthSnapshot, EndpointHealth, HealthWindow, TrafficPoint } from "@/types/ApiHealth";
@@ -26,9 +32,9 @@ function uptime(seconds: number) {
     return minutes > 0 ? `${minutes}min` : `${Math.floor(seconds)}s`;
 }
 
-type LoadResult = { data: ApiHealthSnapshot } | { error: string };
+type LoadResult = { hours: HealthWindow; data?: ApiHealthSnapshot; error?: string };
 
-function useHealthSnapshot(hours: HealthWindow) {
+function useHealthSnapshot(hours: HealthWindow, attempt: number) {
     const [result, setResult] = useState<LoadResult>();
 
     useEffect(() => {
@@ -37,13 +43,17 @@ function useHealthSnapshot(hours: HealthWindow) {
         async function refresh() {
             try {
                 const data = await getApiHealth(hours, request.signal);
-                if (!request.signal.aborted) setResult({ data });
+                if (!request.signal.aborted) setResult({ hours, data });
             } catch (error) {
                 if (request.signal.aborted) return;
                 const status = isAxiosError(error) ? error.response?.status : undefined;
                 const denied = status === 401 || status === 403;
                 const fallback = "API indisponível. Aguardando a próxima atualização.";
-                setResult({ error: denied ? getOperationError(error, fallback) ?? fallback : fallback });
+                setResult(previous => ({
+                    hours,
+                    data: denied ? undefined : healthForPeriod(previous, hours)?.data,
+                    error: denied ? getOperationError(error, fallback) ?? fallback : fallback,
+                }));
                 if (denied) return;
             }
             if (!request.signal.aborted) timer = setTimeout(refresh, refreshIntervalMs);
@@ -54,9 +64,9 @@ function useHealthSnapshot(hours: HealthWindow) {
             request.abort();
             clearTimeout(timer);
         };
-    }, [hours]);
+    }, [hours, attempt]);
 
-    return result;
+    return healthForPeriod(result, hours);
 }
 
 function chartPoints(history: TrafficPoint[], hours: HealthWindow) {
@@ -114,8 +124,7 @@ function TrafficChart({ points, errors = false }: { points: TrafficPoint[]; erro
                     </div>
                     <details className={styles.chartData}>
                         <summary>Ver dados do gráfico</summary>
-                        <div className={styles.tableScroll}>
-                            <table>
+                        <DataTable caption={errors ? "Amostras de erros HTTP" : "Amostras de requisições"}>
                                 <thead><tr><th scope="col">Início</th>{errors
                                     ? <><th scope="col">4xx</th><th scope="col">5xx</th></>
                                     : <th scope="col">Requisições</th>}</tr></thead>
@@ -126,8 +135,7 @@ function TrafficChart({ points, errors = false }: { points: TrafficPoint[]; erro
                                             : <td>{point.requests}</td>}
                                     </tr>
                                 ))}</tbody>
-                            </table>
-                        </div>
+                        </DataTable>
                     </details>
                 </>
             )}
@@ -178,8 +186,7 @@ function MetricChart({ points, title, unit, series }: {
                     </div>
                     <details className={styles.chartData}>
                         <summary>Ver dados do gráfico</summary>
-                        <div className={styles.tableScroll}>
-                            <table>
+                        <DataTable caption={`Amostras de ${title.toLowerCase()}`}>
                                 <thead><tr><th scope="col">Início</th>{series.map(item =>
                                     <th scope="col" key={item.field}>{item.label}</th>)}</tr></thead>
                                 <tbody>{points.map(point => (
@@ -188,8 +195,7 @@ function MetricChart({ points, title, unit, series }: {
                                         {series.map(item => <td key={item.field}>{measure(point[item.field] ?? null, unit)}</td>)}
                                     </tr>
                                 ))}</tbody>
-                            </table>
-                        </div>
+                        </DataTable>
                     </details>
                 </>
             )}
@@ -205,30 +211,40 @@ const sortOptions = {
 } as const;
 
 function Endpoints({ endpoints }: { endpoints: EndpointHealth[] }) {
-    const [sort, setSort] = useState<keyof typeof sortOptions>("requests");
-    const sorted = [...endpoints].sort((a, b) => (b.summary[sort] ?? -1) - (a.summary[sort] ?? -1));
+    const [params, setParams] = useSearchParams();
+    const { state } = useLocation();
+    const sort = Object.keys(sortOptions).find(key => key === params.get("ordenar")) as keyof typeof sortOptions | undefined;
+    const search = params.get("rota") ?? "";
+    const key = sort ?? "requests";
+    const sorted = endpoints.filter(endpoint =>
+        `${endpoint.method} ${endpoint.route}`.toLowerCase().includes(search.trim().toLowerCase()))
+        .sort((a, b) => (b.summary[key] ?? -1) - (a.summary[key] ?? -1));
+    function update(name: string, value: string) {
+        setParams(previous => {
+            const next = new URLSearchParams(previous);
+            if (value) next.set(name, value);
+            else next.delete(name);
+            return next;
+        }, { replace: true, state });
+    }
 
     return (
         <section className={styles.panel}>
             <div className={styles.sectionHeader}>
                 <h2>Endpoints</h2>
-                {endpoints.length > 0 && <label>
-                    Ordenar por
-                    <select value={sort} onChange={event => {
-                        const value = event.target.value;
-                        if (value === "requests" || value === "p95Ms" || value === "serverErrors" || value === "clientErrors") {
-                            setSort(value);
-                        }
-                    }}>
-                        {Object.entries(sortOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select>
-                </label>}
             </div>
-            {endpoints.length === 0 ? <p className={styles.muted}>Nenhum endpoint com tráfego no período.</p> : (
+            {endpoints.length > 0 && <div className={adminStyles.toolbar}>
+                <Field label="Buscar método ou rota">{props => <Input {...props} type="search" value={search}
+                    onChange={event => update("rota", event.target.value)} />}</Field>
+                <Field label="Ordenar por">{props => <Select {...props} value={key} onChange={event => update("ordenar", event.target.value)}>
+                    {Object.entries(sortOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </Select>}</Field>
+            </div>}
+            {sorted.length === 0 ? <EmptyState title="Nenhum endpoint encontrado"
+                description={endpoints.length ? "Experimente outro método ou rota." : "Ainda não há tráfego no período selecionado."} /> : (
                 <>
                     <p className={styles.muted}>O p95 é estimado. Endpoints com p95 a partir de 1 s são destacados.</p>
-                    <div className={styles.tableScroll}>
-                        <table aria-label="Métricas por endpoint">
+                    <DataTable caption="Métricas por endpoint">
                             <thead>
                                 <tr>
                                     <th scope="col">Método e rota</th><th scope="col">Volume</th>
@@ -243,7 +259,7 @@ function Endpoints({ endpoints }: { endpoints: EndpointHealth[] }) {
                                     <td>{measure(summary.averageMs, " ms")}</td>
                                     <td className={(summary.p95Ms ?? 0) >= 1000 ? styles.client : undefined}>
                                         {measure(summary.p95Ms, " ms")}
-                                        {(summary.p95Ms ?? 0) >= 1000 && <span className={styles.cellDetail}>Lento</span>}
+                                        {(summary.p95Ms ?? 0) >= 1000 && <div><Badge tone="warning">Lento</Badge></div>}
                                     </td>
                                     <td className={summary.clientErrors > 0 ? styles.client : undefined}>
                                         {formatNumber.format(summary.clientErrors)}
@@ -260,27 +276,28 @@ function Endpoints({ endpoints }: { endpoints: EndpointHealth[] }) {
                                     ))}</td>
                                 </tr>
                             ))}</tbody>
-                        </table>
-                    </div>
+                    </DataTable>
                 </>
             )}
         </section>
     );
 }
 
-function HealthSummary({ data, hours }: { data: ApiHealthSnapshot; hours: HealthWindow }) {
+function HealthSummary({ data, hours, stale }: { data: ApiHealthSnapshot; hours: HealthWindow; stale: boolean }) {
     const { process, traffic } = data;
     const points = chartPoints(data.history, hours);
     return (
         <>
+            <h2>Processo e dependências</h2>
             <dl className={styles.cards}>
-                <div><dt>API</dt><dd className={styles.healthy}>Disponível</dd><small>Ativa há {uptime(data.uptimeSeconds)}</small></div>
-                <div><dt>MySQL</dt><dd className={process.mySqlAvailable === false ? styles.server : undefined}>{
+                <div><dt>API</dt><dd><Badge tone={stale ? "warning" : "success"}>{stale ? "Última amostra" : "Disponível"}</Badge></dd><small>Ativa há {uptime(data.uptimeSeconds)}</small></div>
+                <div><dt>MySQL</dt><dd><Badge tone={process.mySqlAvailable === false ? "danger" : process.mySqlAvailable ? "success" : "neutral"}>{
                     process.mySqlAvailable === null ? "Aguardando" : process.mySqlAvailable ? "Conectado" : "Indisponível"
-                }</dd><small>{process.sampledAt ? `Sondagem às ${formatTime.format(new Date(process.sampledAt))}` : "Sondagem inicial"}</small></div>
+                }</Badge></dd><small>{process.sampledAt ? `Sondagem às ${formatTime.format(new Date(process.sampledAt))}` : "Sondagem inicial"}</small></div>
                 <div><dt>CPU do processo</dt><dd>{measure(process.cpuPercent, "%")}</dd><small>Média {measure(process.averageCpuPercent, "%")}</small></div>
                 <div><dt>RAM do processo</dt><dd>{measure(process.memoryMiB, " MiB")}</dd><small>Média {measure(process.averageMemoryMiB, " MiB")}</small></div>
             </dl>
+            <h2>Tráfego no período</h2>
             <dl className={styles.cards}>
                 <div><dt>Requisições</dt><dd>{formatNumber.format(traffic.requests)}</dd></div>
                 <div><dt>Latência p95</dt><dd>{measure(traffic.p95Ms, " ms")}</dd><small>Média {measure(traffic.averageMs, " ms")}</small></div>
@@ -309,31 +326,48 @@ function HealthSummary({ data, hours }: { data: ApiHealthSnapshot; hours: Health
 }
 
 function HealthWindowContent({ hours }: { hours: HealthWindow }) {
-    const result = useHealthSnapshot(hours);
+    const [attempt, setAttempt] = useState(0);
+    const result = useHealthSnapshot(hours, attempt);
     if (!result) return <p role="status">Carregando métricas da API…</p>;
-    if ("error" in result) return <p className={styles.errorNotice} role="alert">{result.error}</p>;
-    return <HealthSummary data={result.data} hours={hours} />;
+    return <>
+        {result.error && <Callout tone="danger" role="alert" title={result.error}>
+            {result.data && <p>O painel exibe a última amostra disponível para este período.</p>}
+            <Button onClick={() => setAttempt(value => value + 1)}>Tentar novamente</Button>
+        </Callout>}
+        {result.data && <HealthSummary data={result.data} hours={hours} stale={Boolean(result.error)} />}
+    </>;
 }
 
 export function ApiHealth() {
     const { hasRole } = useAuth();
-    const [hours, setHours] = useState<HealthWindow>(1);
+    const { theme } = useTheme();
+    const { state } = useLocation();
+    const [params, setParams] = useSearchParams();
+    const hours: HealthWindow = params.get("horas") === "24" ? 24 : 1;
     if (!hasRole("Admin")) return <Navigate to="/" replace />;
 
     return (
-        <div className={adminStyles.page}>
+        <div className={adminStyles.page} data-rw-theme={theme}>
             <header className={`${adminStyles.header} ${styles.header}`}>
                 <div>
-                    <Link to="/admin">Administração</Link>
+                    <ButtonLink variant="ghost" to={adminBack(state)}>Voltar à administração</ButtonLink>
                     <h1>Saúde da API</h1>
                     <p>Atualização a cada 30 s. O histórico em memória é perdido ao reiniciar a API.</p>
                 </div>
-                <label>Período
-                    <select value={hours} onChange={event => setHours(event.target.value === "24" ? 24 : 1)}>
-                        <option value={1}>Última hora</option>
-                        <option value={24}>Últimas 24 horas</option>
-                    </select>
-                </label>
+                <Field label="Período">{props => <Select {...props} value={hours} onChange={event => {
+                    const value = event.currentTarget.value;
+                    // Keep the visible selection aligned with the rendered snapshot until routing commits.
+                    event.currentTarget.value = String(hours);
+                    setParams(previous => {
+                        const next = new URLSearchParams(previous);
+                        if (value === "24") next.set("horas", "24");
+                        else next.delete("horas");
+                        return next;
+                    }, { state });
+                }}>
+                    <option value={1}>Última hora</option>
+                    <option value={24}>Últimas 24 horas</option>
+                </Select>}</Field>
             </header>
             <HealthWindowContent key={hours} hours={hours} />
         </div>

@@ -1,4 +1,8 @@
+import { useSearchParams } from "react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Button, Field, Input } from "@/design-system/Controls";
+import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
+import { ConfirmDialog } from "@/design-system/Overlays";
 import { isAxiosError } from "axios";
 import { getOperationError } from "@/api/operationError";
 import { useToast } from "@/contexts/ToastContext";
@@ -15,8 +19,21 @@ const NAME_MAX_LENGTH = 100;
 
 export function NoticeCategories() {
     const notify = useToast();
+    const [container, setContainer] = useState<HTMLElement | null>(null);
+    const [params, setParams] = useSearchParams();
+    const filter = params.get("categoria") ?? "";
+    function updateFilter(value: string) {
+        setParams(previous => {
+            const next = new URLSearchParams(previous);
+            if (value) next.set("categoria", value);
+            else next.delete("categoria");
+            return next;
+        }, { replace: true });
+    }
+
     const dialog = useRef<HTMLDialogElement>(null);
     const [categories, setCategories] = useState<NoticeCategory[]>([]);
+    const filtered = categories.filter(item => item.nome.toLowerCase().includes(filter.trim().toLowerCase()));
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
@@ -53,6 +70,7 @@ export function NoticeCategories() {
 
     async function apply(operation: () => Promise<void>, success: string, conflict: string,
         onError?: (message: string) => void) {
+        if (saving) return;
         setSaving(true);
         try {
             await operation();
@@ -91,8 +109,6 @@ export function NoticeCategories() {
     }
 
     function remove(category: NoticeCategory) {
-        if (!window.confirm(`Excluir a categoria “${category.nome}”?`)) return;
-
         void apply(async () => {
             await deleteNoticeCategory(category.id);
             setCategories(current => current.filter(item => item.id !== category.id));
@@ -107,44 +123,47 @@ export function NoticeCategories() {
     }
 
     return (
-        <section className={styles.panel} aria-labelledby="notice-categories-title">
+        <section className={styles.panel} ref={setContainer} aria-labelledby="notice-categories-title">
             <div className={styles.categoryToolbar}>
                 <h2 id="notice-categories-title">Categorias de avisos</h2>
                 <div className={styles.categoryActions}>
-                    <button type="button" className={styles.secondaryButton} disabled={loading || saving}
-                        onClick={reload}>
-                        {loadError ? "Tentar novamente" : "Atualizar lista"}
-                    </button>
-                    <button type="button" className={styles.primaryButton} disabled={loading || !!loadError || saving}
+                    {!loadError && <Button disabled={loading || saving} onClick={reload}>Atualizar lista</Button>}
+                    <Button type="button" variant="primary" disabled={loading || !!loadError || saving}
                         onClick={() => openEditor()}>
                         Nova categoria
-                    </button>
+                    </Button>
                 </div>
             </div>
+            <Field label="Buscar categorias">{props => <Input {...props} type="search" value={filter}
+                onChange={event => updateFilter(event.target.value)} />}</Field>
             {loading ? <p className={styles.panelMessage} role="status">Carregando categorias…</p>
-                : loadError ? <p className={styles.panelMessage} role="alert">{loadError}</p>
-                    : categories.length === 0 ? <p className={styles.panelMessage}>Nenhuma categoria cadastrada.</p>
+                : loadError ? <Callout tone="danger" role="alert" title={loadError}>
+                    <Button disabled={saving} onClick={reload}>Tentar novamente</Button>
+                </Callout>
+                    : filtered.length === 0 ? <EmptyState title="Nenhuma categoria encontrada"
+                        description={filter ? "Experimente outro nome." : "Cadastre uma categoria para organizar os avisos."} />
                         : <ul className={styles.categoryList}>
-                            {categories.map(category => (
+                            {filtered.map(category => (
                                 <li className={styles.categoryRow} key={category.id}>
                                     <div>
                                         <strong>{category.nome}</strong>
-                                        <div>{category.ativa ? "Ativa" : "Inativa"}</div>
+                                        <div><Badge tone={category.ativa ? "success" : "neutral"}>{category.ativa ? "Ativa" : "Inativa"}</Badge></div>
                                     </div>
                                     <div className={styles.categoryActions}>
-                                        <button type="button" className={styles.secondaryButton} disabled={saving}
+                                        <Button type="button" disabled={saving}
                                             aria-label={`Editar ${category.nome}`} onClick={() => openEditor(category)}>
                                             Editar
-                                        </button>
-                                        <button type="button" className={styles.secondaryButton} disabled={saving}
+                                        </Button>
+                                        <Button type="button" disabled={saving}
                                             aria-label={`${category.ativa ? "Desativar" : "Reativar"} ${category.nome}`}
                                             onClick={() => changeStatus(category)}>
                                             {category.ativa ? "Desativar" : "Reativar"}
-                                        </button>
-                                        <button type="button" className={styles.secondaryButton} disabled={saving}
-                                            aria-label={`Excluir ${category.nome}`} onClick={() => remove(category)}>
-                                            Excluir
-                                        </button>
+                                        </Button>
+                                        <ConfirmDialog container={container} variant="danger"
+                                            title="Excluir categoria?" description={`“${category.nome}” será removida se estiver sem uso.`}
+                                            confirmLabel="Excluir categoria"
+                                            trigger={<Button variant="ghost" disabled={saving} aria-label={`Excluir ${category.nome}`}>Excluir</Button>}
+                                            onConfirm={() => remove(category)} />
                                     </div>
                                 </li>
                             ))}
@@ -160,16 +179,16 @@ export function NoticeCategories() {
                     <h2 id="notice-category-editor">{editing ? "Editar categoria" : "Nova categoria"}</h2>
                     <label>
                         Nome
-                        <input required maxLength={NAME_MAX_LENGTH} value={name} disabled={saving}
+                        <Input required maxLength={NAME_MAX_LENGTH} value={name} disabled={saving}
                             onChange={event => setName(event.target.value)} />
                     </label>
-                    {editorError && <p className={styles.fieldError} role="alert">{editorError}</p>}
+                    {editorError && <Callout tone="danger" role="alert" title={editorError} />}
                     <div className={styles.categoryActions}>
-                        <button type="button" className={styles.secondaryButton} disabled={saving}
-                            onClick={() => dialog.current?.close()}>Cancelar</button>
-                        <button type="submit" className={styles.primaryButton} disabled={saving || !name.trim()}>
+                        <Button type="button" disabled={saving}
+                            onClick={() => dialog.current?.close()}>Cancelar</Button>
+                        <Button type="submit" variant="primary" disabled={saving || !name.trim()}>
                             {saving ? "Salvando…" : "Salvar"}
-                        </button>
+                        </Button>
                     </div>
                 </form>
             </dialog>
