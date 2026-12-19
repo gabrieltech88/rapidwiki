@@ -338,6 +338,71 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("Arquivos");
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.AtividadeConteudo", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Acao")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("Ator")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<Guid>("AtorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AutorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("ExigeEdicao")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<Guid?>("MapaMentalId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Metadados")
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("NivelAutor")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NivelMinimo")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("NumeroPublicacao")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("OcorridoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("ProcedimentoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("RestritoPorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("RevisaoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<long>("Versao")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MapaMentalId", "Id");
+
+                    b.HasIndex("ProcedimentoId", "Id");
+
+                    b.ToTable("AtividadesConteudo", (string)null);
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.Aviso", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1981,6 +2046,28 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.AtividadeConteudo", b =>
+                {
+                    b.OwnsMany("RapidWiki.Domain.Entities.DepartamentoDaAtividade", "Departamentos", b1 =>
+                        {
+                            b1.Property<long>("AtividadeId")
+                                .HasColumnType("bigint");
+
+                            b1.Property<Guid>("DepartamentoId")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("char(36)");
+
+                            b1.HasKey("AtividadeId", "DepartamentoId");
+
+                            b1.ToTable("AtividadesConteudoDepartamentos", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("AtividadeId");
+                        });
+
+                    b.Navigation("Departamentos");
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.Aviso", b =>

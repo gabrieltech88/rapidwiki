@@ -48,7 +48,7 @@ export function MindMapView() {
                         </ButtonLink>}
                         </div>
                     </header>
-                    <PublishedVersionTabs path={`/mapamental/${mindMapId}/versoes`}
+                    <PublishedVersionTabs path={`/mapamental/${mindMapId}`}
                         renderVersion={version => version.mapa && <MindMapCanvas key={version.publicacao.numero} document={version.mapa} />}>
                         <MindMapCanvas key={mindMapId} document={state.data.conteudo} />
                     </PublishedVersionTabs>

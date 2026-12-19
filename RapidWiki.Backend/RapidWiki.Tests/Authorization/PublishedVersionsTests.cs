@@ -1,3 +1,6 @@
+using MediatR;
+using System.Text.Json;
+using RapidWiki.Application.Atividades;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
@@ -222,6 +225,42 @@ public sealed class PublishedVersionsTests(GmudMySqlFixture mysql) : IClassFixtu
             var anterior = await client.GetFromJsonAsync<DetalheVersao>(url + "/versoes/1");
             Assert.Equal(dados.titulo, anterior!.Titulo);
             Assert.NotNull(anterior.Mapa);
+
+            var atividades = (await client.GetFromJsonAsync<PaginaAtividades>(url + "/atividades"))!.Itens;
+            Assert.Equal(new[] { "Publicacao", "Edicao", "InicioRevisao", "Publicacao", "Criacao" },
+                atividades.Select(a => a.Acao));
+            Assert.All(atividades.Take(3), a => Assert.Equal(segunda.RevisaoId, a.RevisaoId));
+            Assert.Equal(new long?[] { 2, 1 }, atividades.Where(a => a.Acao == "Publicacao").Select(a => a.NumeroPublicacao));
+
+            var ultimo = (await publica.Single(r => r.IsSuccessStatusCode).Content.ReadFromJsonAsync<MapaMentalEmEdicao>())!;
+            using var nova = await client.PostAsync(url + $"/revisao?versao={ultimo.Versao}", null);
+            nova.EnsureSuccessStatusCode();
+            var novaRevisao = (await nova.Content.ReadFromJsonAsync<MapaMentalEmEdicao>())!;
+            var revisaoId = novaRevisao.Rascunho!.RevisaoId;
+            using var scope = app.Services.CreateScope();
+            var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+            var no = new NoMapaMental(Guid.NewGuid(), "texto", "Anotação", 0, 0, 80, 40);
+            var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+            var edicaoNo = await sender.Send(new AplicarOperacaoColaborativa(editor.Id, criado.Id, revisaoId,
+                new(Guid.NewGuid(), novaRevisao.Versao, "editar",
+                    [new("nos", no.Id, null, JsonSerializer.SerializeToElement(no, json))]), new HashSet<Guid>()));
+            var semEventoDeNo = (await client.GetFromJsonAsync<PaginaAtividades>(url + "/atividades"))!.Itens;
+            Assert.Single(semEventoDeNo, a => a.RevisaoId == revisaoId);
+
+            var metadados = new AplicarOperacaoColaborativa(editor.Id, criado.Id, revisaoId,
+                new(Guid.NewGuid(), edicaoNo.Versao, "editar",
+                    [new("dados", Guid.Empty, JsonSerializer.SerializeToElement(new { titulo = "Mapa revisado" }),
+                        JsonSerializer.SerializeToElement(new { titulo = "Mapa com anotação" }))]), new HashSet<Guid>());
+            var editados = await sender.Send(metadados);
+            Assert.True((await sender.Send(metadados)).Duplicada);
+            var aposColaboracao = (await client.GetFromJsonAsync<PaginaAtividades>(url + "/atividades"))!.Itens;
+            var edicao = Assert.Single(aposColaboracao, a => a.RevisaoId == revisaoId && a.Acao == "Edicao");
+            Assert.Equal(new[] { "titulo" }, edicao.Metadados?.Campos);
+            using var descarte = await client.DeleteAsync(url + $"/revisao/{revisaoId}?versao={editados.Versao}");
+            descarte.EnsureSuccessStatusCode();
+            var descarteEvento = (await client.GetFromJsonAsync<PaginaAtividades>(url + "/atividades"))!.Itens[0];
+            Assert.Equal("DescarteRevisao", descarteEvento.Acao);
+            Assert.Equal(novaRevisao.Rascunho.RevisaoId, descarteEvento.RevisaoId);
         }
         finally { pasta.Delete(recursive: true); }
     }

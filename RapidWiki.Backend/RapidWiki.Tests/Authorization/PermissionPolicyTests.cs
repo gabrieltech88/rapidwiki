@@ -144,10 +144,12 @@ public sealed class PermissionPolicyTests
         ("DELETE", "app/v1/avisos/{id:guid}", Permissions.Comunicacao.AtualizarAviso)
     ];
 
-    private static readonly (string Verbo, string Rota)[] VisibilityEndpoints =
+    private static readonly (string Verbo, string Rota)[] ContextualEndpoints =
     [
         ("GET", "app/v1/conteudo/{tipo}/{id:guid}/visibilidade"),
-        ("PUT", "app/v1/conteudo/{tipo}/{id:guid}/visibilidade")
+        ("PUT", "app/v1/conteudo/{tipo}/{id:guid}/visibilidade"),
+        ("GET", "app/v1/procedimento/{id:guid}/atividades"),
+        ("GET", "app/v1/mapamental/{id:guid}/atividades")
     ];
 
     [Fact]
@@ -171,7 +173,7 @@ public sealed class PermissionPolicyTests
             });
 
         Assert.Equal(ExpectedEndpoints.Length + NotificationEndpoints.Length + AdminRoleEndpoints.Length +
-            VisibilityEndpoints.Length + AvisoEndpoints.Length, endpoints.Count);
+            ContextualEndpoints.Length + AvisoEndpoints.Length, endpoints.Count);
         var provider = app.Services.GetRequiredService<IAuthorizationPolicyProvider>();
         using var scope = app.Services.CreateScope();
         var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
@@ -209,7 +211,7 @@ public sealed class PermissionPolicyTests
             Assert.False((await authorization.AuthorizeAsync(Principal("Editor", true), null, policy)).Succeeded);
         }
 
-        foreach (var rota in VisibilityEndpoints)
+        foreach (var rota in ContextualEndpoints)
         {
             var endpoint = endpoints[rota];
             var metadata = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>();

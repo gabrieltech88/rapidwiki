@@ -1,3 +1,4 @@
+using RapidWiki.Application.Atividades;
 using RapidWiki.Application.Versoes;
 using System.ComponentModel.DataAnnotations;
 using RapidWiki.Application.ProcedimentoAprovacoes;
@@ -32,6 +33,20 @@ public class ProcedimentoController : ControllerBase
     public ProcedimentoController(ISender sender)
     {
         _sender = sender;
+    }
+
+    [Authorize]
+    [HttpGet("{id:guid}/atividades")]
+    public async Task<PaginaAtividades> ListarAtividades(Guid id, CancellationToken ct,
+        [FromServices] IAuthorizationService authorization, [Range(1, long.MaxValue)] long? antesDe = null)
+    {
+        var podeConsultar = (await authorization.AuthorizeAsync(User, HttpContext, Permissions.Procedimentos.Consultar)).Succeeded;
+        var podeConsultarEdicao = (await authorization.AuthorizeAsync(User, HttpContext,
+            Permissions.Procedimentos.ConsultarEdicao)).Succeeded;
+        var podeAprovar = podeConsultarEdicao &&
+            (await authorization.AuthorizeAsync(User, HttpContext, Permissions.Procedimentos.Aprovar)).Succeeded;
+        return await _sender.Send(new ListarAtividades(TipoPublicacao.Procedimento, id, antesDe,
+            podeConsultar, podeConsultarEdicao, podeAprovar), ct);
     }
 
     [Authorize(Permissions.Procedimentos.Consultar)]

@@ -1,3 +1,4 @@
+using RapidWiki.Application.Atividades;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
@@ -116,6 +117,20 @@ public sealed class ProcedureApprovalTests(GmudMySqlFixture mysql) : IClassFixtu
             Assert.Equal(dados.conteudo, snapshot.Conteudo);
             Assert.Equal(3, snapshot.Aprovacao!.Decisoes.Count);
 
+            var atividadesUrl = $"/app/v1/procedimento/{id}/atividades";
+            var publicacao = Assert.Single((await client.GetFromJsonAsync<PaginaAtividades>(atividadesUrl))!.Itens);
+            Assert.Equal("Publicacao", publicacao.Acao);
+            Assert.Equal(1L, publicacao.NumeroPublicacao);
+
+            Identificar(client, editor);
+            var atividades = (await client.GetFromJsonAsync<PaginaAtividades>(atividadesUrl))!.Itens;
+            Assert.Equal(2, atividades.Count(a => a.Acao == "EnvioAprovacao"));
+            Assert.Equal(4, atividades.Count(a => a.Acao == "Aprovacao"));
+            var reprovacao = Assert.Single(atividades, a => a.Acao == "Reprovacao");
+            Assert.Equal(gestorC.Id, reprovacao.AtorId);
+            Assert.NotNull(reprovacao.Metadados?.AprovacaoId);
+            Assert.All(atividades, a => Assert.Equal(id, a.RevisaoId));
+
             var eventos = await db.Set<OutboxEvent>().Where(e => e.ResourceId == id).Select(e => e.ResourceKind).ToListAsync();
             Assert.Equal(2, eventos.Count(e => e == ProcedimentoComunicacao.Solicitacao));
             Assert.Contains(ProcedimentoComunicacao.Decisao, eventos);
@@ -169,6 +184,13 @@ public sealed class ProcedureApprovalTests(GmudMySqlFixture mysql) : IClassFixtu
             var enviado = await Enviar(client, url, await Consultar(client, url));
             Assert.Equal(a.Id, Assert.Single(enviado.Departamentos, d => d.Aprovado && d.AprovacaoAutomatica).Id);
             Assert.False(enviado.PodePublicar);
+            var atividadesUrl = $"/app/v1/procedimento/{id}/atividades";
+            var atividades = (await client.GetFromJsonAsync<PaginaAtividades>(atividadesUrl))!.Itens;
+            var automatica = Assert.Single(atividades, a => a.Acao == "Aprovacao");
+            Assert.True(automatica.Metadados?.Automatica);
+            Assert.Equal(1, automatica.Metadados?.DepartamentosAprovados);
+            Assert.Equal(1, Assert.Single(atividades, a => a.Acao == "AlteracaoDepartamentos")
+                .Metadados?.DepartamentosAdicionados);
 
             Identificar(client, gestorB);
             using var originalBloqueado = await client.GetAsync(publicado);

@@ -1,3 +1,4 @@
+using RapidWiki.Application.Atividades;
 using RapidWiki.Application.Versoes;
 using RapidWiki.Application.Exceptions;
 using RapidWiki.Application.Communication;
@@ -16,17 +17,19 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
     private readonly IImagemProcedimento _imagens;
     private readonly ICommunicationOutbox _outbox;
     private readonly IVersoesPublicadas _versoes;
+    private readonly IAtividadesConteudo _atividades;
     private readonly IProcedimentoRepository _procedimentoRepository;
     private readonly IProcedimentoRascunhoRepository _procedimentoRascunhoRepository;
     private readonly IDepartamentoRepository _departamentoRepository;
     private readonly IUnitOfWork _unitOfWork;
 
-    public UpdateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, ICommunicationOutbox outbox, IVersoesPublicadas versoes, IProcedimentoRepository procedimentoRepository, IProcedimentoRascunhoRepository procedimentoRascunhoRepository, IDepartamentoRepository departamentoRepository, IUnitOfWork unitOfWork)
+    public UpdateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, ICommunicationOutbox outbox, IVersoesPublicadas versoes, IAtividadesConteudo atividades, IProcedimentoRepository procedimentoRepository, IProcedimentoRascunhoRepository procedimentoRascunhoRepository, IDepartamentoRepository departamentoRepository, IUnitOfWork unitOfWork)
     {
         _currentUser = currentUser;
         _imagens = imagens;
         _outbox = outbox;
         _versoes = versoes;
+        _atividades = atividades;
         _procedimentoRepository = procedimentoRepository;
         _procedimentoRascunhoRepository = procedimentoRascunhoRepository;
         _departamentoRepository = departamentoRepository;
@@ -79,6 +82,10 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
             departamentosIds.ToHashSet().SetEquals(atuais.Select(d => d.Id)))
             return procedimento.Id;
 
+        var anteriores = new DadosAntesDaEdicao(revisao?.Titulo ?? procedimento.Titulo,
+            revisao?.Descricao ?? procedimento.Descricao, atuais.Select(d => d.Id).ToHashSet(),
+            revisao?.Conteudo ?? procedimento.Conteudo);
+
         await _imagens.VincularAsync(procedimento.Id, request.Conteudo, procedimento.Conteudo,
             revisao?.Conteudo, cancellationToken);
 
@@ -125,6 +132,11 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
             }
 
             procedimento.RegistrarAlteracaoDeRevisao();
+            var contexto = ContextoAtividade.De(procedimento, rascunho);
+            if (revisao is null)
+                await _atividades.RegistrarAsync(contexto, acesso.Id, AcaoAtividade.InicioRevisao, cancellationToken);
+            await anteriores.RegistrarAlteracoesAsync(_atividades, contexto, acesso.Id,
+                request.Titulo, request.Descricao, cancellationToken, request.Conteudo);
             await _unitOfWork.SaveChangesAsync();
 
             return procedimento.Id;
@@ -141,6 +153,8 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
                 acesso.Id
             );
 
+            await anteriores.RegistrarAlteracoesAsync(_atividades, ContextoAtividade.De(procedimento), acesso.Id,
+                request.Titulo, request.Descricao, cancellationToken, request.Conteudo);
             await _unitOfWork.SaveChangesAsync();
 
             return procedimento.Id;
@@ -148,6 +162,8 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
 
         if (request.Status == StatusProcedimento.Publicado)
         {
+            var revisaoId = ContextoAtividade.De(procedimento, revisao).RevisaoId;
+            anteriores = anteriores with { Departamentos = procedimento.Departamentos.Select(d => d.Id).ToHashSet() };
             procedimento.Atualizar(
                 request.Titulo,
                 request.Descricao,
@@ -165,6 +181,11 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
             }
 
             procedimento.RegistrarPublicacao();
+            var contexto = ContextoAtividade.De(procedimento) with { RevisaoId = revisaoId };
+            await anteriores.RegistrarAlteracoesAsync(_atividades, contexto, acesso.Id,
+                request.Titulo, request.Descricao, cancellationToken, request.Conteudo);
+            await _atividades.RegistrarAsync(contexto, acesso.Id, AcaoAtividade.Publicacao, cancellationToken,
+                exigeEdicao: false);
             await _versoes.RegistrarAsync(new(procedimento, acesso.Id, procedimento.AtualizadoEm), cancellationToken);
             _outbox.RegistrarPublicacao(procedimento.Id, procedimento.AutorId, acesso.Id);
             await _unitOfWork.SaveChangesAsync();

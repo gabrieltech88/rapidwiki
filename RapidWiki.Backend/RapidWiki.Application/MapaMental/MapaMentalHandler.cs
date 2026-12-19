@@ -1,3 +1,5 @@
+using RapidWiki.Application.Atividades;
+using RapidWiki.Domain.Enums;
 using RapidWiki.Application.Versoes;
 using MediatR;
 using RapidWiki.Application.Common.Authorization;
@@ -6,7 +8,8 @@ using RapidWiki.Domain.Entities;
 
 namespace RapidWiki.Application.MapasMentais;
 
-public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurrentUser usuario, IVersoesPublicadas versoes) :
+public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurrentUser usuario, IVersoesPublicadas versoes,
+    IAtividadesConteudo atividades) :
     IRequestHandler<CriarMapaMental, MapaMentalEmEdicao>,
     IRequestHandler<ListarMapasMentais, PaginaMapasMentais>,
     IRequestHandler<ConsultarMapaMental, MapaMentalPublicado>,
@@ -28,6 +31,7 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
             dados.Departamentos, DateTime.UtcNow) { NivelAutor = Acesso.Nivel };
         Acesso.AlterarVisibilidade(mapa, request.Dados.NivelMinimo);
         await repositorio.AdicionarAsync(mapa, ct);
+        await atividades.RegistrarAsync(ContextoAtividade.De(mapa, mapa.Rascunho), usuario.Id, AcaoAtividade.Criacao, ct);
         await repositorio.SalvarAsync(ct);
         return await ProjetarEdicaoAsync(mapa, ct);
     }
@@ -81,7 +85,11 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
         var alteracao = request.Alteracao;
         var rascunho = ExigirRevisao(mapa, new VersaoRevisao(alteracao.RevisaoId, alteracao.Versao));
         var dados = await ValidarDadosAsync(alteracao.Dados, escopo, ct, rascunho);
+        var anteriores = new DadosAntesDaEdicao(rascunho.Titulo, rascunho.Descricao,
+            rascunho.Departamentos.Select(d => d.Id).ToHashSet(), rascunho.Conteudo);
         mapa.AtualizarRascunho(usuario.Id, dados.Titulo, dados.Descricao, dados.Json, dados.Departamentos, DateTime.UtcNow);
+        await anteriores.RegistrarAlteracoesAsync(atividades, ContextoAtividade.De(mapa, rascunho), usuario.Id,
+            dados.Titulo, dados.Descricao, ct, dados.Json);
         await repositorio.SalvarAsync(ct);
         return await ProjetarEdicaoAsync(mapa, ct);
     }
@@ -94,6 +102,8 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
             throw MapaMentalException.Conflito();
 
         mapa.IniciarRevisao(usuario.Id, DateTime.UtcNow);
+        await atividades.RegistrarAsync(ContextoAtividade.De(mapa, mapa.Rascunho), usuario.Id,
+            AcaoAtividade.InicioRevisao, ct);
         await repositorio.SalvarAsync(ct);
         return await ProjetarEdicaoAsync(mapa, ct);
     }
@@ -105,7 +115,11 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
         var atuais = mapa.VersaoPublicada == 0 ? rascunho.Departamentos : mapa.Departamentos;
         if (!Acesso.PodeAlterarDepartamentos(escopo, atuais, rascunho.Departamentos.Select(d => d.Id)))
             throw MapaMentalException.Proibido();
+        var departamentosAnteriores = atuais.Select(d => d.Id).ToHashSet();
         mapa.Publicar(DateTime.UtcNow);
+        var contexto = ContextoAtividade.De(mapa) with { RevisaoId = rascunho.Id };
+        await DadosAntesDaEdicao.RegistrarDepartamentosAsync(atividades, contexto, usuario.Id, departamentosAnteriores, ct);
+        await atividades.RegistrarAsync(contexto, usuario.Id, AcaoAtividade.Publicacao, ct, exigeEdicao: false);
         await versoes.RegistrarAsync(new(mapa, usuario.Id), ct);
         await repositorio.SalvarAsync(ct);
         return await ProjetarEdicaoAsync(mapa, ct);
@@ -114,11 +128,13 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
     public async Task Handle(DescartarRevisaoMapaMental request, CancellationToken ct)
     {
         var (mapa, _) = await ObterEditavelAsync(request.Id, ct);
-        ExigirRevisao(mapa, request.Revisao);
+        var rascunho = ExigirRevisao(mapa, request.Revisao);
         if (mapa.VersaoPublicada == 0)
             throw MapaMentalException.Conflito();
 
         mapa.DescartarRevisao();
+        await atividades.RegistrarAsync(ContextoAtividade.De(mapa, rascunho), usuario.Id,
+            AcaoAtividade.DescarteRevisao, ct);
         await repositorio.SalvarAsync(ct);
     }
 

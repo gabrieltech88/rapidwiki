@@ -1,3 +1,5 @@
+import { isActivityTabChange } from "@/routes/activityNavigation";
+import { ContentActivities, ContentSectionNav } from "@/components/ContentActivities/ContentActivities";
 import { ContentVisibilityEditor } from "@/components/ContentVisibility/ContentVisibility";
 import { ArrowLeft, GitBranch, Save, Send, Trash2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -69,7 +71,8 @@ function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search
         : dirty || textPending ? "Alterações pendentes" : "Todas as alterações salvas";
 
     const hasPending = dirty || textPending || collaboration.unconfirmed;
-    const blocker = useBlocker(() => !skipBlocker.current && (hasPending || busy));
+    const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+        !skipBlocker.current && (hasPending || busy) && !isActivityTabChange(currentLocation, nextLocation));
 
     useEffect(() => {
         const element = dialog.current;
@@ -91,6 +94,7 @@ function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search
     const title = local?.titulo || server.publicado?.mapa.titulo || "Mapa mental";
     const status = local ? (server.versaoPublicada ? "Em revisão" : "Rascunho") : server.versaoPublicada ? "Publicado" : "Rascunho";
     const accessibleDepartments = departments.data;
+    const showingActivities = search.get("aba") === "atividades";
 
     return (
         <div className={styles.editorPage} data-rw-theme={theme} ref={setContainer}>
@@ -104,7 +108,7 @@ function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search
                         <MindMapParticipants participants={collaboration.participants} self={collaboration.self} />
                     </div>
                 </div>
-                <div className={styles.editorActions}>
+                {!showingActivities && <div className={styles.editorActions}>
                     {document && <MindMapExport key={server.rascunho?.revisaoId ?? "publicado"} id={server.id}
                         disabled={busy}
                         source={local && server.rascunho
@@ -143,7 +147,7 @@ function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search
                             skipBlocker.current = true;
                             navigate(back, { replace: true });
                         })} />
-                </div>
+                </div>}
             </header>
 
 
@@ -156,34 +160,38 @@ function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search
                 )}
             </Callout>}
 
-            <div className={styles.detailsBar}>
-                {local && <details className={styles.details}>
-                    <summary>Detalhes do mapa</summary>
-                    {departments.error && <div role="alert">
-                        <p>{departments.error}</p>
-                        <Button onClick={departments.retry}>Tentar novamente</Button>
-                    </div>}
-                    {departments.loading && <p role="status">Carregando departamentos…</p>}
-                    {accessibleDepartments && (
-                        <fieldset className={styles.formGroup} disabled={busy || stale || !online}>
-                            <MindMapFields value={local} departments={accessibleDepartments}
-                                onChange={(details, typing) => editor.setLocal(current => current ? {
-                                    ...current, titulo: details.titulo, descricao: details.descricao, departamentosIds: details.departamentosIds,
-                                } : current, typing ? "metadata" : undefined)}
-                                onTextBlur={() => editor.setLocal(current => current ? {
-                                    ...current, titulo: current.titulo.trim(), descricao: current.descricao.trim(),
-                                } : current)} />
-                        </fieldset>
-                    )}
-                </details>}
-                {can("mapas-mentais.atualizar-revisao") && <ContentVisibilityEditor kind="mapas-mentais" id={server.id} />}
-            </div>
+            <ContentSectionNav label="Edição do mapa mental" primary="Edição" />
+            {showingActivities && <ContentActivities path={`/mapamental/${server.id}`} />}
+            <div hidden={showingActivities} className={styles.editingPanel}>
+                <div className={styles.detailsBar}>
+                    {local && <details className={styles.details}>
+                        <summary>Detalhes do mapa</summary>
+                        {departments.error && <div role="alert">
+                            <p>{departments.error}</p>
+                            <Button onClick={departments.retry}>Tentar novamente</Button>
+                        </div>}
+                        {departments.loading && <p role="status">Carregando departamentos…</p>}
+                        {accessibleDepartments && (
+                            <fieldset className={styles.formGroup} disabled={busy || stale || !online}>
+                                <MindMapFields value={local} departments={accessibleDepartments}
+                                    onChange={(details, typing) => editor.setLocal(current => current ? {
+                                        ...current, titulo: details.titulo, descricao: details.descricao, departamentosIds: details.departamentosIds,
+                                    } : current, typing ? "metadata" : undefined)}
+                                    onTextBlur={() => editor.setLocal(current => current ? {
+                                        ...current, titulo: current.titulo.trim(), descricao: current.descricao.trim(),
+                                    } : current)} />
+                            </fieldset>
+                        )}
+                    </details>}
+                    {can("mapas-mentais.atualizar-revisao") && <ContentVisibilityEditor kind="mapas-mentais" id={server.id} />}
+                </div>
 
-            {document && <MindMapCanvas key={local ? `${server.rascunho?.revisaoId}-${editor.generation}` : `publicado-${server.versaoPublicada}`}
-                document={document} onTextPending={setTextPending} onCommitText={local ? editor.editDocument : undefined} presence={local ? collaboration : undefined} editing={local && !busy && online ? {
-                    change: editor.editDocument, endGroup: editor.endGroup,
-                    undo: editor.undo, redo: editor.redo, canUndo: editor.canUndo, canRedo: editor.canRedo,
-                } : undefined} />}
+                {document && <MindMapCanvas key={local ? `${server.rascunho?.revisaoId}-${editor.generation}` : `publicado-${server.versaoPublicada}`}
+                    document={document} onTextPending={setTextPending} onCommitText={local ? editor.editDocument : undefined} presence={local ? collaboration : undefined} editing={local && !busy && online ? {
+                        change: editor.editDocument, endGroup: editor.endGroup,
+                        undo: editor.undo, redo: editor.redo, canUndo: editor.canUndo, canRedo: editor.canRedo,
+                    } : undefined} />}
+            </div>
 
             <dialog ref={dialog} className={styles.dialog} aria-labelledby="mind-map-leave-title" onCancel={event => {
                 event.preventDefault();

@@ -133,3 +133,16 @@ A publicação cria a versão 1. O sistema solicita ciência quando o autor marc
 O acompanhamento usa a coorte publicada como denominador, inclusive para versões anteriores. Visualização e confirmação são contadas por pessoa e versão. A confirmação também registra uma visualização quando ela ainda está ausente. Para avisos sem exigência de ciência, a quantidade de pendências é zero e o percentual de confirmação é nulo.
 
 O IP vem de `HttpContext.Connection.RemoteIpAddress`, após o middleware de forwarded headers quando `PasswordRecovery__TrustLoopbackProxy` habilita a confiança no proxy local. O controller não lê cabeçalhos de IP enviados pelo cliente. O worker limpa IP e User-Agent após 90 dias, com verificação diária. Os horários das interações e os snapshots de versão ficam associados ao aviso publicado. [Persistência](database.md#ciência-e-versões-de-avisos)
+
+## Atividades de conteúdo
+
+Os handlers de procedimentos e mapas mentais adicionam atividades ao mesmo
+`DbContext` que grava a operação. A gravação única também inclui, quando
+aplicável, o snapshot publicado, as decisões e a outbox. Um salvamento sem
+alteração relevante ou uma tentativa rejeitada não acrescenta eventos.
+
+No mapa mental, a linha do tempo registra o salvamento integral quando há
+mudança e registra operações colaborativas quando mudam título, descrição ou
+departamentos. As operações individuais de nós e conexões ficam no fluxo de
+colaboração, e a publicação registra o resultado da revisão.
+[Contrato da API](api.md#atividades-de-conteúdo) · [Persistência](database.md#atividades-de-procedimentos-e-mapas-mentais)

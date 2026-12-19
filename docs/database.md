@@ -185,3 +185,16 @@ Imagens históricas usam o armazenamento existente. Links internos de download
 mantêm o arquivo protegido contra exclusão enquanto fizer parte de um snapshot
 e o download continua sujeito às permissões do arquivo. A exclusão definitiva
 do conteúdo remove seus snapshots e libera as referências aos anexos.
+
+## Atividades de procedimentos e mapas mentais
+
+A migration `20261219163114_AddAtividadesConteudo` cria `AtividadesConteudo`
+e `AtividadesConteudoDepartamentos` após `AddVersoesPublicadas`. As tabelas
+começam vazias. Os índices por conteúdo e ID do evento atendem à paginação
+por cursor e os vínculos departamentais guardam o escopo no momento da ação.
+
+Os eventos são somente de inserção e guardam identificadores, nome do ator,
+data UTC, versão, publicação e metadados mínimos. Excluir o conteúdo ou uma
+conta preserva os registros. A API exige um conteúdo acessível para consultá-los.
+O `DbContext` rejeita alterações e exclusões de eventos e de seus vínculos.
+A reversão da migration remove as duas tabelas de atividades.

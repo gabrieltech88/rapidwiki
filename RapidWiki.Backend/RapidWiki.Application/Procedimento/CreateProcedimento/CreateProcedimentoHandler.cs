@@ -1,3 +1,4 @@
+using RapidWiki.Application.Atividades;
 using RapidWiki.Application.Versoes;
 using RapidWiki.Domain.Enums;
 using RapidWiki.Application.Communication;
@@ -20,8 +21,9 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
     private readonly IImagemProcedimento _imagens;
     private readonly ICommunicationOutbox _outbox;
     private readonly IVersoesPublicadas _versoes;
+    private readonly IAtividadesConteudo _atividades;
 
-    public CreateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, ICommunicationOutbox outbox, IVersoesPublicadas versoes, IProcedimentoRepository procedimentoRepository, IUnitOfWork unitOfWork, IMapper mapper, IDepartamentoRepository departamentoRepository)
+    public CreateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, ICommunicationOutbox outbox, IVersoesPublicadas versoes, IAtividadesConteudo atividades, IProcedimentoRepository procedimentoRepository, IUnitOfWork unitOfWork, IMapper mapper, IDepartamentoRepository departamentoRepository)
     {
         _procedimentoRepository = procedimentoRepository;
         _mapper = mapper;
@@ -31,6 +33,7 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
         _imagens = imagens;
         _outbox = outbox;
         _versoes = versoes;
+        _atividades = atividades;
     }
 
     public async Task<Guid> Handle(CreateProcedimentoRequest request, CancellationToken cancellationToken)
@@ -78,9 +81,17 @@ public class CreateProcedimentoHandler : IRequestHandler<CreateProcedimentoReque
         await _imagens.VincularAsync(procedimento.Id, procedimento.Conteudo, null, null, cancellationToken);
         var result = await _procedimentoRepository.CreateAsync(procedimento);
 
-        if (procedimento.Status == StatusProcedimento.Publicado)
-        {
+        var publicado = procedimento.Status == StatusProcedimento.Publicado;
+        if (publicado)
             procedimento.RegistrarPublicacao();
+
+        var contexto = ContextoAtividade.De(procedimento);
+        await _atividades.RegistrarAsync(contexto, acesso.Id, AcaoAtividade.Criacao, cancellationToken,
+            exigeEdicao: !publicado);
+        if (publicado)
+        {
+            await _atividades.RegistrarAsync(contexto, acesso.Id, AcaoAtividade.Publicacao, cancellationToken,
+                exigeEdicao: false);
             await _versoes.RegistrarAsync(new(procedimento, acesso.Id, procedimento.AtualizadoEm), cancellationToken);
             _outbox.RegistrarPublicacao(procedimento.Id, procedimento.AutorId);
         }

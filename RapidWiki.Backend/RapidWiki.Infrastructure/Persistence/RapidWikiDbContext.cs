@@ -37,6 +37,7 @@ public partial class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, 
     {
         base.OnModelCreating(modelBuilder);
         MapearVersoes(modelBuilder);
+        MapearAtividades(modelBuilder);
 
         modelBuilder.MapCommunication();
         modelBuilder.MapAvisos();
