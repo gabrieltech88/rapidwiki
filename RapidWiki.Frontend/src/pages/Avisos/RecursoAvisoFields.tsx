@@ -1,5 +1,6 @@
+import { Select } from "@/design-system/Selectors";
 import { useEffect, useRef, useState } from "react";
-import { Button, Field, Input } from "@/design-system/Controls";
+import { Button, Field, Input, SearchInput } from "@/design-system/Controls";
 import { Callout } from "@/design-system/Feedback";
 import { useAuth } from "@/hooks/useAuth";
 import { getGmud, getGmuds } from "@/services/gmudService";
@@ -24,6 +25,7 @@ export function RecursoAvisoFields({ tipo, value, idInicial, onChange }: {
     const [resposta, setResposta] = useState<{ consulta: { termo: string }; itens?: Resultado[]; mais?: boolean }>();
     const [selecionado, setSelecionado] = useState<Resultado>();
     const atual = resposta?.consulta === consulta ? resposta : undefined;
+    const itens = atual?.itens;
 
     useEffect(() => {
         if (!idInicial || !podeConsultar) return;
@@ -70,26 +72,31 @@ export function RecursoAvisoFields({ tipo, value, idInicial, onChange }: {
         {podeBuscar && <>
             <Field id="aviso-busca-recurso" label={tipo === "Gmud" ? "Buscar GMUD por código ou título" : "Buscar procedimento publicado"}>
                 {props => <div className={styles.actions}>
-                    <Input {...props} ref={campo} type="search" maxLength={200} onKeyDown={event => {
+                    <SearchInput {...props} ref={campo} maxLength={200} onKeyDown={event => {
                         if (event.key === "Enter") { event.preventDefault(); buscar(); }
                     }} />
                     <Button onClick={() => buscar()}>Buscar recurso</Button>
                 </div>}
             </Field>
-            {consulta && (!atual ? <p role="status">Buscando recursos…</p> : !atual.itens
+            {consulta && (!atual ? <p role="status">Buscando recursos…</p> : !itens
                 ? <Callout tone="danger" role="alert" title="Não foi possível buscar os recursos.">
                     <Button onClick={() => setConsulta({ ...consulta })}>Tentar novamente</Button>
                 </Callout>
                 : <div>
-                    <p role="status">{atual.itens.length ? "Selecione um recurso nos resultados." : "Nenhum recurso encontrado."}
+                    <p role="status">{itens.length ? "Selecione um recurso nos resultados." : "Nenhum recurso encontrado."}
                         {atual.mais && " Refine a busca para encontrar outros resultados."}</p>
-                    <ul className={styles.resourceList}>
-                        {atual.itens.map(item => <li key={item.id}><Button aria-pressed={item.id === value} onClick={() => {
-                            onChange(item.id);
-                            setSelecionado(item);
-                            setConsulta(undefined);
-                        }}>{item.title}</Button></li>)}
-                    </ul>
+                    {itens.length > 0 && <Field label="Recurso encontrado">
+                        {props => <Select {...props} value={itens.some(item => item.id === value) ? value : ""}
+                            options={itens.map(item => ({ value: item.id, label: item.title }))}
+                            onValueChange={id => {
+                                const item = itens.find(item => item.id === id);
+                                if (!item) return;
+                                onChange(item.id);
+                                setSelecionado(item);
+                                setConsulta(undefined);
+                                campo.current?.focus();
+                            }} />}
+                    </Field>}
                 </div>)}
         </>}
         {tituloSelecionado && <p role="status">Recurso selecionado · {tituloSelecionado}</p>}

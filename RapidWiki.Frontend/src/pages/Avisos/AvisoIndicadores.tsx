@@ -4,7 +4,8 @@ import { erroAviso, listarVersoesAviso, obterHistoricoCiencia, obterIndicadoresA
 import type { HistoricoCiencia, IndicadoresAviso, VersaoAvisoResumo } from "@/types/Aviso";
 import { ArrowLeft } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Button, ButtonLink, Field, Select } from "@/design-system/Controls";
+import { Button, ButtonLink, Field } from "@/design-system/Controls";
+import { Select } from "@/design-system/Selectors";
 import { DataTable, Pagination } from "@/design-system/DataTable";
 import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
 import { paginaAvisos } from "./avisoNavigation";
@@ -58,16 +59,15 @@ function SelecaoVersao({ id, versoes }: { id: string; versoes: VersaoAvisoResumo
     if (!numero) return <EmptyState title="Nenhuma versão publicada" description="Os indicadores ficam disponíveis após a publicação." />;
     return <>
         <Field label="Versão publicada">
-            {props => <Select {...props} value={numero} onChange={event => {
+            {props => <Select {...props} value={numero} onValueChange={choice => {
                 const next = new URLSearchParams(params);
-                next.set("versao", event.target.value);
+                next.set("versao", choice);
                 next.delete("pagina");
                 setParams(next);
-            }}>
-                {versoes.map(item => <option value={item.numero} key={item.numero}>
-                    Versão {item.numero} · {formatador.format(new Date(item.criadaEm))}
-                </option>)}
-            </Select>}
+            }}
+                options={[
+                    ...versoes.map(item => ({ value: item.numero, label: `Versão ${item.numero} · ${formatador.format(new Date(item.criadaEm))}` })),
+                ]} />}
         </Field>
         <Relatorio key={numero} id={id} versao={numero} pagina={pagina} setPagina={value => {
             const next = new URLSearchParams(params);

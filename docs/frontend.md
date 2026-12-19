@@ -4,7 +4,7 @@ A SPA usa React 19, TypeScript 6, Vite 8, React Router 7, Axios e Tiptap 3. O [p
 
 ## Design System
 
-Consulte as primitivas, os tokens e a demonstração de desenvolvimento no [guia do Design System](design-system.md).
+Use `Select` para uma escolha, `MultiSelect` para várias e `Combobox` para pesquisar opções. Importe os três de `@/design-system/Selectors` e associe o controle ao rótulo, à dica e ao erro por meio de `Field`. Os seletores usam Base UI para a navegação por teclado, o foco e os estados de seleção. Use `SearchInput` em buscas e `SectionNav` para links entre seções da mesma área. [Guia do Design System](design-system.md)
 
 ## Navegação global
 
@@ -61,7 +61,7 @@ No mobile, o menu **Criar** abre dentro do diálogo da Sidebar para receber toqu
 
 Em Favoritos, o título e os departamentos usam cores neutras. Os chevrons indicam a expansão e a cor de destaque identifica o atalho da página ativa.
 
-O catálogo usa a listagem de departamentos acessíveis da API. `DepartmentFavoritesProvider` é montado no layout protegido com a chave da conta autenticada e consulta os favoritos da sessão. Após a confirmação da API, atualiza a estrela no catálogo e os atalhos da Sidebar usando o mesmo estado. Logout e troca de conta descartam esse estado. A preferência fica no MySQL e é recuperada ao iniciar outra sessão.
+O catálogo usa a listagem de departamentos acessíveis da API. A busca ignora acentos e pode ser combinada com o filtro de favoritos. Procedimentos, Mapas mentais e Arquivos compartilham o cabeçalho do departamento. Os rascunhos e o mural reutilizam a mesma navegação entre seções. `DepartmentFavoritesProvider` é montado no layout protegido com a chave da conta autenticada e consulta os favoritos da sessão. Após a confirmação da API, atualiza a estrela no catálogo e os atalhos da Sidebar usando o mesmo estado. Logout e troca de conta descartam esse estado. A preferência fica no MySQL e é recuperada ao iniciar outra sessão.
 
 O catálogo usa `useToast` para informar o sucesso ou a falha ao favoritar ou desfavoritar. O `ToastProvider` do layout protegido suporta sucesso, erro, informação e aviso. As notificações aparecem no canto inferior direito e fecham em cerca de quatro segundos ou pelo botão de fechar.
 
@@ -71,7 +71,7 @@ O catálogo usa `useToast` para informar o sucesso ou a falha ao favoritar ou de
 
 ## Administração
 
-As áreas de usuários, departamentos, cargos e catálogos têm navegação comum. As buscas de usuários e departamentos são independentes. Os filtros e a página ficam na URL, e o retorno da saúde e dos catálogos de GMUD recupera a tela de origem.
+A criação de usuários envia o telefone vazio e a edição reenvia o valor retornado pela API para preservar os cadastros existentes. As áreas de usuários, departamentos, cargos e catálogos têm navegação comum. As buscas de usuários e departamentos são independentes. Os filtros e a página ficam na URL, e o retorno da saúde e dos catálogos de GMUD recupera a tela de origem.
 
 ## Categorias de avisos
 
@@ -93,11 +93,13 @@ Ao abrir o link de validação sem sessão, o login retoma o detalhe da GMUD. O 
 - **Formulário:** organizado nos blocos do processo, com listas de passos e comunicações que permitem incluir, remover e reordenar itens. Prioridade fica ao lado do tipo; protocolos IXC e links de documentação são incluídos um a um (Enter ou **Adicionar**) e aparecem como etiquetas removíveis, e a documentação aceita só endereços `http` ou `https`; os ambientes afetados são caixas de seleção carregadas de `get_ambientes`. No impacto, a duração da indisponibilidade é escolhida em horas, em blocos de 30 minutos, e **Pode impactar clientes** abre a quantidade e a observação. No bloco **Equipe responsável**, executores e validadores são escolhidos numa lista e viram etiquetas removíveis; a lista de validadores mostra só `Admin` e `Editor` (`gestor` em `get_usuarios`) e deixa de fora o solicitante, o responsável técnico e os executores. O mesmo bloco tem o campo de recursos necessários para implementação. O risco tem nível, risco da execução e risco da não implementação. A janela tem a data alternativa (backup) e o backup de dados. A descrição de cada passo é uma caixa de texto que cresce com o conteúdo. Na comunicação, **Avisar usuário da wiki** pesquisa usuários ativos por nome ou e-mail e inclui o escolhido com o canal E-mail e o e-mail do cadastro; trocar o canal para Telefone ou WhatsApp preenche o telefone, e o contato continua editável. A parte de um usuário da wiki fica somente leitura, e um usuário que deixou de estar ativo vira parte digitada ao abrir o formulário. Salvar não envia a GMUD; o envio fica no detalhe, que mostra as pendências. As datas usam `datetime-local` no fuso do navegador e são enviadas em ISO UTC. Ao editar uma GMUD aprovada, a tela avisa que ela volta para a validação. A GMUD de correção copia da original prioridade, protocolos, ambientes, impacto, equipe responsável e comunicação, mas não a documentação. O detalhe e o PDF mostram os links de documentação, e o detalhe os abre em nova aba. Alterações não salvas são protegidas como no formulário de procedimentos.
 - **Detalhe:** os botões dependem de `acoes`, calculado pela API para o usuário da sessão. O painel de regras mostra, conforme o status, as pendências de envio, a validação (V01), as condições para encerrar a execução ou as de conclusão (C01, C02). Uma transição recusada com `422` lista as regras pendentes. O bloco **Validadores** destaca quem ainda não deu o De acordo ou não comentou a execução e tem a tabela com a coluna **Validação do plano** (só na GMUD normal) e a coluna **Comentário da execução**, depois do encerramento, com a data de cada registro. Os botões De acordo, Não de acordo, Execução sem ressalvas e Execução com ressalvas ficam na barra de ações, só para o validador. A descrição dos passos preserva as quebras de linha. Quem opera a execução altera o status dos passos e marca as comunicações enviadas na própria tabela. Encerrar a execução, aprovar como gerente (emergencial), cancelar, iniciar a execução, validar, comentar e registrar ocorrência abrem um diálogo que exige o texto quando a regra pede. A lista e o detalhe mostram selos de status, tipo, prioridade, risco e **Aguardando gerente** na emergencial pendente. O histórico aparece do mais recente para o mais antigo, com o papel de cada pessoa.
 - **Datas da GMUD:** o seletor compartilhado usa calendário com horário de 24 horas e aceita digitação em dd/MM/aaaa HH:mm. Os campos mantêm o horário local durante a edição e usam a conversão existente para UTC ao enviar. Início, fim e deadline podem ficar vazios no rascunho e são exigidos no envio para validação.
-- **Administração:** o modal de usuário tem o campo opcional **Telefone**, usado na comunicação da GMUD, e a caixa **Gerente (aprova GMUD emergencial)**, e a lista mostra "· Gerente" ao lado do perfil.
+- **Administração:** a comunicação da GMUD continua a usar o telefone dos cadastros que já têm esse dado. O modal de usuário permite configurar **Gerente da empresa**, e a lista indica a função ao lado do perfil.
 
 O painel de andamento mostra a próxima etapa, o responsável técnico e os validadores pendentes. As regras avaliadas pela API ficam acessíveis pelo atalho **Ver impedimentos desta etapa**. Os atalhos de seção levam ao plano e ao histórico sem sair da tela. O retorno pela interface recupera os filtros e a página da lista de GMUDs.
 
 ## Editor, imagens e visualização
+
+A criação e a edição de procedimentos agrupam os campos em **Identificação**, **Acesso e publicação** e **Conteúdo**. O atalho **Consultar padrão** abre o guia em outra aba para preservar a edição em andamento.
 
 - O `SimpleEditor` usa Tiptap e extensões de formatação, listas, tabelas, links e imagens. A edição grava `JSON.stringify(editor.getJSON())` no campo de conteúdo e carrega JSON existente ou Markdown legado.
 - A página `Procedure` renderiza o JSON com o schema do Tiptap em HTML estático. O navegador controla a seleção e a cópia nativas, inclusive dentro de tabelas e blocos de código. O fallback Markdown usa React Markdown e `remark-gfm`. Nos dois formatos, o botão **Copiar código** envia o texto integral do bloco para a área de transferência e informa o resultado pelo toast.
@@ -140,7 +142,7 @@ Use `useToast()` nas ações iniciadas pelo usuário. O `ToastProvider` envolve 
 
 ## Estilos e build
 
-O tema claro usa o fundo principal `#F7F8FA` e superfícies secundárias brancas. Os tokens em [variables.css](../RapidWiki.Frontend/src/styles/variables.css) são compartilhados pelo layout, pela leitura e pelo editor.
+O `AppLayout` pinta o fundo principal com `data-rw-canvas`. O atributo `data-rw-theme` fornece tokens de tema também aos menus e diálogos montados em portais. Os contêineres de página são transparentes e os componentes usam superfícies semânticas quando precisam delimitar conteúdo ou interação. O editor e os módulos legados continuam a usar os tokens de [variables.css](../RapidWiki.Frontend/src/styles/variables.css).
 
 Páginas e componentes usam CSS Modules, com base e variáveis em `src/styles/`. O editor também usa SCSS modularizado por componente, extensão e nó. `vite.config.ts` carrega o plugin React e resolve `@` para `src/`.
 
@@ -152,7 +154,7 @@ Páginas e componentes usam CSS Modules, com base e variáveis em `src/styles/`.
 
 ## Mural de avisos
 
-Abra **Mural de avisos** no menu para consultar comunicados recentes, pesquisar por título ou conteúdo e filtrar por categoria ou prioridade. **Recentes** inclui publicações dos últimos 60 dias e avisos fixados. O **Histórico** reúne todos os avisos publicados que a conta pode ler.
+Abra **Mural de avisos** no menu para consultar comunicados recentes, pesquisar por título ou conteúdo e filtrar por categoria ou prioridade. **Recentes** inclui publicações dos últimos 60 dias e avisos fixados. O **Histórico** reúne todos os avisos publicados que a conta pode ler. Cada linha mostra remetente, assunto, data, prioridade e, quando aplicável, fixação e ciência pendente. A categoria preenche a linha secundária quando a resposta não traz prévia. O endpoint atual fornece o texto completo no detalhe, onde cabeçalho, metadados e corpo têm áreas próprias.
 
 Em **Gerenciar avisos**, editores, gestores e administradores encontram os comunicados do seu escopo, incluindo rascunhos e agendamentos. O formulário pré-seleciona pessoas ao escolher departamentos e cargos e permite marcar e desmarcar destinatários individualmente. Salve como rascunho para publicar pela tela de detalhe ou informe data e hora locais para agendar. Rascunhos e agendamentos pendentes podem ser excluídos. Avisos publicados permanecem no Histórico. Ao alterar título, conteúdo ou prioridade, o formulário publica uma nova versão com a mesma categoria e o mesmo público. [Contrato da API](api.md#mural-de-avisos)
 

@@ -2,12 +2,13 @@ import { getGmudCatalog } from "@/services/gmudCatalogService";
 import type { GmudCatalog } from "@/types/GmudCatalog";
 import { DateTimePicker } from "@/components/DateTimePicker/DateTimePicker";
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowDown, ArrowLeft, ArrowUp, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { useTheme } from "@/contexts/ThemeContext";
-import { Button, ButtonLink, Input, Select, Textarea } from "@/design-system/Controls";
+import { Button, ButtonLink, Input, Textarea } from "@/design-system/Controls";
+import { Combobox, Select } from "@/design-system/Selectors";
 import { Callout } from "@/design-system/Feedback";
 import { gmudListBack, useGmudSectionNavigation } from "./gmudNavigation";
 import { useToast } from "@/contexts/ToastContext";
@@ -478,40 +479,17 @@ function BuscaUsuarioAvisado({ usuarios, jaIncluidos, onEscolher }: {
     return (
         <div className={styles.field}>
             <label htmlFor="buscaAvisado">Avisar usuário da wiki</label>
-            <div className={styles.searchBox}>
-                <Search size={14} aria-hidden="true" />
-                <Input
-                    id="buscaAvisado"
-                    type="search"
-                    value={termo}
-                    autoComplete="off"
-                    onChange={(event) => setTermo(event.target.value)}
-                    onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                            event.preventDefault();
-                            if (resultados.length > 0) escolher(resultados[0]);
-                        }
-                    }}
-                    placeholder="Pesquise pelo nome ou e-mail"
-                    aria-describedby="buscaAvisado-dica"
-                />
-            </div>
-            {busca && (
-                resultados.length > 0 ? (
-                    <ul className={styles.searchResults} aria-label="Usuários encontrados">
-                        {resultados.map((usuario) => (
-                            <li key={usuario.id}>
-                                <Button type="button" onClick={() => escolher(usuario)}>
-                                    <strong>{usuario.nome}</strong>
-                                    <span>{[usuario.email, usuario.telefone].filter(Boolean).join(" · ")}</span>
-                                </Button>
-                            </li>
-                        ))}
-                    </ul>
-                ) : (
-                    <span className={styles.fieldHint}>Nenhum usuário encontrado.</span>
-                )
-            )}
+            <Combobox id="buscaAvisado" value="" searchValue={termo} onSearchChange={setTermo}
+                placeholder="Pesquise pelo nome ou e-mail" aria-describedby="buscaAvisado-dica"
+                options={resultados.map(usuario => ({
+                    value: usuario.id,
+                    label: usuario.nome,
+                    description: [usuario.email, usuario.telefone].filter(Boolean).join(" · "),
+                }))}
+                onValueChange={id => {
+                    const usuario = resultados.find(item => item.id === id);
+                    if (usuario) escolher(usuario);
+                }} />
             <span id="buscaAvisado-dica" className={styles.fieldHint}>
                 O usuário entra na lista abaixo com o contato do cadastro, conforme o canal escolhido. Para clientes ou
                 terceiros, use Adicionar comunicação.
@@ -538,13 +516,11 @@ function SeletorUsuarios({ id, rotulo, dica, usuarios, valores, onChange }: {
             <Select
                 id={id}
                 value=""
-                onChange={(event) => event.target.value && onChange([...valores, event.target.value])}
-            >
-                <option value="">{disponiveis.length > 0 ? "Adicionar…" : "Ninguém disponível"}</option>
-                {disponiveis.map((usuario) => (
-                    <option key={usuario.id} value={usuario.id}>{usuario.nome}</option>
-                ))}
-            </Select>
+                onValueChange={(choice) => choice && onChange([...valores, choice])}
+                options={[
+                    { value: "", label: disponiveis.length > 0 ? "Adicionar…" : "Ninguém disponível" },
+                    ...disponiveis.map((usuario) => ({ value: usuario.id, label: usuario.nome })),
+                ]} />
             {valores.length > 0 ? (
                 <ul className={styles.chips} aria-label={rotulo}>
                     {valores.map((valor) => (
@@ -606,23 +582,19 @@ function Passos({ itens, usuarios, onChange }: {
                         <Select
                             id={`${passo.chave}-responsavel-usuario`}
                             value={passo.responsavelUsuarioId}
-                            onChange={(event) => {
-                                const id = event.target.value;
+                            onValueChange={(choice) => {
+                                const id = choice;
                                 const usuario = usuarios.find((item) => item.id === id);
                                 alterar({
                                     responsavelUsuarioId: id,
                                     responsavel: usuario?.nome ?? passo.responsavel,
                                 });
                             }}
-                        >
-                            <option value="">Responsável externo ou texto livre</option>
-                            {passo.responsavelUsuarioId && !usuarios.some((usuario) => usuario.id === passo.responsavelUsuarioId) && (
-                                <option value={passo.responsavelUsuarioId}>Conta indisponível — selecione outra ou remova</option>
-                            )}
-                            {usuarios.map((usuario) => (
-                                <option key={usuario.id} value={usuario.id}>{usuario.nome}</option>
-                            ))}
-                        </Select>
+                            options={[
+                                { value: "", label: "Responsável externo ou texto livre" },
+                                ...(passo.responsavelUsuarioId && !usuarios.some((usuario) => usuario.id === passo.responsavelUsuarioId) ? [{ value: passo.responsavelUsuarioId, label: "Conta indisponível — selecione outra ou remova" }] : []),
+                                ...usuarios.map((usuario) => ({ value: usuario.id, label: usuario.nome })),
+                            ]} />
                         <span className={styles.fieldHint}>A seleção liga explicitamente o passo a uma conta ativa; não altera quem pode executar a GMUD.</span>
                     </div>
                 </>
@@ -849,7 +821,7 @@ export function GmudForm() {
     const editandoAprovada = gmud?.status === "Aprovada";
     const usuariosPorId = new Map(usuarios.map((usuario) => [usuario.id, usuario]));
     const opcoesUsuarios = usuarios.map((usuario) => (
-        <option key={usuario.id} value={usuario.id}>{usuario.nome}</option>
+        { value: usuario.id, label: usuario.nome }
     ));
     // Quem abre ou executa a GMUD não a valida (regra E02); a lista de validadores já os deixa de fora.
     const solicitanteId = gmud?.solicitante.id ?? user?.id;
@@ -954,12 +926,10 @@ export function GmudForm() {
                                 id="tipo"
                                 value={form.tipo}
                                 disabled={Boolean(gmud && gmud.status !== "Rascunho")}
-                                onChange={(event) => alterar("tipo", event.target.value as TipoGmud)}
-                            >
-                                {opcoes(TIPO_GMUD).map((opcao) => (
-                                    <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
-                                ))}
-                            </Select>
+                                onValueChange={(choice) => alterar("tipo", choice as TipoGmud)}
+                                options={[
+                                    ...opcoes(TIPO_GMUD).map((opcao) => ({ value: opcao.value, label: opcao.label })),
+                                ]} />
                             <span className={styles.fieldHint}>
                                 {form.tipo === "Emergencial"
                                     ? "Executada sem validação prévia; os validadores comentam depois e um gerente aprova."
@@ -971,12 +941,10 @@ export function GmudForm() {
                             <Select
                                 id="prioridade"
                                 value={form.prioridade}
-                                onChange={(event) => alterar("prioridade", event.target.value as PrioridadeGmud)}
-                            >
-                                {opcoes(PRIORIDADE).map((opcao) => (
-                                    <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
-                                ))}
-                            </Select>
+                                onValueChange={(choice) => alterar("prioridade", choice as PrioridadeGmud)}
+                                options={[
+                                    ...opcoes(PRIORIDADE).map((opcao) => ({ value: opcao.value, label: opcao.label })),
+                                ]} />
                         </div>
                     </div>
                     <ListaTextos
@@ -1037,25 +1005,20 @@ export function GmudForm() {
                 <Secao id="impacto" titulo="Impacto">
                     <div className={styles.field}>
                         <label htmlFor="impactoOpcao">Opção de impacto</label>
-                        <Select id="impactoOpcao" value={form.impactoOpcaoId} onChange={event => {
-                            const id = event.target.value;
+                        <Select id="impactoOpcao" value={form.impactoOpcaoId} onValueChange={choice => {
+                            const id = choice;
                             const opcao = catalogo.impactos.find(item => item.id === id);
                             alterar("impactoOpcaoId", id);
                             if (opcao) {
                                 alterar("haveraIndisponibilidade", opcao.haveraIndisponibilidade);
                                 alterar("impactaClientes", opcao.impactaClientes);
                             }
-                        }}>
-                            <option value="">Preenchimento manual</option>
-                            {form.impactoOpcaoId && !catalogo.impactos.some(item => item.id === form.impactoOpcaoId) &&
-                                <option value={form.impactoOpcaoId}>{gmud?.impactoOpcaoNome} (inativa)</option>}
-                            {catalogo.impactos.map(item => (
-                                <option key={item.id} value={item.id}>
-                                    {gmud?.impactoOpcaoId === item.id
-                                        ? gmud.impactoOpcaoNome ?? item.nome : item.nome}
-                                </option>
-                            ))}
-                        </Select>
+                        }}
+                            options={[
+                                { value: "", label: "Preenchimento manual" },
+                                ...(form.impactoOpcaoId && !catalogo.impactos.some(item => item.id === form.impactoOpcaoId) ? [{ value: form.impactoOpcaoId, label: `${gmud?.impactoOpcaoNome} (inativa)` }] : []),
+                                ...catalogo.impactos.map(item => ({ value: item.id, label: gmud?.impactoOpcaoId === item.id ? gmud.impactoOpcaoNome ?? item.nome : item.nome })),
+                            ]} />
                     </div>
                     <div className={styles.grid2}>
                         <div className={styles.field}>
@@ -1076,13 +1039,11 @@ export function GmudForm() {
                                     <Select
                                         id="duracao"
                                         value={form.duracaoIndisponibilidadeMinutos}
-                                        onChange={(event) => alterar("duracaoIndisponibilidadeMinutos", event.target.value)}
-                                    >
-                                        <option value="">Selecione</option>
-                                        {duracoes.map((minutos) => (
-                                            <option key={minutos} value={minutos}>{formatarDuracao(minutos)}</option>
-                                        ))}
-                                    </Select>
+                                        onValueChange={(choice) => alterar("duracaoIndisponibilidadeMinutos", choice)}
+                                        options={[
+                                            { value: "", label: "Selecione" },
+                                            ...duracoes.map((minutos) => ({ value: minutos, label: formatarDuracao(minutos) })),
+                                        ]} />
                                     <span className={styles.fieldHint}>Em horas, em blocos de 30 minutos.</span>
                                 </>
                             )}
@@ -1130,10 +1091,9 @@ export function GmudForm() {
                 >
                     <div className={`${styles.field} ${styles.narrow}`}>
                         <label htmlFor="responsavel">Responsável técnico</label>
-                        <Select id="responsavel" value={form.responsavelTecnicoId} onChange={(event) => alterar("responsavelTecnicoId", event.target.value)}>
-                            <option value="">Selecione</option>
-                            {opcoesUsuarios}
-                        </Select>
+                        <Combobox id="responsavel" value={form.responsavelTecnicoId} placeholder="Busque pelo nome"
+                            onValueChange={choice => alterar("responsavelTecnicoId", choice)}
+                            options={opcoesUsuarios} />
                     </div>
                     <div className={styles.grid2}>
                         <SeletorUsuarios
@@ -1176,11 +1136,10 @@ export function GmudForm() {
                 <Secao id="risco" titulo="Risco">
                     <div className={`${styles.field} ${styles.narrow}`}>
                         <label htmlFor="risco">Nível de risco</label>
-                        <Select id="risco" value={form.risco} onChange={(event) => alterar("risco", event.target.value as NivelRisco)}>
-                            {opcoes(RISCO).map((opcao) => (
-                                <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
-                            ))}
-                        </Select>
+                        <Select id="risco" value={form.risco} onValueChange={(choice) => alterar("risco", choice as NivelRisco)}
+                            options={[
+                                ...opcoes(RISCO).map((opcao) => ({ value: opcao.value, label: opcao.label })),
+                            ]} />
                     </div>
                     <div className={styles.grid2}>
                         <div className={styles.field}>
@@ -1303,30 +1262,26 @@ export function GmudForm() {
                                         <Select
                                             id={`${comunicacao.chave}-canal`}
                                             value={comunicacao.canal}
-                                            onChange={(event) => {
-                                                const canal = event.target.value as CanalComunicacao | "";
+                                            onValueChange={(choice) => {
+                                                const canal = choice as CanalComunicacao | "";
                                                 const contato = contatoDoUsuario(avisado, canal);
                                                 alterarComunicacao(contato === undefined ? { canal } : { canal, contato });
                                             }}
-                                        >
-                                            <option value="">Selecione</option>
-                                            {opcoes(CANAL).map((opcao) => (
-                                                <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
-                                            ))}
-                                        </Select>
+                                            options={[
+                                                { value: "", label: "Selecione" },
+                                                ...opcoes(CANAL).map((opcao) => ({ value: opcao.value, label: opcao.label })),
+                                            ]} />
                                     </div>
                                     <div className={styles.field}>
                                         <label htmlFor={`${comunicacao.chave}-momento`}>Momento</label>
                                         <Select
                                             id={`${comunicacao.chave}-momento`}
                                             value={comunicacao.momento}
-                                            onChange={(event) => alterarComunicacao({ momento: event.target.value as MomentoComunicacao | "" })}
-                                        >
-                                            <option value="">Selecione</option>
-                                            {opcoes(MOMENTO).map((opcao) => (
-                                                <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
-                                            ))}
-                                        </Select>
+                                            onValueChange={(choice) => alterarComunicacao({ momento: choice as MomentoComunicacao | "" })}
+                                            options={[
+                                                { value: "", label: "Selecione" },
+                                                ...opcoes(MOMENTO).map((opcao) => ({ value: opcao.value, label: opcao.label })),
+                                            ]} />
                                     </div>
                                 </div>
                             );

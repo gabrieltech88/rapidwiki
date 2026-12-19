@@ -1,7 +1,8 @@
 import { Navigate, useLocation, useSearchParams } from "react-router";
 import { Dialog } from "@base-ui/react/dialog";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Button, ButtonLink, Checkbox, Field, Input, Select } from "@/design-system/Controls";
+import { Button, ButtonLink, Checkbox, Field, Input } from "@/design-system/Controls";
+import { MultiSelect, Select } from "@/design-system/Selectors";
 import { DataTable, Pagination } from "@/design-system/DataTable";
 import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
 import { ConfirmDialog } from "@/design-system/Overlays";
@@ -46,7 +47,6 @@ import {
     getCreateUserFieldErrors,
     getPasswordPolicy,
     getUsers,
-    PHONE_MAX_LENGTH,
     updateUser,
     updateUserStatus,
     type CreateUserFieldErrors,
@@ -77,7 +77,7 @@ interface UserForm {
 
     name: string;
     email: string;
-    phone: string;
+    existingPhone: string;
     password: string;
 
     role: UserRole;
@@ -97,7 +97,7 @@ interface DepartmentForm {
 const EMPTY_USER_FORM: UserForm = {
     name: "",
     email: "",
-    phone: "",
+    existingPhone: "",
     password: "",
     role: "User",
     manager: false,
@@ -408,8 +408,7 @@ function AdminContent() {
             email:
                 user.email,
 
-            phone:
-                user.phone,
+            existingPhone: user.phone,
 
             password:
                 "",
@@ -443,41 +442,10 @@ function AdminContent() {
         });
     }
 
-    function updateUserField<Field extends keyof CreateUserFieldErrors>(field: Field, value: UserForm[Field]) {
+    function updateUserField<Field extends keyof CreateUserFieldErrors & keyof UserForm>(field: Field, value: UserForm[Field]) {
         setUserForm(current => ({ ...current, [field]: value }));
         clearUserFieldError(field);
     }
-
-    function toggleDepartment(
-        departmentId: string
-    ) {
-        clearUserFieldError("departmentIds");
-        setUserForm(
-            (current) => {
-                const exists =
-                    current.departmentIds.includes(
-                        departmentId
-                    );
-
-                return {
-                    ...current,
-
-                    departmentIds:
-                        exists
-                            ? current.departmentIds.filter(
-                                  (id) =>
-                                      id !==
-                                      departmentId
-                              )
-                            : [
-                                  ...current.departmentIds,
-                                  departmentId,
-                              ],
-                };
-            }
-        );
-    }
-
 
     async function handleSaveUser(form: HTMLFormElement) {
         if (savingUser) return;
@@ -500,7 +468,8 @@ function AdminContent() {
             if (Object.keys(errors).length) {
                 notify({ type: "error", message: "Revise os campos destacados para criar o usuário." });
                 const first = Object.keys(errors)[0];
-                if (first === "departmentIds") form.querySelector<HTMLInputElement>('[name="departmentIds"]')?.focus();
+                if (first === "departmentIds") form.querySelector<HTMLButtonElement>("#admin-user-departments")?.focus();
+                else if (first === "role") form.querySelector<HTMLButtonElement>("#admin-user-role")?.focus();
                 else if (first) form.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
                 return;
             }
@@ -544,8 +513,7 @@ function AdminContent() {
                     email:
                         userForm.email.trim(),
 
-                    phone:
-                        userForm.phone.trim(),
+                    phone: userForm.existingPhone,
 
                     role:
                         userForm.role,
@@ -568,8 +536,7 @@ function AdminContent() {
                     email:
                         userForm.email.trim(),
 
-                    phone:
-                        userForm.phone.trim(),
+                    phone: "",
 
                     password:
                         userForm.password,
@@ -921,19 +888,6 @@ function AdminContent() {
                                 <UserFieldError id="new-user-email-error" message={userFieldErrors.email} />
                             </div>
 
-                            <div className={styles.label}>
-                                <label htmlFor="admin-user-phone">Telefone (opcional)</label>
-                                <Input id="admin-user-phone" name="phone" type="tel" autoComplete="off"
-                                    maxLength={PHONE_MAX_LENGTH}
-                                    value={userForm.phone}
-                                    onChange={event => updateUserField("phone", event.target.value)}
-                                    placeholder="(00) 00000-0000"
-                                    aria-invalid={Boolean(userFieldErrors.phone)}
-                                    aria-describedby={userFieldErrors.phone ? "new-user-phone-error" : undefined}
-                                />
-                                <UserFieldError id="new-user-phone-error" message={userFieldErrors.phone} />
-                            </div>
-
                             {!userForm.id && (
                                 <div className={styles.passwordField}>
                                     <label className={styles.label} htmlFor="new-user-password">Senha</label>
@@ -985,16 +939,13 @@ function AdminContent() {
                             <div className={styles.label}>
                                 <label htmlFor="admin-user-role">Cargo de acesso</label>
                                 <Select id="admin-user-role" name="role" value={userForm.role}
-                                    onChange={event => updateUserField("role", event.target.value)}
+                                    onValueChange={value => updateUserField("role", value)}
                                     aria-invalid={Boolean(userFieldErrors.role)}
-                                    aria-describedby={userFieldErrors.role ? "new-user-role-error" : undefined}>
-                                    {!access && <option value={userForm.role}>
-                                        {userForm.role === "User" ? "Leitor" : userForm.role}
-                                    </option>}
-                                    {access?.roles.map(role => <option key={role.id} value={role.nome}>
-                                        {role.nome === "User" ? "Leitor" : role.nome}
-                                    </option>)}
-                                </Select>
+                                    aria-describedby={userFieldErrors.role ? "new-user-role-error" : undefined}
+                                    options={[
+                                        ...(!access ? [{ value: userForm.role, label: userForm.role === "User" ? "Leitor" : userForm.role }] : []),
+                                        ...(access?.roles.map(role => ({ value: role.nome, label: role.nome === "User" ? "Leitor" : role.nome })) ?? []),
+                                    ]} />
                                 <UserFieldError id="new-user-role-error" message={userFieldErrors.role} />
                             </div>
 
@@ -1004,31 +955,17 @@ function AdminContent() {
                             }}>Gerente da empresa</Checkbox>
                             <p className={styles.hint}>Permite aprovar GMUDs emergenciais conforme as regras do fluxo.</p>
 
-                            <div
-                                className={styles.departmentSelector}
-                                role="group"
-                                aria-labelledby="user-departments-label"
-                                aria-invalid={Boolean(userFieldErrors.departmentIds)}
-                                aria-describedby={userFieldErrors.departmentIds ? "new-user-departments-error" : undefined}
-                            >
-                                <span id="user-departments-label" className={styles.label}>
-                                    Departamentos
-                                </span>
-
-                                <div className={styles.checkboxGrid}>
-                                    {departments.map(department => <Checkbox key={department.id} name="departmentIds"
-                                        checked={userForm.departmentIds.includes(department.id)}
-                                        onChange={() => toggleDepartment(department.id)}>{department.name}</Checkbox>)}
-                                    {loadingDepartments && <p role="status">Carregando departamentos…</p>}
-                                    {!loadingDepartments && !departmentLoadError && departments.length === 0 &&
-                                        <p className={styles.hint}>Nenhum departamento disponível.</p>}
-
-                                </div>
-                                {!loadingDepartments && departmentLoadError && <Callout tone="danger" role="alert" title={departmentLoadError}>
-                                    <Button onClick={retryDepartments}>Tentar novamente</Button>
-                                </Callout>}
-                                <UserFieldError id="new-user-departments-error" message={userFieldErrors.departmentIds} />
-                            </div>
+                            <Field id="admin-user-departments" label="Departamentos" error={userFieldErrors.departmentIds}>
+                                {props => <MultiSelect {...props} value={userForm.departmentIds}
+                                    disabled={savingUser || loadingDepartments || !!departmentLoadError}
+                                    placeholder="Selecione os departamentos"
+                                    options={departments.map(item => ({ value: item.id, label: item.name }))}
+                                    onValueChange={departmentIds => updateUserField("departmentIds", departmentIds)} />}
+                            </Field>
+                            {loadingDepartments && <p role="status">Carregando departamentos…</p>}
+                            {!loadingDepartments && departmentLoadError && <Callout tone="danger" role="alert" title={departmentLoadError}>
+                                <Button onClick={() => setDepartmentAttempt(value => value + 1)}>Tentar novamente</Button>
+                            </Callout>}
 
                         </fieldset>
                         {userError && <Callout tone="danger" title={userError} role="alert" />}

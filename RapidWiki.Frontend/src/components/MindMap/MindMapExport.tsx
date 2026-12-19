@@ -1,3 +1,4 @@
+import { Select } from "@/design-system/Selectors";
 import * as Popover from "@radix-ui/react-popover";
 import { Download, FileImage, FileText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -116,34 +117,38 @@ export function MindMapExport({ id, source, disabled }: {
                         </div>
                         {format === "png" ? <>
                             <label>Resolução
-                                <select value={scale} onChange={event => setScale(event.target.value as PngScale)}>
-                                    <option value="1">Normal (1×)</option>
-                                    <option value="2">Alta (2×)</option>
-                                    <option value="3">Máxima (3×)</option>
-                                    {fitAvailable && <option value="fit">Ajustar aos limites</option>}
-                                </select>
+                                <Select value={scale} onValueChange={choice => setScale(choice as PngScale)}
+                                    options={[
+                                        { value: "1", label: "Normal (1×)" },
+                                        { value: "2", label: "Alta (2×)" },
+                                        { value: "3", label: "Máxima (3×)" },
+                                        ...(fitAvailable ? [{ value: "fit", label: "Ajustar aos limites" }] : []),
+                                    ]} />
                             </label>
                             <label>Fundo
-                                <select value={background} onChange={event => setBackground(event.target.value)}>
-                                    <option value="branco">Branco</option>
-                                    <option value="transparente">Transparente</option>
-                                    <option value="tema">Tema atual</option>
-                                </select>
+                                <Select value={background} onValueChange={choice => setBackground(choice)}
+                                    options={[
+                                        { value: "branco", label: "Branco" },
+                                        { value: "transparente", label: "Transparente" },
+                                        { value: "tema", label: "Tema atual" },
+                                    ]} />
                             </label>
                         </> : <>
                             <label>Papel
-                                <select value={paper} onChange={event => setPaper(event.target.value)}>
-                                    <option value="a4">A4</option>
-                                    <option value="a3">A3</option>
-                                    <option value="ajustado">Ajustado ao conteúdo</option>
-                                </select>
+                                <Select value={paper} onValueChange={choice => setPaper(choice)}
+                                    options={[
+                                        { value: "a4", label: "A4" },
+                                        { value: "a3", label: "A3" },
+                                        { value: "ajustado", label: "Ajustado ao conteúdo" },
+                                    ]} />
                             </label>
                             {paper !== "ajustado" && <label>Orientação
-                                <select value={orientation} onChange={event => setOrientation(event.target.value)}>
-                                    <option value="auto">Automática</option>
-                                    <option value="retrato">Retrato</option>
-                                    <option value="paisagem">Paisagem</option>
-                                </select>
+                                <Select value={orientation} onValueChange={choice => setOrientation(choice)}
+                                    options={[
+                                        { value: "auto", label: "Automática" },
+                                        { value: "retrato", label: "Retrato" },
+                                        { value: "paisagem", label: "Paisagem" },
+                                    ]} />
                             </label>}
                         </>}
                         <Button variant="primary" type="submit">

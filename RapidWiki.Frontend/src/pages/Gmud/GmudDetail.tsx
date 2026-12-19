@@ -19,7 +19,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 
 import { useTheme } from "@/contexts/ThemeContext";
-import { Button, ButtonLink, Select, Textarea } from "@/design-system/Controls";
+import { Button, ButtonLink, Textarea } from "@/design-system/Controls";
+import { Select } from "@/design-system/Selectors";
 import { DataTable } from "@/design-system/DataTable";
 import { Callout } from "@/design-system/Feedback";
 import { gmudListBack, useGmudSectionNavigation } from "./gmudNavigation";
@@ -188,13 +189,9 @@ function TabelaPassos({ passos, podeRegistrar, ocupado, onRegistrar }: {
                                     <Select
                                         value={passo.status}
                                         disabled={ocupado}
-                                        onChange={(event) => onRegistrar(passo, event.target.value as StatusPassoGmud)}
+                                        onValueChange={(value) => onRegistrar(passo, value as StatusPassoGmud)}
                                         aria-label={`Status do passo ${passo.ordem}`}
-                                    >
-                                        {opcoes(STATUS_PASSO).map((opcao) => (
-                                            <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
-                                        ))}
-                                    </Select>
+                                        options={opcoes(STATUS_PASSO)} />
                                 ) : (
                                     <span className={clsx(styles.badge, TOM_PASSO[passo.status])}>{STATUS_PASSO[passo.status]}</span>
                                 )}
@@ -953,11 +950,8 @@ export function GmudDetail() {
                                                 </div>
                                                 <div className={styles.field}>
                                                     <label htmlFor="resultado">Resultado</label>
-                                                    <Select id="resultado" value={resultado} onChange={(event) => setResultado(event.target.value as ResultadoGmud)}>
-                                                        {opcoes(RESULTADO).map((opcao) => (
-                                                            <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
-                                                        ))}
-                                                    </Select>
+                                                    <Select id="resultado" value={resultado} onValueChange={(value) => setResultado(value as ResultadoGmud)}
+                                                        options={opcoes(RESULTADO)} />
                                                 </div>
                                             </div>
                                             <RegrasLista regras={gmud.regrasEncerramento} />
@@ -968,20 +962,16 @@ export function GmudDetail() {
                                         <div className={styles.grid2}>
                                             <div className={styles.field}>
                                                 <label htmlFor="tipoOcorrencia">Tipo</label>
-                                                <Select id="tipoOcorrencia" value={tipoOcorrencia} onChange={(event) => setTipoOcorrencia(event.target.value as TipoOcorrencia)}>
-                                                    {opcoes(TIPO_OCORRENCIA).map((opcao) => (
-                                                        <option key={opcao.value} value={opcao.value}>{opcao.label}</option>
-                                                    ))}
-                                                </Select>
+                                                <Select id="tipoOcorrencia" value={tipoOcorrencia} onValueChange={(value) => setTipoOcorrencia(value as TipoOcorrencia)}
+                                                    options={opcoes(TIPO_OCORRENCIA)} />
                                             </div>
                                             <div className={styles.field}>
                                                 <label htmlFor="setorOcorrencia">Setor afetado (opcional)</label>
-                                                <Select id="setorOcorrencia" value={departamentoOcorrencia} onChange={(event) => setDepartamentoOcorrencia(event.target.value)}>
-                                                    <option value="">Não informar</option>
-                                                    {opcoesDepartamento.map((departamento) => (
-                                                        <option key={departamento.id} value={departamento.id}>{departamento.nome}</option>
-                                                    ))}
-                                                </Select>
+                                                <Select id="setorOcorrencia" value={departamentoOcorrencia} onValueChange={(value) => setDepartamentoOcorrencia(value)}
+                                                    options={[
+                                                        { value: "", label: "Não informar" },
+                                                        ...opcoesDepartamento.map((departamento) => ({ value: departamento.id, label: departamento.nome })),
+                                                    ]} />
                                             </div>
                                         </div>
                                     )}

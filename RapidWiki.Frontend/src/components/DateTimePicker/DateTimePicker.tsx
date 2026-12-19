@@ -1,3 +1,4 @@
+import { Select } from "@/design-system/Selectors";
 import { Popover } from "@base-ui/react/popover";
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -175,10 +176,8 @@ function Calendar({ label, value, dateOnly, min, max, inRange, onConfirm }: {
                 <button type="button" aria-label="Mês anterior" onClick={() => setCursor(moveMonth(cursor, -1))}>
                     <ChevronLeft size={18} />
                 </button>
-                <select aria-label="Mês" value={month} onChange={(event) => setCursor(moveMonth(cursor, Number(event.target.value) - month))}>
-                    {Array.from({ length: 12 }, (_, index) =>
-                        <option key={index} value={index}>{months.format(localDay(2024, index, 1))}</option>)}
-                </select>
+                <Select className={styles.dateSelect} aria-label="Mês" value={month} onValueChange={(choice) => setCursor(moveMonth(cursor, Number(choice) - month))}
+                    options={Array.from({ length: 12 }, (_, index) => ({ value: index, label: months.format(localDay(2024, index, 1)) }))} />
                 <input type="text" inputMode="numeric" maxLength={4} aria-label="Ano" value={yearDraft ?? year}
                     onChange={(event) => setYearDraft(event.target.value.replace(/[^0-9]/g, ""))}
                     onBlur={applyYear}
@@ -210,12 +209,10 @@ function Calendar({ label, value, dateOnly, min, max, inRange, onConfirm }: {
             </div>
 
             {!dateOnly && <div className={styles.time} role="group" aria-label="Horário">
-                <label><span><Clock3 size={14} aria-hidden="true" /> Hora</span><select value={hour} onChange={(event) => setHour(event.target.value)}>
-                    {Array.from({ length: 24 }, (_, n) => <option key={n}>{pad(n)}</option>)}
-                </select></label>
-                <label>Minuto<select value={minute} onChange={(event) => setMinute(event.target.value)}>
-                    {Array.from({ length: 60 }, (_, n) => <option key={n}>{pad(n)}</option>)}
-                </select></label>
+                <label><span><Clock3 size={14} aria-hidden="true" /> Hora</span><Select className={styles.dateSelect} value={hour} onValueChange={(choice) => setHour(choice)}
+                    options={Array.from({ length: 24 }, (_, n) => ({ value: pad(n), label: pad(n) }))} /></label>
+                <label>Minuto<Select className={styles.dateSelect} value={minute} onValueChange={(choice) => setMinute(choice)}
+                    options={Array.from({ length: 60 }, (_, n) => ({ value: pad(n), label: pad(n) }))} /></label>
             </div>}
             {!result && <p className={styles.error}>Esse horário não existe na data selecionada.</p>}
 

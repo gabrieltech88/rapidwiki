@@ -2,9 +2,9 @@ import { Network, Plus } from "lucide-react";
 import { useCallback, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router";
 
-import { DepartmentSections, DraftSections } from "@/components/DepartmentSections/DepartmentSections";
+import { DepartmentHeader, DraftSections } from "@/components/DepartmentSections/DepartmentSections";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Button, ButtonLink, Field, Input } from "@/design-system/Controls";
+import { Button, ButtonLink, Field, SearchInput } from "@/design-system/Controls";
 import { Pagination } from "@/design-system/DataTable";
 import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
 import { listPage, withListPage } from "@/routes/contentNavigation";
@@ -78,29 +78,32 @@ export function MindMapCatalog({ draftsOnly = false }: { draftsOnly?: boolean })
         );
     }
 
+    const createAction = canEdit && (
+        <ButtonLink variant="primary" to={`/mind-maps/new${mindMapOrigin(departmentId, drafts, params, hash)}`}>
+            <Plus size={17} aria-hidden="true" /> Novo mapa mental
+        </ButtonLink>
+    );
+
     return (
         <div className={styles.page} data-rw-theme={theme}>
-            <header className={styles.header}>
-                <div>
-                    {department.data && <p className={styles.department}>{department.data.name}</p>}
-                    <h1>{draftsOnly ? "Rascunhos de mapas mentais" : "Mapas mentais"}</h1>
-                    <p>{draftsOnly
-                        ? "Mapas em preparação e revisões aguardando publicação."
-                        : "Explore processos e conhecimentos em mapas visuais deste departamento."}</p>
-                </div>
-                {canEdit && (
-                    <ButtonLink variant="primary" to={`/mind-maps/new${mindMapOrigin(departmentId, drafts, params, hash)}`}>
-                        <Plus size={17} aria-hidden="true" /> Novo mapa mental
-                    </ButtonLink>
-                )}
-            </header>
-            {departmentId && <DepartmentSections departmentId={departmentId} active="mind-maps" />}
+            {departmentId && department.data ? (
+                <DepartmentHeader departmentId={departmentId} name={department.data.name} active="mind-maps" action={createAction} />
+            ) : (
+                <header className={styles.header}>
+                    <div>
+                        <h1>{draftsOnly ? "Rascunhos" : "Mapas mentais"}</h1>
+                        <p>{draftsOnly ? "Mapas em preparação e revisões aguardando publicação."
+                            : "Explore processos e conhecimentos em mapas visuais."}</p>
+                    </div>
+                    {createAction}
+                </header>
+            )}
             {draftsOnly && <DraftSections active="mind-maps" />}
 
             <div className={styles.toolbar}>
                 <form className={styles.search} onSubmit={changeSearch} role="search" aria-label="Mapas mentais">
                     <Field label="Buscar mapas mentais">
-                        {props => <Input {...props} name="search" type="search" value={searchInput}
+                        {props => <SearchInput {...props} name="search" value={searchInput}
                             onChange={event => setInput({ search, value: event.target.value })} maxLength={200} />}
                     </Field>
                     <Button type="submit">Buscar</Button>

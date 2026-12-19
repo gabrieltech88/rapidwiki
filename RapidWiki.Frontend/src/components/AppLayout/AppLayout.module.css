@@ -21,7 +21,6 @@ html:has(.topbar) {
 .content {
     min-width: 0;
     padding: var(--spacing-xl) var(--spacing-xxl);
-    background: var(--color-background);
     min-height: calc(100dvh - 4rem);
 }
 

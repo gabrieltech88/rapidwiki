@@ -1,27 +1,36 @@
-import { Files, FileText, Network } from "lucide-react";
-import { Link } from "react-router";
+import { Building2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { SectionNav } from "@/design-system/SectionNav";
 import styles from "./DepartmentSections.module.css";
 
-export function DepartmentSections({ departmentId, active }: {
+import { departmentSections } from "./sectionLinks";
+
+export function DepartmentHeader({ departmentId, name, active, action }: {
     departmentId: string;
-    active: "procedures" | "mind-maps" | "arquivos";
+    name: string;
+    active: typeof departmentSections[number]["segment"];
+    action?: ReactNode;
 }) {
     const path = `/departments/${encodeURIComponent(departmentId)}`;
     return (
-        <nav className={styles.links} aria-label="Documentação do departamento">
-            <Link to={`${path}/procedures`} aria-current={active === "procedures" ? "page" : undefined}
-                data-current={active === "procedures"}><FileText size={16} /> Procedimentos</Link>
-            <Link to={`${path}/mind-maps`} aria-current={active === "mind-maps" ? "page" : undefined} data-current={active === "mind-maps"}><Network size={16} /> Mapas mentais</Link>
-            <Link to={`${path}/arquivos`} aria-current={active === "arquivos" ? "page" : undefined} data-current={active === "arquivos"}><Files size={16} /> Arquivos</Link>
-        </nav>
+        <header className={styles.header}>
+            <div className={styles.heading}>
+                <div className={styles.identity}>
+                    <span className={styles.icon}><Building2 size={21} aria-hidden="true" /></span>
+                    <h1>{name}</h1>
+                </div>
+                {action}
+            </div>
+            <SectionNav label="Documentação do departamento" sections={departmentSections.map(({ segment, label, Icon }) => ({
+                to: `${path}/${segment}`, label, current: segment === active, icon: <Icon size={16} aria-hidden="true" />,
+            }))} />
+        </header>
     );
 }
 
 export function DraftSections({ active }: { active: "procedures" | "mind-maps" }) {
-    return (
-        <nav className={styles.links} aria-label="Tipos de rascunho">
-            <Link to="/drafts" aria-current={active === "procedures" ? "page" : undefined} data-current={active === "procedures"}>Procedimentos</Link>
-            <Link to="/drafts/mind-maps" aria-current={active === "mind-maps" ? "page" : undefined} data-current={active === "mind-maps"}>Mapas mentais</Link>
-        </nav>
-    );
+    return <SectionNav label="Tipos de rascunho" sections={departmentSections.slice(0, 2).map(({ segment, label, Icon }) => ({
+        to: segment === "procedures" ? "/drafts" : "/drafts/mind-maps",
+        label, current: segment === active, icon: <Icon size={16} aria-hidden="true" />,
+    }))} />;
 }

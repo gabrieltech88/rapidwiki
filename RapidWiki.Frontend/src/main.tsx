@@ -8,6 +8,7 @@ import { AuthProvider } from "@/contexts/AuthProvider";
 import { ThemeProvider } from "@/contexts/ThemeProvider";
 
 import "@/styles/global.css";
+import "@/design-system/theme.css";
 
 createRoot(
     document.getElementById("root")!

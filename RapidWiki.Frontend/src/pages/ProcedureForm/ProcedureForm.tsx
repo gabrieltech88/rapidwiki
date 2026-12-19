@@ -2,7 +2,9 @@ import { ProcedureApproval } from "./ProcedureApproval";
 import { ProcedureContent } from "@/pages/Procedure/ProcedureContent";
 import { ContentVisibilityEditor, InitialVisibility } from "@/components/ContentVisibility/ContentVisibility";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Button, ButtonLink, Field, Input, Select, Textarea } from "@/design-system/Controls";
+import { Button, ButtonLink, Field, Input, Textarea } from "@/design-system/Controls";
+import { Select } from "@/design-system/Selectors";
+import { MultiSelect } from "@/design-system/Selectors";
 import { Callout } from "@/design-system/Feedback";
 import { procedureListBack } from "@/routes/contentNavigation";
 import { useToast } from "@/contexts/ToastContext";
@@ -17,10 +19,7 @@ import {
 import {
     ArrowLeft,
     BookOpen,
-    Check,
-    ChevronDown,
     LoaderCircle,
-    X,
 } from "lucide-react";
 
 import {
@@ -139,11 +138,6 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
     ] = useState<ProcedureInput>(
         EMPTY_FORM
     );
-
-    const [
-        departmentSelectorOpen,
-        setDepartmentSelectorOpen,
-    ] = useState(false);
 
     const [
         loadedFor,
@@ -357,50 +351,6 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
     }
 
 
-    function handleDepartmentToggle(
-        departmentId: string
-    ) {
-        setForm((current) => {
-            const alreadySelected =
-                current.departmentIds.includes(
-                    departmentId
-                );
-
-            return {
-                ...current,
-
-                departmentIds:
-                    alreadySelected
-                        ? current.departmentIds.filter(
-                            (id) =>
-                                id !== departmentId
-                        )
-                        : [
-                            ...current.departmentIds,
-                            departmentId,
-                        ],
-            };
-        });
-
-        setError("");
-    }
-
-
-    function handleRemoveDepartment(
-        departmentId: string
-    ) {
-        setForm((current) => ({
-            ...current,
-
-            departmentIds:
-                current.departmentIds.filter(
-                    (id) =>
-                        id !== departmentId
-                ),
-        }));
-    }
-
-
     async function handleSubmit(
         event:
             React.FormEvent<HTMLFormElement>
@@ -535,9 +485,11 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
     }
 
     const editableDepartmentIds = new Set(departments.map(item => item.id));
-    const selectedDepartments = [...departments, ...initialDepartments.filter(item => !editableDepartmentIds.has(item.id))]
-        .filter(item => form.departmentIds.includes(item.id));
-
+    const departmentOptions = [
+        ...departments.map(item => ({ value: item.id, label: item.name })),
+        ...initialDepartments.filter(item => !editableDepartmentIds.has(item.id))
+            .map(item => ({ value: item.id, label: item.name, disabled: true })),
+    ];
 
     return (
         <div className={styles.page} data-rw-theme={theme} ref={setContainer}>
@@ -589,57 +541,15 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
             </header>
 
 
-            <div
-                ref={
-                    documentationCalloutRef
-                }
-                className={
-                    styles.documentationCallout
-                }
-            >
-                <div
-                    className={
-                        styles.documentationCalloutContent
-                    }
-                >
-                    <div
-                        className={
-                            styles.documentationIcon
-                        }
-                    >
-                        <BookOpen
-                            size={20}
-                        />
-                    </div>
-
-                    <div
-                        className={
-                            styles.documentationText
-                        }
-                    >
-                        <strong>
-                            Padrão de documentação
-                        </strong>
-
-                        <span>
-                            Consulte o modelo recomendado para estruturar
-                            títulos, resumos e conteúdos da Wiki.
-                        </span>
-                    </div>
+            <aside className={styles.documentationCallout} ref={documentationCalloutRef}>
+                <BookOpen size={20} aria-hidden="true" />
+                <div>
+                    <strong>Padrão de documentação</strong>
+                    <p>Veja como estruturar o título, o resumo e as instruções do procedimento.</p>
                 </div>
-
-                <Link
-                    to="/documentation-standard"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={
-                        styles.documentationLink
-                    }
-                >
-                    Consultar padrão
-                </Link>
-            </div>
-
+                <Link to="/documentation-standard" target="_blank" rel="noopener noreferrer"
+                    className={styles.documentationLink}>Consultar padrão</Link>
+            </aside>
 
             {approval}
 
@@ -652,254 +562,46 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                 }
             >
                 <div className={styles.formFields} inert={saving} aria-busy={saving}>
-                    <Field id="title" label="Título" required>
-                        {props => <Input {...props} value={form.title} onChange={event => handleChange("title", event.target.value)} />}
-                    </Field>
-                    <Field id="description" label="Descrição" required>
-                        {props => <Textarea {...props} value={form.description} onChange={event => handleChange("description", event.target.value)} />}
-                    </Field>
+                    <fieldset className={styles.formSection}>
+                        <legend>Identificação</legend>
+                        <Field id="title" label="Título" required>
+                            {props => <Input {...props} value={form.title} onChange={event => handleChange("title", event.target.value)} />}
+                        </Field>
+                        <Field id="description" label="Descrição" required>
+                            {props => <Textarea {...props} value={form.description} onChange={event => handleChange("description", event.target.value)} />}
+                        </Field>
+                    </fieldset>
 
-                    <div
-                        className={
-                            styles.field
-                        }
-                    >
-                        <label>
-                            Departamentos
-                        </label>
-
-                        <div
-                            className={
-                                styles.departmentSelector
-                            }
-                        >
-                            {selectedDepartments.length >
-                                0 && (
-                                    <div
-                                        className={
-                                            styles.selectedDepartments
-                                        }
-                                    >
-                                        {selectedDepartments.map(
-                                            (
-                                                department
-                                            ) => (
-                                                <div
-                                                    key={
-                                                        department.id
-                                                    }
-                                                    className={
-                                                        styles.departmentChip
-                                                    }
-                                                >
-                                                    <span>
-                                                        {
-                                                            department.name
-                                                        }
-                                                    </span>
-
-                                                    <button
-                                                        type="button"
-                                                        className={
-                                                            styles.removeDepartment
-                                                        }
-                                                        onClick={() =>
-                                                            handleRemoveDepartment(
-                                                                department.id
-                                                            )
-                                                        }
-                                                        disabled={!editableDepartmentIds.has(department.id)}
-                                                        aria-label={`Remover ${department.name}`}
-                                                    >
-                                                        <X
-                                                            size={
-                                                                12
-                                                            }
-                                                        />
-                                                    </button>
-                                                </div>
-                                            )
-                                        )}
-                                    </div>
-                                )}
-
-
-                            <button
-                                type="button"
-                                className={`${styles.selectControl} ${
-                                    departmentSelectorOpen
-                                        ? styles.selectControlOpen
-                                        : ""
-                                }`}
-                                onClick={() =>
-                                    setDepartmentSelectorOpen(
-                                        (
-                                            current
-                                        ) =>
-                                            !current
-                                    )
-                                }
-                                aria-expanded={
-                                    departmentSelectorOpen
-                                }
-                            >
-                                <span>
-                                    {form
-                                        .departmentIds
-                                        .length ===
-                                        0
-                                        ? "Selecione um ou mais departamentos"
-                                        : `${form.departmentIds.length} departamento${
-                                            form
-                                                .departmentIds
-                                                .length !==
-                                            1
-                                                ? "s"
-                                                : ""
-                                        } selecionado${
-                                            form
-                                                .departmentIds
-                                                .length !==
-                                            1
-                                                ? "s"
-                                                : ""
-                                        }`}
-                                </span>
-
-                                <ChevronDown
-                                    size={16}
-                                    className={`${styles.selectChevron} ${
-                                        departmentSelectorOpen
-                                            ? styles.selectChevronOpen
-                                            : ""
-                                    }`}
-                                />
-                            </button>
-
-
-                            {departmentSelectorOpen && (
-                                <div
-                                    className={
-                                        styles.departmentOptions
-                                    }
-                                >
-                                    {departments.length >
-                                    0 ? (
-                                        departments.map(
-                                            (
-                                                department
-                                            ) => {
-                                                const selected =
-                                                    form.departmentIds.includes(
-                                                        department.id
-                                                    );
-
-                                                return (
-                                                    <button
-                                                        key={
-                                                            department.id
-                                                        }
-                                                        type="button"
-                                                        className={`${styles.departmentOption} ${
-                                                            selected
-                                                                ? styles.departmentOptionSelected
-                                                                : ""
-                                                        }`}
-                                                        onClick={() =>
-                                                            handleDepartmentToggle(
-                                                                department.id
-                                                            )
-                                                        }
-                                                    >
-                                                        <span
-                                                            className={`${styles.checkbox} ${
-                                                                selected
-                                                                    ? styles.checkboxSelected
-                                                                    : ""
-                                                            }`}
-                                                        >
-                                                            {selected && (
-                                                                <Check
-                                                                    size={
-                                                                        13
-                                                                    }
-                                                                />
-                                                            )}
-                                                        </span>
-
-                                                        <span>
-                                                            {
-                                                                department.name
-                                                            }
-                                                        </span>
-                                                    </button>
-                                                );
-                                            }
-                                        )
-                                    ) : (
-                                        <div
-                                            className={
-                                                styles.noDepartments
-                                            }
-                                        >
-                                            Nenhum departamento disponível.
-                                        </div>
-                                    )}
-                                </div>
-                            )}
+                    <fieldset className={styles.formSection}>
+                        <legend>Acesso e publicação</legend>
+                        <Field id="procedure-departments" label="Departamentos">
+                            {props => <MultiSelect {...props} value={form.departmentIds} options={departmentOptions}
+                                placeholder="Selecione um ou mais departamentos" onValueChange={departmentIds => {
+                                    setForm(current => ({ ...current, departmentIds }));
+                                    setError("");
+                                }} />}
+                        </Field>
+                        <div className={styles.settings}>
+                            {procedureId
+                                ? <ContentVisibilityEditor kind="procedimentos" id={procedureId} />
+                                : <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} disabled={saving} />}
+                            {isAdmin && <Field id="status" label="Status">
+                                {props => <Select {...props} value={form.status} onValueChange={handleStatusChange}
+                                    options={[{ value: 0, label: "Rascunho" }, { value: 1, label: "Publicado" }]} />}
+                            </Field>}
                         </div>
-                    </div>
+                    </fieldset>
 
-
-                    <div
-                        className={
-                            styles.field
-                        }
-                    >
-                        {procedureId
-                            ? <ContentVisibilityEditor kind="procedimentos" id={procedureId} />
-                            : <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} disabled={saving} />}
-                        {isAdmin && <Field id="status" label="Status">
-                            {props => <Select {...props} value={form.status} onChange={event => handleStatusChange(event.target.value)}>
-                                <option value={0}>Rascunho</option>
-                                <option value={1}>Publicado</option>
-                            </Select>}
-                        </Field>}
-                    </div>
-
-
-                    <div
-                        className={
-                            styles.field
-                        }
-                    >
-                        <label>
-                            Conteúdo
-                        </label>
-
-                        <div
-                            className={
-                                styles.editorWrapper
-                            }
-                        >
+                    <fieldset className={styles.formSection}>
+                        <legend>Conteúdo</legend>
+                        <div className={styles.editorWrapper}>
                             <SimpleEditor
-                                onReady={(content) => setInitialEditorContent((initial) => initial ?? content)}
-                                value={
-                                    form.content
-                                }
-                                onChange={(
-                                    content
-                                ) =>
-                                    handleChange(
-                                        "content",
-                                        content
-                                    )
-                                }
+                                onReady={content => setInitialEditorContent(initial => initial ?? content)}
+                                value={form.content}
+                                onChange={content => handleChange("content", content)}
                             />
                         </div>
-                    </div>
-
-
+                    </fieldset>
                 </div>
                 {error && <Callout tone="danger" role="alert" title={error} />}
                 <div className={styles.actions}>

@@ -1,8 +1,9 @@
+import { Select } from "@/design-system/Selectors";
 import {
     Background, BackgroundVariant, ConnectionMode, ControlButton, Controls, ReactFlow, SelectionMode, ViewportPortal, useKeyPress,
     type Connection, type EdgeChange, type NodeChange, type OnConnectEnd, type ReactFlowInstance,
 } from "@xyflow/react";
-import { ArrowUpRight, Focus, GitBranchPlus, Hand, Link2, Minus, MousePointer2, Pencil, Redo2, Shapes, SlidersHorizontal, StickyNote, Trash2, Type, Undo2, Workflow } from "lucide-react";
+import { ArrowUpRight, Focus, GitBranchPlus, Hand, Link2, Minus, MousePointer2, Pencil, Redo2, Shapes, SlidersHorizontal, StickyNote, Trash2, Type, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 
 import type { MapParticipant, MapPreview } from "@/hooks/useMindMapCollaboration";
@@ -521,18 +522,16 @@ export function MindMapCanvas({ document, editing, presence, onTextPending }: {
                         <button className={styles.iconButton} type="button" title="Excluir seleção" aria-label="Excluir seleção"
                             disabled={panMode || !canDelete}
                             onClick={removeSelection}><Trash2 size={17} /></button>
-                        <label className={styles.layoutControl} title={organizing ? "Organizando…" : "Organizar mapa"}>
-                            <Workflow size={17} aria-hidden="true" />
-                            <select aria-label="Organizar mapa" value=""
+                        <Select className={styles.layoutControl} aria-label="Organizar mapa" value=""
                                 disabled={organizing || document.nos.filter(node => node.tipo === "central" || node.tipo === "secundario").length < 2}
-                                onChange={event => {
-                                    const mode = layoutModes.find(item => item.key === event.target.value);
+                                onValueChange={choice => {
+                                    const mode = layoutModes.find(item => item.key === choice);
                                     if (mode) void organize(mode.key);
-                                }}>
-                                <option value="" disabled>{organizing ? "Organizando…" : "Organizar mapa"}</option>
-                                {layoutModes.map(mode => <option key={mode.key} value={mode.key}>{mode.label}</option>)}
-                            </select>
-                        </label>
+                                }}
+                                options={[
+                                    { value: "", label: organizing ? "Organizando…" : "Organizar mapa", disabled: true },
+                                    ...layoutModes.map(mode => ({ value: mode.key, label: mode.label })),
+                                ]} />
                     </div>
                 )}
                 {tool && <p className={styles.canvasHint} role="status">

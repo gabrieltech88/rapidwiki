@@ -67,7 +67,7 @@
 }
 
 .actions button:focus-visible,
-.popup :is(button, select, input):focus-visible {
+.popup :is(button, input):focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 1px;
 }
@@ -108,8 +108,7 @@
     gap: 4px;
 }
 
-.navigation input,
-.popup select {
+.navigation input {
     box-sizing: border-box;
     width: 100%;
     min-height: 34px;
@@ -121,9 +120,12 @@
     font: inherit;
 }
 
-.navigation select {
-    text-transform: capitalize;
+.popup .dateSelect {
+    min-height: 2.125rem;
+    padding: 4px 6px;
+    font-size: inherit;
 }
+.navigation .dateSelect { text-transform: capitalize; }
 
 .navigation input {
     text-align: center;

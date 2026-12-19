@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import { createRole, listRoles, updateRole, type AccessRole } from "@/services/roleService";
 import { useToast } from "@/contexts/ToastContext";
 import { getOperationError } from "@/api/operationError";
-import { Button, Checkbox, Field, Input, Select } from "@/design-system/Controls";
+import { Button, Checkbox, Field, Input } from "@/design-system/Controls";
+import { Select } from "@/design-system/Selectors";
 import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
 import styles from "./Admin.module.css";
 
@@ -58,11 +59,12 @@ export function RoleManagement({ roles, catalogo, onChange }: RoleManagementProp
                     <Field label="Nome do cargo" required>{props => <Input {...props} maxLength={256} value={name}
                         onChange={event => setName(event.target.value)} />}</Field>
                     <Field label="Nível de acesso">{props => <Select {...props} value={level}
-                        onChange={event => setLevel(event.target.value)}>
-                        <option value="leitor">Leitor</option>
-                        <option value="editor">Editor</option>
-                        <option value="gestor">Gestor</option>
-                    </Select>}</Field>
+                        onValueChange={choice => setLevel(choice)}
+                        options={[
+                            { value: "leitor", label: "Leitor" },
+                            { value: "editor", label: "Editor" },
+                            { value: "gestor", label: "Gestor" },
+                        ]} />}</Field>
                     <Button variant="primary" type="submit" disabled={pending || !name.trim()}>Criar cargo</Button>
                 </form>
                 {error?.form === "create" && <Callout tone="danger" role="alert" title={error.message} />}

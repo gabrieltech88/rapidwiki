@@ -20,6 +20,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
 
     useEffect(() => {
         document.documentElement.setAttribute("data-theme", theme);
+        document.documentElement.setAttribute("data-rw-theme", theme);
 
         document.documentElement.classList.toggle(
             "dark",

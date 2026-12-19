@@ -260,10 +260,7 @@ body,
 
 
 
-    background-color:
-
-        var(--color-background);
-
+    background-color: var(--rw-surface, var(--color-background));
 }
 
 
@@ -304,57 +301,12 @@ body,
 
 
 
-.simple-editor-wrapper select[title="Tamanho da fonte"] {
-
-    width:
-
-        72px !important;
-
-
-
-    min-width:
-
-        72px !important;
-
-
-
-    height:
-
-        27px !important;
-
-
-
-    min-height:
-
-        27px !important;
-
-
-
-    padding:
-
-        0 4px !important;
-
-
-
-    border-radius:
-
-        5px !important;
-
-
-
-    font-size:
-
-        11px !important;
-
-
-
-    line-height:
-
-        27px !important;
-
+.simple-editor-wrapper .simple-font-size {
+    width: 5rem;
+    min-height: 1.9rem;
+    padding: 0 .375rem;
+    font-size: var(--rw-font-xs);
 }
-
-
 
 /* =========================================================
 
@@ -1526,15 +1478,13 @@ body,
 
     .simple-editor-wrapper {
 
-        height:
+        height: clamp(19rem, 50dvh, 28rem);
+        min-height: 0;
 
-            70dvh;
-
-
-
-        min-height:
-
-            420px;
+        .tiptap-toolbar[data-variant="fixed"] {
+            position: static;
+            flex: none;
+        }
 
     }
 
@@ -1590,7 +1540,7 @@ body,
 
         padding:
 
-            1rem 1.5rem 30vh;
+            1rem;
 
     }
 

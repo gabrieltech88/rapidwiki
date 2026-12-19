@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { getOperationError } from "@/api/operationError";
 import { useToast } from "@/contexts/ToastContext";
-import { Button, Field, Select } from "@/design-system/Controls";
+import { Button, Field } from "@/design-system/Controls";
+import { Select } from "@/design-system/Selectors";
 import { Callout } from "@/design-system/Feedback";
 import { useAuth } from "@/hooks/useAuth";
 import { getContentVisibility, saveContentVisibility, type ContentKind } from "@/services/contentVisibilityService";
@@ -26,9 +27,8 @@ function VisibilityField({ value, max, onChange, disabled }: {
     disabled?: boolean;
 }) {
     return <Field label="Nível mínimo de visualização">
-        {props => <Select {...props} value={value} disabled={disabled} onChange={event => onChange(Number(event.target.value))}>
-            {labels.map((label, index) => index <= max && <option key={label} value={index}>{label}</option>)}
-        </Select>}
+        {props => <Select {...props} value={value} disabled={disabled} onValueChange={choice => onChange(Number(choice))}
+            options={labels.slice(0, max + 1).map((label, index) => ({ value: index, label }))} />}
     </Field>;
 }
 

@@ -121,7 +121,7 @@ export function DesignSystemDemo() {
     }, []);
 
     return (
-        <div ref={setContainer} data-rw-theme={theme} className={styles.shell}>
+        <div ref={setContainer} data-rw-theme={theme} data-rw-canvas className={styles.shell}>
             <a className={styles.skipLink} href="#conteudo">Ir para o conteúdo</a>
             <header className={styles.topbar}>
                 <div className={styles.topbarInner}>

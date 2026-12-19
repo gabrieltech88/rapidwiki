@@ -1,4 +1,6 @@
-import { Building2, ChevronRight, Files, FileText, LoaderCircle, Network, Search, Star } from "lucide-react";
+import { departmentSections } from "@/components/DepartmentSections/sectionLinks";
+import { SearchInput } from "@/design-system/Controls";
+import { Building2, ChevronRight, LoaderCircle, Star } from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link } from "react-router";
 
@@ -110,16 +112,10 @@ export function Departments() {
             </header>
 
             <div className={styles.controls}>
-                <label className={styles.search}>
-                    <Search size={17} aria-hidden="true" />
-                    <input
-                        type="search"
-                        aria-label="Pesquisar por nome do departamento"
-                        placeholder="Pesquisar departamento"
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                    />
-                </label>
+                <div className={styles.search}>
+                    <SearchInput aria-label="Pesquisar por nome do departamento" placeholder="Pesquisar departamento"
+                        value={query} onChange={event => setQuery(event.target.value)} />
+                </div>
 
                 <div className={styles.filters} role="group" aria-label="Filtrar departamentos">
                     <button type="button" aria-pressed={!favoritesOnly} onClick={() => setFavoritesOnly(false)}>
@@ -170,13 +166,13 @@ export function Departments() {
                             const isFavorite = favoriteIds.has(department.id);
                             const isPending = pendingIds.has(department.id);
                             const favoriteLabel = isFavorite ? "Remover dos favoritos" : "Adicionar aos favoritos";
-                            const path = `/departments/${department.id}`;
+                            const path = `/departments/${encodeURIComponent(department.id)}`;
 
                             return (
                                 <li key={department.id} className={styles.card}>
                                     <div className={styles.cardHeader}>
                                         <span className={styles.departmentIcon}><Building2 size={18} aria-hidden="true" /></span>
-                                        <h2>{department.name}</h2>
+                                        <h2><Link to={`${path}/procedures`}>{department.name}</Link></h2>
                                         <button
                                             className={styles.favoriteButton}
                                             type="button"
@@ -193,9 +189,8 @@ export function Departments() {
                                         </button>
                                     </div>
                                     <div className={styles.cardActions}>
-                                        {([["procedures", "Procedimentos", FileText], ["mind-maps", "Mapas mentais", Network],
-                                            ["arquivos", "Arquivos", Files]] as const).map(([route, label, Icon]) =>
-                                            <Link key={route} to={`${path}/${route}`} aria-label={`${label} de ${department.name}`}>
+                                        {departmentSections.map(({ segment, label, Icon }) =>
+                                            <Link key={segment} to={`${path}/${segment}`} aria-label={`${label} de ${department.name}`}>
                                                 <Icon size={16} aria-hidden="true" />
                                                 <span>{label}</span>
                                                 <ChevronRight size={14} aria-hidden="true" />

@@ -12,7 +12,6 @@
 }
 .header h1, .editorHeader h1 { margin: 0; font: 700 var(--rw-font-display)/var(--rw-line-heading) var(--rw-font-heading); overflow-wrap: anywhere; }
 .header p, .editorHeader p { color: var(--rw-text-secondary); margin: var(--rw-space-1) 0 0; }
-.header .department { font-size: var(--rw-font-sm); margin: 0 0 var(--rw-space-1); }
 .editorHeader { margin: 0; align-items: center; }
 .editorHeader h1 { font-size: var(--rw-font-section); }
 .editorTitle { min-width: min(16rem, 100%); flex: 1; }
@@ -37,9 +36,7 @@
 .formGroup { display: grid; gap: var(--rw-space-3); margin: 0; padding: 0; border: 0; min-width: 0; }
 .formGroup > button { justify-self: start; }
 .fields { display: grid; gap: var(--rw-space-3); }
-.fields fieldset { border: 1px solid var(--rw-border); border-radius: var(--rw-radius-control); margin: 0; min-width: 0; }
-.fields legend, .details summary { font-size: var(--rw-font-sm); font-weight: 600; }
-.departmentList { display: flex; flex-wrap: wrap; column-gap: var(--rw-space-4); max-height: 10rem; overflow: auto; }
+.details summary { font-size: var(--rw-font-sm); font-weight: 600; }
 .details summary { cursor: pointer; }
 .details .formGroup { margin-top: var(--rw-space-2); }
 .dialog { width: min(27rem, calc(100% - 2rem)); border: 1px solid var(--rw-border); border-radius: var(--rw-radius-panel); padding: var(--rw-space-5); background: var(--rw-surface); color: var(--rw-text); }

@@ -9,7 +9,6 @@ import { Sidebar } from "@/components/Sidebar/Sidebar";
 import { DepartmentFavoritesProvider } from "@/contexts/DepartmentFavoritesProvider";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Button } from "@/design-system/Controls";
-import "@/design-system/theme.css";
 import { useAuth } from "@/hooks/useAuth";
 import { AccountMenu } from "./AccountMenu";
 import { Breadcrumbs } from "./Breadcrumbs";
@@ -62,7 +61,7 @@ function NavigationLayout() {
     }, [drawer, hash, navigationType, pathname]);
 
     return (
-        <div className={clsx(styles.layout, !isMobile && collapsed && styles.collapsed)}>
+        <div data-rw-canvas className={clsx(styles.layout, !isMobile && collapsed && styles.collapsed)}>
             <a href="#conteudo-principal" className={styles.skip} data-rw-theme={theme}
                 onClick={event => {
                     event.preventDefault();

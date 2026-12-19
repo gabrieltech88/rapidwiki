@@ -6,7 +6,7 @@ Para revisar, alterne o tema no topo, navegue com Tab, envie o formulário em br
 
 ## Fundamentos
 
-Importe `@/design-system/theme.css` e aplique `data-rw-theme="light"` ou `data-rw-theme="dark"` ao contêiner da superfície que usa as primitivas. O escopo fornece tokens semânticos `--rw-*`, tipografia, esquema de cor para controles nativos e foco visível. Obtenha o valor do tema pelo `useTheme`, que usa a preferência persistida da aplicação.
+O `ThemeProvider` aplica `data-rw-theme="light"` ou `data-rw-theme="dark"` à raiz. A folha `@/design-system/theme.css` fornece tokens semânticos, tipografia, esquema de cor e foco visível. Aplique `data-rw-canvas` ao layout que pinta o fundo principal. As seções herdam os tokens e ficam transparentes.
 
 - Use `--rw-canvas` no plano principal, `--rw-surface` em painéis e `--rw-surface-subtle` em agrupamentos e estados de baixa ênfase.
 - Use `--rw-border` para separadores e `--rw-border-control` quando a borda identifica um controle.
@@ -20,7 +20,9 @@ Importe `@/design-system/theme.css` e aplique `data-rw-theme="light"` ou `data-r
 | Componente | Uso |
 | --- | --- |
 | `Button` | Escolha entre primário, secundário, texto e destrutivo. Botões só com ícone precisam de nome acessível. Use `disabled` quando a ação estiver indisponível e `loading` durante processamento. O carregamento mantém o foco e bloqueia a ativação. Proteja também o handler de envio contra chamadas repetidas. |
-| `Field`, `Input`, `Textarea`, `Select`, `Checkbox` | Passe as propriedades fornecidas por `Field` ao controle para associar rótulo, dica e erro. Na validação de envio, leve o foco ao primeiro campo inválido. Use `readOnly` para valores que podem ser consultados e copiados. |
+| `Field`, `Input`, `SearchInput`, `Textarea`, `Checkbox` | Passe as propriedades fornecidas por `Field` ao controle para associar rótulo, dica e erro. Na validação de envio, leve o foco ao primeiro campo inválido. Use `readOnly` para valores que podem ser consultados e copiados. |
+| `Select`, `MultiSelect`, `Combobox` | Importe de `@/design-system/Selectors` e informe `options`, `value` e `onValueChange` em controles gerenciados. Use `defaultValue` para um `Select` independente. As opções aceitam rótulos, ícones, descrição, indicador, estado desabilitado e, nos dois primeiros controles, grupos com título. O valor vazio pode representar um filtro sem restrição ou a ausência de resposta em um campo obrigatório. |
+| `SectionNav` | Use links com `aria-current="page"` para seções que mudam de rota ou URL. A barra acomoda várias linhas no mobile. |
 | `DataTable`, `Pagination` | Use legenda, cabeçalhos com `scope` e `aria-sort` na coluna em ordenação. O módulo controla consulta, estado vazio, página e contagem. |
 | `Badge`, `Callout`, `EmptyState` | Nomeie o estado no texto. Use uma região de status persistente para feedback assíncrono, ou alerta para falhas que exigem atenção imediata. Aproveite `useToast` e `getOperationError` para ações dos módulos existentes. |
 | `ConfirmDialog`, `ActionMenu` | Usam Alert Dialog do Base UI e Dropdown Menu do Radix. Informe como `container` um elemento dentro da superfície temática para que o portal herde os tokens. A confirmação oferece Cancelar como foco inicial. O callback da confirmação dispara a ação e fecha a janela. Use a composição de Base UI do módulo caso a confirmação precise aguardar a resposta de rede antes de fechar. |

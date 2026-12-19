@@ -1,6 +1,7 @@
-import { ArrowDown, ArrowUp, Save, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, FileText, Save, Search } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Button, Checkbox, Field, Input, Select, Textarea } from "@/design-system/Controls";
+import { Button, Checkbox, Field, Input, Textarea } from "@/design-system/Controls";
+import { Combobox, MultiSelect, Select } from "@/design-system/Selectors";
 import { DataTable, Pagination } from "@/design-system/DataTable";
 import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
 import styles from "./DesignSystemDemo.module.scss";
@@ -10,6 +11,8 @@ export function FormExample() {
     const [errors, setErrors] = useState<{ title?: string; email?: string }>({});
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
+    const [departments, setDepartments] = useState<string[]>([]);
+    const [reviewer, setReviewer] = useState("");
 
     useEffect(() => {
         if (!saving) return;
@@ -46,7 +49,7 @@ export function FormExample() {
     return (
         <form className={styles.panel} ref={form} noValidate onSubmit={submit}
             onChange={() => { setSaving(false); setSaved(false); }}
-            onReset={() => { setErrors({}); setSaved(false); }}
+            onReset={() => { setErrors({}); setSaved(false); setDepartments([]); setReviewer(""); }}
             aria-label="Formulário de exemplo">
             <div className={styles.fields}>
                 <Field id="exemplo-titulo" label="Título" required error={errors.title}>
@@ -58,14 +61,26 @@ export function FormExample() {
                         onChange={() => setErrors(current => ({ ...current, email: undefined }))} />}
                 </Field>
                 <Field label="Categoria">
-                    {props => <Select {...props} name="category" defaultValue="procedimento">
-                        <option value="procedimento">Procedimento</option>
-                        <option value="comunicado">Comunicado</option>
-                        <option value="referencia">Referência</option>
-                    </Select>}
+                    {props => <Select {...props} name="category" defaultValue="procedimento"
+                        options={[
+                            { label: "Conhecimento", items: [
+                                { value: "procedimento", label: "Procedimento", icon: <FileText size={16} />, description: "Instruções de trabalho" },
+                                { value: "referencia", label: "Referência" },
+                            ] },
+                            { value: "comunicado", label: "Comunicado" },
+                        ]} />}
                 </Field>
                 <Field label="Origem do registro">
                     {props => <Input {...props} value="Demonstração local" readOnly />}
+                </Field>
+                <Field label="Departamentos">
+                    {props => <MultiSelect {...props} name="departments" value={departments} onValueChange={setDepartments}
+                        options={[{ value: "suporte", label: "Suporte" }, { value: "estoque", label: "Estoque" }]} />}
+                </Field>
+                <Field label="Pessoa revisora">
+                    {props => <Combobox {...props} name="reviewer" value={reviewer} onValueChange={setReviewer}
+                        placeholder="Busque pelo nome"
+                        options={[{ value: "ana", label: "Ana Lima" }, { value: "caio", label: "Caio Nunes" }]} />}
                 </Field>
                 <div className={styles.fullRow}>
                     <Field label="Resumo">
@@ -161,10 +176,11 @@ export function TableExample() {
                         onChange={event => { setQuery(event.target.value); setPage(1); }} />
                 </div>
                 <Select value={filter} aria-label="Filtrar por situação"
-                    onChange={event => { setFilter(event.target.value); setPage(1); }}>
-                    <option value="">Todas as situações</option>
-                    {Object.entries(status).map(([key, value]) => <option key={key} value={key}>{value}</option>)}
-                </Select>
+                    onValueChange={choice => { setFilter(choice); setPage(1); }}
+                    options={[
+                        { value: "", label: "Todas as situações" },
+                        ...Object.entries(status).map(([key, value]) => ({ value: key, label: value })),
+                    ]} />
             </div>
             <p className={styles.results} role="status">
                 {filtered.length} {filtered.length === 1 ? "documento" : "documentos"}

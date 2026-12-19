@@ -3,10 +3,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { getOperationError } from "@/api/operationError";
 import { ContentVisibilityEditor } from "@/components/ContentVisibility/ContentVisibility";
-import { DepartmentSections } from "@/components/DepartmentSections/DepartmentSections";
+import { DepartmentHeader } from "@/components/DepartmentSections/DepartmentSections";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useToast } from "@/contexts/ToastContext";
-import { Button, ButtonLink, Field, Input } from "@/design-system/Controls";
+import { Button, ButtonLink, Field, SearchInput } from "@/design-system/Controls";
 import { Pagination } from "@/design-system/DataTable";
 import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
 import { ConfirmDialog } from "@/design-system/Overlays";
@@ -113,16 +113,13 @@ export function Arquivos() {
             {department?.id !== departmentId ? <p role="status">Carregando departamento…</p>
                 : !department.data ? <Callout tone="danger" role="alert" title="Departamento indisponível." />
                 : <>
-                    <header className={styles.header}>
-                        <div><p>{department.data.name}</p><h1>Arquivos</h1></div>
-                        {canUpload && <ButtonLink variant="primary" to={`/arquivos/novo?${upload}`}>
+                    <DepartmentHeader departmentId={departmentId} name={department.data.name} active="arquivos"
+                        action={canUpload && <ButtonLink variant="primary" to={`/arquivos/novo?${upload}`}>
                             <Plus size={17} aria-hidden="true" /> Adicionar arquivo
-                        </ButtonLink>}
-                    </header>
-                    <DepartmentSections departmentId={departmentId} active="arquivos" />
+                        </ButtonLink>} />
                     <form className={styles.search} role="search" aria-label="Arquivos do departamento" onSubmit={submitSearch}>
                         <Field label="Buscar arquivos">
-                            {props => <Input {...props} name="q" type="search" value={searchInput}
+                            {props => <SearchInput {...props} name="q" value={searchInput}
                             onChange={event => setInput({ search, value: event.target.value })} />}
                         </Field>
                         <Button type="submit">Buscar</Button>

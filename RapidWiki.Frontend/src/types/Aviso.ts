@@ -54,6 +54,7 @@ export interface OpcoesAviso {
 export interface AvisoResumo {
     id: string;
     titulo: string;
+    previa?: string | null;
     categoriaId: string;
     categoria: string;
     prioridade: PrioridadeAviso;

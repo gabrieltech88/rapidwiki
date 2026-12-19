@@ -1,5 +1,7 @@
 "use client"
 
+import { Select } from "@/design-system/Selectors"
+
 
 
 import { useToast } from "@/contexts/ToastContext"
@@ -19,7 +21,6 @@ import {
 
 import type {
 
-  ChangeEvent,
 
   CSSProperties,
 
@@ -241,14 +242,6 @@ import { HighlighterIcon } from "@/components/tiptap-icons/highlighter-icon"
 // --- Hooks ---
 
 import { useIsBreakpoint } from "@/hooks/use-is-breakpoint"
-
-
-
-import { useWindowSize } from "@/hooks/use-window-size"
-
-
-
-import { useCursorVisibility } from "@/hooks/use-cursor-visibility"
 
 
 
@@ -783,209 +776,21 @@ const TextColorPicker = ({
 
 
 
-const FontSizePicker = ({
-
-  editor,
-
-}: {
-
-  editor: Editor | null
-
-}) => {
-
-  const handleChange = (
-
-    event: ChangeEvent<HTMLSelectElement>
-
-  ) => {
-
-    if (!editor) {
-
-      return
-
-    }
-
-
-
-    const size =
-
-      event.target.value
-
-
-
-    if (
-
-      size === "default"
-
-    ) {
-
-      editor
-
-        .chain()
-
-        .focus()
-
-        .unsetFontSize()
-
-        .run()
-
-    } else if (size) {
-
-      editor
-
-        .chain()
-
-        .focus()
-
-        .setFontSize(size)
-
-        .run()
-
-    }
-
-
-
-    event.target.value = ""
-
+const FontSizePicker = ({ editor }: { editor: Editor | null }) => {
+  function handleChange(size: string) {
+    if (!editor) return;
+    const command = editor.chain().focus();
+    if (size === "default") command.unsetFontSize().run();
+    else if (size) command.setFontSize(size).run();
   }
 
-
-
   return (
-
-    <select
-
-      defaultValue=""
-
-      title="Tamanho da fonte"
-
-      aria-label="Tamanho da fonte"
-
-      onChange={
-
-        handleChange
-
-      }
-
-      style={{
-
-        height: "27px",
-
-        minWidth: "72px",
-
-        padding:
-
-          "0 4px",
-
-        borderRadius:
-
-          "5px",
-
-        border:
-
-          "1px solid rgba(255, 255, 255, 0.12)",
-
-        backgroundColor:
-
-          "#161616",
-
-        color:
-
-          "#f5f5f5",
-
-        colorScheme:
-
-          "dark",
-
-        cursor:
-
-          "pointer",
-
-        fontSize:
-
-          "11px",
-
-      }}
-
-    >
-
-      <option
-
-        value=""
-
-        disabled
-
-      >
-
-        Tamanho
-
-      </option>
-
-
-
-      <option value="default">
-
-        Padrão
-
-      </option>
-
-
-
-      <option value="12px">
-
-        12
-
-      </option>
-
-
-
-      <option value="14px">
-
-        14
-
-      </option>
-
-
-
-      <option value="16px">
-
-        16
-
-      </option>
-
-
-
-      <option value="18px">
-
-        18
-
-      </option>
-
-
-
-      <option value="20px">
-
-        20
-
-      </option>
-
-
-
-      <option value="24px">
-
-        24
-
-      </option>
-
-
-
-      <option value="32px">
-
-        32
-
-      </option>
-
-    </select>
+    <Select className="simple-font-size" value="" aria-label="Tamanho da fonte" title="Tamanho da fonte" onValueChange={handleChange}
+      options={[
+        { value: "", label: "Tamanho", disabled: true },
+        { value: "default", label: "Padrão" },
+        ...[12, 14, 16, 18, 20, 24, 32].map(size => ({ value: `${size}px`, label: String(size) })),
+      ]} />
 
   )
 
@@ -2910,14 +2715,6 @@ export function SimpleEditor({
 
 
 
-  const {
-
-    height,
-
-  } = useWindowSize()
-
-
-
   const [
 
     mobileView,
@@ -2939,26 +2736,6 @@ export function SimpleEditor({
     setIsSearchAndReplaceOpen,
 
   ] = useState(false)
-
-
-
-  const [
-
-    toolbarHeight,
-
-    setToolbarHeight,
-
-  ] = useState(0)
-
-
-
-  const toolbarRef =
-
-    useRef<HTMLDivElement>(
-
-      null
-
-    )
 
 
 
@@ -3272,84 +3049,6 @@ export function SimpleEditor({
 
   /* =======================================================
 
-     ALTURA DA TOOLBAR
-
-     ======================================================= */
-
-
-
-  useEffect(() => {
-
-    const toolbar =
-
-      toolbarRef.current
-
-
-
-    if (!toolbar) {
-
-      return
-
-    }
-
-
-
-    const resizeObserver =
-
-      new ResizeObserver(
-
-        (entries) => {
-
-          const entry =
-
-            entries[0]
-
-
-
-          if (!entry) {
-
-            return
-
-          }
-
-
-
-          setToolbarHeight(
-
-            entry
-
-              .contentRect
-
-              .height
-
-          )
-
-        }
-
-      )
-
-
-
-    resizeObserver.observe(
-
-      toolbar
-
-    )
-
-
-
-    return () => {
-
-      resizeObserver.disconnect()
-
-    }
-
-  }, [])
-
-
-
-  /* =======================================================
-
      SINCRONIZAÇÃO DO CONTEÚDO
 
      ======================================================= */
@@ -3473,22 +3172,6 @@ export function SimpleEditor({
     value,
 
   ])
-
-
-
-  const rect =
-
-    useCursorVisibility({
-
-      editor,
-
-
-
-      overlayHeight:
-
-        toolbarHeight,
-
-    })
 
 
 
@@ -3636,39 +3319,7 @@ export function SimpleEditor({
 
       >
 
-        <Toolbar
-
-          ref={
-
-            toolbarRef
-
-          }
-
-          style={{
-
-            flexShrink: 0,
-
-
-
-            ...(isMobile
-
-              ? {
-
-                bottom:
-
-                  `calc(100% - ${height -
-
-                  rect.y
-
-                  }px)`,
-
-              }
-
-              : {}),
-
-          }}
-
-        >
+        <Toolbar aria-label="Formatação do procedimento">
 
           {toolbarView ===
 
