@@ -24,7 +24,7 @@ function token(state: EditableMindMap): MindMapRevision {
 
 const conflictMessage = "Outra alteração foi gravada neste mapa. Seu conteúdo local foi preservado. Confira antes de recarregar a versão do servidor.";
 
-export function useMindMapEditor(initial: EditableMindMap) {
+export function useMindMapEditor(initial: EditableMindMap, textPending: boolean) {
     const notify = useToast();
     const [server, setServer] = useState(initial);
     const [history, setHistory] = useState(() => createMindMapHistory(draftData(initial.rascunho)));
@@ -41,7 +41,7 @@ export function useMindMapEditor(initial: EditableMindMap) {
 
     const collaboration = useMindMapCollaboration({
         mapId: server.id, revisionId: server.rascunho?.revisaoId, local, saved,
-        version: server.versao, group: history.group, kind, generation,
+        version: server.versao, group: history.group, textPending, kind, generation,
         confirm: (snapshot, data) => {
             setServer(current => current.rascunho ? { ...current, versao: snapshot.versao,
                 rascunho: { ...current.rascunho, ...snapshot.dados } } : current);
@@ -53,6 +53,9 @@ export function useMindMapEditor(initial: EditableMindMap) {
             notify({ type: "warning", message });
         },
     });
+    const localPending = dirty || textPending || collaboration.unconfirmed || collaboration.previewPending;
+    const canPublish = Boolean(local && !busy && !stale && collaboration.state === "online" &&
+        !localPending && !collaboration.sending && !collaboration.publicationWait);
 
     function setLocal(update: (current: MindMapData | null) => MindMapData | null, group?: string) {
         setKind("editar");
@@ -83,13 +86,17 @@ export function useMindMapEditor(initial: EditableMindMap) {
         try {
             await action();
         } catch (error) {
-            const salaPendente = isAxiosError(error) && error.response?.status === 409 &&
-                error.response.data?.title === "Aguarde os colaboradores confirmarem as alterações.";
-            const conflict = !salaPendente && isAxiosError(error) && error.response?.status === 409;
+            // After success, Closed can still arrive before the old channel is disposed.
+            collaboration.expectClose(false);
+            const conflict = isAxiosError(error) && error.response?.status === 409;
+            if (conflict && error.response?.data?.type === "urn:rapidwiki:mind-map-room-pending") {
+                collaboration.recheckRoom();
+                notify({ type: "warning", message: "Aguarde a sala ficar estável e tente novamente." });
+                return;
+            }
             const unavailableReference = isAxiosError(error) && error.response?.status === 400 &&
                 error.response.data?.title === "Um ou mais procedimentos vinculados estão indisponíveis.";
-            const message = salaPendente ? "Aguarde os colaboradores confirmarem as alterações."
-                : conflict ? conflictMessage : getOperationError(error, fallback,
+            const message = conflict ? conflictMessage : getOperationError(error, fallback,
                 unavailableReference ? "Um procedimento vinculado está indisponível para esta publicação." : undefined);
             if (message) {
                 setError(message);
@@ -97,7 +104,6 @@ export function useMindMapEditor(initial: EditableMindMap) {
                 notify({ type: conflict ? "warning" : "error", message });
             }
         } finally {
-            collaboration.expectClose(false);
             pending.current = false;
             setBusy(false);
         }
@@ -127,7 +133,7 @@ export function useMindMapEditor(initial: EditableMindMap) {
     }
 
     function save(publish = false) {
-        if (!local || !server.rascunho || stale || !validate()) return;
+        if (!local || !server.rascunho || stale || (publish && !canPublish) || !validate()) return;
         return run(async () => {
             const version = await collaboration.flush();
             if (version === null) return;
@@ -184,7 +190,8 @@ export function useMindMapEditor(initial: EditableMindMap) {
     }
 
     return {
-        collaboration, server, local, generation, setLocal, editDocument, endGroup, busy, dirty, error, stale, start, save, discard, remove, reload,
+        collaboration, server, local, generation, setLocal, editDocument, endGroup, busy, dirty, localPending, canPublish,
+        error, stale, start, save, discard, remove, reload,
         canUndo: history.past.length > 0,
         canRedo: history.future.length > 0,
         undo: () => replay(true),

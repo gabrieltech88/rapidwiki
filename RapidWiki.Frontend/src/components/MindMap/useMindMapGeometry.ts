@@ -60,7 +60,10 @@ export function useMindMapGeometry(document: MindMapDocument,
     const active = useRef<"drag" | "resize" | null>(null);
     const ignoreSnap = useRef(false);
     const baseline = useRef(new Map<string, MindMapNode>());
-    useEffect(() => () => cancelAnimationFrame(frame.current), []);
+    useEffect(() => () => {
+        cancelAnimationFrame(frame.current);
+        sendPreview?.([]);
+    }, [sendPreview]);
 
     function updateHold(event: { altKey: boolean }) { ignoreSnap.current = event.altKey; }
 
