@@ -11,12 +11,13 @@ interface ConfirmDialogProps {
     title: string;
     description: string;
     confirmLabel: string;
+    confirmDisabled?: boolean;
     variant?: "primary" | "danger";
     onConfirm: () => void;
 }
 
 export function ConfirmDialog({
-    container, trigger, title, description, confirmLabel, variant = "primary", onConfirm,
+    container, trigger, title, description, confirmLabel, confirmDisabled, variant = "primary", onConfirm,
 }: ConfirmDialogProps) {
     const cancel = useRef<HTMLButtonElement>(null);
     return (
@@ -29,7 +30,8 @@ export function ConfirmDialog({
                     <AlertDialog.Description className={styles.description}>{description}</AlertDialog.Description>
                     <div className={styles.actions}>
                         <AlertDialog.Close render={<Button ref={cancel}>Cancelar</Button>} />
-                        <AlertDialog.Close render={<Button variant={variant} onClick={onConfirm}>{confirmLabel}</Button>} />
+                        <AlertDialog.Close disabled={confirmDisabled}
+                            render={<Button variant={variant} onClick={onConfirm}>{confirmLabel}</Button>} />
                     </div>
                 </AlertDialog.Popup>
             </AlertDialog.Portal>

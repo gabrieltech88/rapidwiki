@@ -55,24 +55,26 @@ function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search
     const { can } = useAuth();
     const navigate = useNavigate();
     const departments = useMindMapQuery(getDepartments, "Não foi possível carregar os departamentos.");
-    const editor = useMindMapEditor(initial);
-    const skipBlocker = useRef(false);
     const [textPending, setTextPending] = useState(false);
+    const editor = useMindMapEditor(initial, textPending);
+    const skipBlocker = useRef(false);
     const dialog = useRef<HTMLDialogElement>(null);
     const back = mindMapBack(search, initial.rascunho?.departamentosIds[0] ?? initial.publicado?.departamentosIds[0]);
-    const { server, local, busy, dirty, stale, collaboration } = editor;
+    const { server, local, busy, dirty, localPending, stale, canPublish, collaboration } = editor;
     const online = collaboration.state === "online";
     const feedback = collaboration.state === "reconnecting" ? "Reconectando"
-        : collaboration.state === "offline" ? (dirty ? "Alterações não sincronizadas" : "Sem conexão")
+        : collaboration.state === "offline" ? (localPending ? "Alterações não sincronizadas" : "Sem conexão")
         : collaboration.state === "connecting" ? "Conectando"
         : collaboration.state === "closed" ? "Sessão encerrada"
         : collaboration.state === "conflict" ? "Conflito de edição"
+        : stale ? "Revisão desatualizada"
         : collaboration.sending ? "Salvando"
-        : dirty || textPending ? "Alterações pendentes" : "Todas as alterações salvas";
+        : localPending ? "Alterações pendentes" : collaboration.publicationWait ?? "Todas as alterações salvas";
 
-    const hasPending = dirty || textPending || collaboration.unconfirmed;
+    const publicationDescription = canPublish ? "A revisão ficará disponível para quem tem acesso ao mapa."
+        : `Publicação indisponível no momento. ${stale ? "Confira a versão do servidor" : feedback}.`;
     const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-        !skipBlocker.current && (hasPending || busy) && !isActivityTabChange(currentLocation, nextLocation));
+        !skipBlocker.current && (localPending || busy) && !isActivityTabChange(currentLocation, nextLocation));
 
     useEffect(() => {
         const element = dialog.current;
@@ -81,14 +83,14 @@ function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search
     }, [blocker.state]);
 
     useEffect(() => {
-        if (!hasPending && !busy) return;
+        if (!localPending && !busy) return;
         function confirmUnload(event: BeforeUnloadEvent) {
             event.preventDefault();
             event.returnValue = "";
         }
         window.addEventListener("beforeunload", confirmUnload);
         return () => window.removeEventListener("beforeunload", confirmUnload);
-    }, [hasPending, busy]);
+    }, [localPending, busy]);
 
     const document = local?.conteudo ?? server.publicado?.conteudo;
     const title = local?.titulo || server.publicado?.mapa.titulo || "Mapa mental";
@@ -121,11 +123,11 @@ function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search
                             <Save size={16} /> Salvar rascunho
                         </Button>
                         <ConfirmDialog container={container}
-                            trigger={<Button variant="primary" disabled={busy || stale || !online || textPending}>
+                            trigger={<Button variant="primary" disabled={!canPublish}>
                                 <Send size={16} aria-hidden="true" /> Publicar
                             </Button>}
-                            title="Publicar mapa mental?" description="A revisão ficará disponível para quem tem acesso ao mapa."
-                            confirmLabel="Publicar mapa" onConfirm={() => void editor.save(true)} />
+                            title="Publicar mapa mental?" description={publicationDescription}
+                            confirmLabel="Publicar mapa" confirmDisabled={!canPublish} onConfirm={() => void editor.save(true)} />
                     </>}
                     {!local && server.publicado && (
                         <Button variant="primary" disabled={busy || stale} onClick={() => void editor.start()}>
@@ -155,7 +157,7 @@ function EditorWorkspace({ initial, search }: { initial: EditableMindMap; search
             {editor.error && <Callout tone="danger" role="alert" title={editor.error}>
                 {stale && (
                     <Button disabled={busy} onClick={() => {
-                        if (!hasPending || window.confirm("Recarregar o mapa e descartar as alterações locais?")) void editor.reload();
+                        if (!localPending || window.confirm("Recarregar o mapa e descartar as alterações locais?")) void editor.reload();
                     }}>Recarregar versão do servidor</Button>
                 )}
             </Callout>}

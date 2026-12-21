@@ -21,6 +21,7 @@ interface Snapshot { versao: number; dados: MindMapData }
 interface Pulse extends Pick<Snapshot, "versao"> {
     participantes: MapParticipant[];
     self: string;
+    salaPendente: boolean;
     vinculosVisiveis: string[];
 }
 interface Pending { operation: MapOperation; target: MindMapData }
@@ -31,6 +32,7 @@ interface Input {
     saved: MindMapData | null;
     version: number;
     group?: string;
+    textPending: boolean;
     kind: MapOperation["tipo"];
     generation: number;
     confirm: (snapshot: Snapshot, local: MindMapData) => void;
@@ -42,10 +44,13 @@ interface Channel {
     lease: (id: string | null) => void;
     schedule: () => void;
     expectClose: (value: boolean) => void;
+    recheckRoom: () => void;
 }
 
-const initialPresence = { participantes: [] as MapParticipant[], self: "" };
-const disconnected: Channel = { flush: async () => null, lease: () => {}, schedule: () => {}, expectClose: () => {} };
+const initialPresence = { participantes: [] as MapParticipant[], self: "", versao: 0, salaPendente: null as boolean | null };
+const disconnected: Channel = {
+    flush: async () => null, lease: () => {}, schedule: () => {}, expectClose: () => {}, recheckRoom: () => {},
+};
 const hubUrl = `${String(import.meta.env.VITE_API_URL ?? "/app/v1").replace(/\/$/, "")}/hubs/mind-maps`;
 
 function readyToSave(dados: MindMapData) {
@@ -64,7 +69,11 @@ export function useMindMapCollaboration(input: Input) {
     const channel = useRef<Channel>(disconnected);
     const presenceOut = useRef({ cursor: null as CanvasPoint | null, selecionados: [] as string[], previa: [] as MapPreview[] });
     const lease = useCallback((id: string | null) => channel.current.lease(id), []);
-    const preview = useCallback((nodes: MapPreview[]) => { presenceOut.current.previa = nodes; }, []);
+    const [previewPending, setPreviewPending] = useState(false);
+    const preview = useCallback((nodes: MapPreview[]) => {
+        presenceOut.current.previa = nodes;
+        setPreviewPending(nodes.length > 0);
+    }, []);
     const select = useCallback((ids: string[]) => { presenceOut.current.selecionados = ids; }, []);
     const [presence, setPresence] = useState(initialPresence);
     const [state, setState] = useState<LinkState>("connecting");
@@ -82,6 +91,7 @@ export function useMindMapCollaboration(input: Input) {
         let ready = false;
         let stopped = false;
         let pulseBusy = false;
+        let roomCheck = 0;
         let ownClosure = false;
         let base: Snapshot = { dados: initial.saved, versao: initial.version };
         let optimistic = initial.local;
@@ -122,6 +132,7 @@ export function useMindMapCollaboration(input: Input) {
             if (!ready || event.versao <= base.versao) return;
             if (inFlight || event.versaoAnterior !== base.versao) {
                 deferred.push(event);
+                setPresence(current => ({ ...current, versao: Math.max(current.versao, event.versao) }));
                 return;
             }
             const next = { dados: applyProjection(base.dados, event), versao: event.versao };
@@ -208,6 +219,8 @@ export function useMindMapCollaboration(input: Input) {
 
         async function join() {
             if (!live || stopped || name.state !== HubConnectionState.Connected) return;
+            roomCheck++;
+            setPresence(initialPresence);
             try {
                 const fresh = await name.invoke<Snapshot>("Join", mapId, revision);
                 if (!live || stopped) return;
@@ -265,14 +278,16 @@ export function useMindMapCollaboration(input: Input) {
         async function pulse() {
             if (!ready || stopped || pulseBusy || name.state !== HubConnectionState.Connected) return;
             pulseBusy = true;
+            const check = roomCheck;
             try {
                 const outgoing = presenceOut.current;
                 const status = await name.invoke<Pulse>("Pulse", {
-                    ...outgoing, pendente: Boolean(outgoing.previa.length || pending || diffMapData(base.dados, optimistic).length),
+                    ...outgoing, pendente: Boolean(latest.current.textPending || outgoing.previa.length ||
+                        pending || diffMapData(base.dados, optimistic).length),
                     previa: outgoing.previa.slice(0, 300),
                 });
-                if (!live || stopped) return;
-                setPresence(status);
+                if (!live || !ready || stopped || check !== roomCheck) return;
+                setPresence(current => ({ ...status, versao: Math.max(current.versao, status.versao) }));
                 if (held && Date.now() - renewedAt > 4000) void lease(held);
                 const visible = new Set(status.vinculosVisiveis);
                 const prior = base.dados.conteudo.nos.filter(node => node.procedimentoId).map(node => node.id);
@@ -294,11 +309,19 @@ export function useMindMapCollaboration(input: Input) {
         channel.current = {
             flush, lease: id => { void lease(id); }, expectClose: value => { ownClosure = value; },
             schedule: () => { optimistic = latest.current.local ?? optimistic; schedule(); },
+            recheckRoom: () => {
+                // A pulse already in flight can describe the room before the HTTP conflict.
+                roomCheck++;
+                setPresence(current => ({ ...current, salaPendente: null }));
+            },
         };
         name.on("Applied", receive);
         name.on("Closed", () => {
             if (!ownClosure) fail("A revisão foi encerrada ou seu acesso mudou. Alterações pendentes não foram publicadas.", "closed");
-            else ready = false;
+            else {
+                ready = false;
+                setState("closed");
+            }
         });
         name.onreconnecting(() => {
             if (!live || stopped) return;
@@ -328,12 +351,18 @@ export function useMindMapCollaboration(input: Input) {
     }, [mapId, revisionId, generation]);
 
     useEffect(() => { channel.current.schedule(); }, [local, group]);
+    const collaboratorPending = presence.salaPendente && presence.participantes.some(participant =>
+        participant.conexao !== presence.self && (participant.pendente || participant.previa.length > 0));
+    const publicationWait = collaboratorPending ? "Operações colaborativas pendentes"
+        : presence.salaPendente !== false || presence.versao > input.version ? "Aguardando estabilidade da sala" : null;
     return {
         state: revisionId ? state : "idle" as const, sending, unconfirmed: Boolean(revisionId && unconfirmed),
+        previewPending, publicationWait,
         participants: revisionId ? presence.participantes : [],
         self: presence.self,
         flush: () => channel.current.flush(),
         expectClose: (value: boolean) => channel.current.expectClose(value),
+        recheckRoom: () => channel.current.recheckRoom(),
         lease, preview, select,
         cursor: (cursor: CanvasPoint | null) => {
             presenceOut.current.cursor = cursor && Math.abs(cursor.x) <= 200000 && Math.abs(cursor.y) <= 200000 ? cursor : null;

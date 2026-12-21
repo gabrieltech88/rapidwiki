@@ -1,6 +1,6 @@
 namespace RapidWiki.Application.MapasMentais;
 
-public enum FalhaMapaMental { Invalido, Proibido, NaoEncontrado, Conflito, Bloqueado }
+public enum FalhaMapaMental { Invalido, Proibido, NaoEncontrado, Conflito, Bloqueado, SalaPendente }
 
 public sealed class MapaMentalException(FalhaMapaMental falha, string mensagem) : Exception(mensagem)
 {
