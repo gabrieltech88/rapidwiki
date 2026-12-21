@@ -97,6 +97,7 @@ public sealed class MindMapHub(ISender sender, MindMapRooms rooms, RoleAccess ac
             new ParticipanteMapa(m.Conexao, m.Nome, m.Presenca?.Cursor, m.Presenca?.Selecionados ?? [],
                 m.Presenca?.Pendente ?? false, m.Presenca?.Previa ?? [], m.BloqueioAte > agora ? m.Bloqueio : null));
         return new { state.Versao, participantes, self = membro.Conexao,
+            salaPendente = rooms.TemTrabalhoPendente(membro.Mapa, membro.Conexao),
             vinculosVisiveis = state.Dados.Conteudo.Nos.Where(n => n.ProcedimentoId.HasValue).Select(n => n.Id) };
     }
 

@@ -1,5 +1,5 @@
 import { PublishedVersionTabs } from "@/components/PublishedVersions/PublishedVersions";
-import { ArrowLeft, Download, Files, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { getOperationError } from "@/api/operationError";
@@ -124,16 +124,6 @@ export function Procedure() {
                         renderVersion={version => <ProcedureContent content={version.conteudo} />}>
                         <ProcedureContent content={procedure.content} />
                     </PublishedVersionTabs> : <ProcedureContent content={procedure.content} />}
-                    {can("arquivos.listar") && procedure.departments.length > 0 &&
-                        <section className={styles.relatedFiles} aria-labelledby="procedure-files">
-                            <h2 id="procedure-files">Arquivos dos departamentos</h2>
-                            <div className={styles.readActions}>
-                                {procedure.departments.map(department => <ButtonLink key={department.id}
-                                    variant="ghost" to={`/departments/${department.id}/arquivos`}>
-                                    <Files size={16} aria-hidden="true" /> {department.name}
-                                </ButtonLink>)}
-                            </div>
-                        </section>}
                 </>}
         </article>
     );

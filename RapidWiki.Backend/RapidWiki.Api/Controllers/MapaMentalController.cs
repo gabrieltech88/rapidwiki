@@ -155,7 +155,7 @@ public sealed class MapaMentalController(ISender sender, MindMapRooms rooms, IHu
         var proprio = sessao is not null && rooms.Obter(sessao) is { } membro &&
             membro.Mapa == mapa && membro.Usuario.ToString() == id ? sessao : null;
         if (rooms.TemTrabalhoPendente(mapa, proprio))
-            throw new MapaMentalException(FalhaMapaMental.Conflito, "Aguarde os colaboradores confirmarem as alterações.");
+            throw new MapaMentalException(FalhaMapaMental.SalaPendente, "Aguarde os colaboradores confirmarem as alterações.");
     }
 
     private Task Encerrar(Guid mapa) => Task.WhenAll(rooms.Encerrar(mapa)

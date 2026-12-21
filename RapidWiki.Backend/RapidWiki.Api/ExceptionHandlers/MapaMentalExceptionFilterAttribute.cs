@@ -16,11 +16,15 @@ public sealed class MapaMentalExceptionFilterAttribute : ExceptionFilterAttribut
             FalhaMapaMental.Invalido => StatusCodes.Status400BadRequest,
             FalhaMapaMental.Proibido => StatusCodes.Status403Forbidden,
             FalhaMapaMental.NaoEncontrado => StatusCodes.Status404NotFound,
-            FalhaMapaMental.Conflito => StatusCodes.Status409Conflict,
+            FalhaMapaMental.Conflito or FalhaMapaMental.SalaPendente => StatusCodes.Status409Conflict,
             _ => throw new ArgumentOutOfRangeException(nameof(falha))
         };
 
-        context.Result = new ObjectResult(new ProblemDetails { Status = status, Title = falha.Message })
+        var problem = new ProblemDetails { Status = status, Title = falha.Message };
+        if (falha.Falha == FalhaMapaMental.SalaPendente)
+            problem.Type = "urn:rapidwiki:mind-map-room-pending";
+
+        context.Result = new ObjectResult(problem)
         {
             StatusCode = status
         };
