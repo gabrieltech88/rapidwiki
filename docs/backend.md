@@ -122,9 +122,9 @@ O contador filtra entregas não lidas pelo índice e agrupa o total por tipo e I
 
 Os testes da comunicação reutilizam o MySQL local descartável configurado por `RAPIDWIKI_GMUD_TEST_MYSQL`, com schemas exclusivos e SMTP simulado.
 
-Para conferir a entrega das GMUDs com o transporte real, execute `GmudEmailTests` com MySQL descartável e `RAPIDWIKI_GMUD_TEST_SMTP_PORT` apontando para a porta de um coletor SMTP em `127.0.0.1`. Configure o coletor para armazenar as mensagens localmente, com TLS implícito e autenticação de teste (`rapidwiki@example.test`, senha fictícia `smtp-teste`). Use um certificado cujo SAN inclua o IP `127.0.0.1` e cuja cadeia seja confiável no ambiente do processo de testes. Os cenários de matriz, departamentos e lembretes usam o mesmo transporte da aplicação nesse modo. Os cenários de falha controlada continuam usando a simulação.
+Para conferir a entrega das GMUDs com o transporte real, execute `GmudEmailTests` com MySQL descartável e `RAPIDWIKI_GMUD_TEST_SMTP_PORT` apontando para a porta de um coletor SMTP em `127.0.0.1`. Configure o coletor para armazenar as mensagens localmente, com TLS implícito e autenticação de teste (`rapidwiki@example.test`, senha fictícia `smtp-teste`). Use um certificado cujo SAN inclua o IP `127.0.0.1` e cuja cadeia seja confiável no ambiente do processo de testes. Disponibilize a lista de revogação (CRL) no endereço indicado pelo certificado quando o cliente a consultar. Os cenários de matriz, departamentos e lembretes usam o mesmo transporte da aplicação nesse modo. Os cenários de falha controlada continuam usando a simulação.
 
-Uma `SslHandshakeException` depois de o worker materializar uma entrega de e-mail indica falha na negociação TLS. Confira o SAN e a cadeia de confiança do coletor antes de repetir a validação. A tentativa segue o agendamento da outbox e a central pode registrar a entrega do seu próprio canal enquanto o e-mail permanece pendente.
+Uma `SslHandshakeException` depois de o worker materializar uma entrega de e-mail indica falha na negociação TLS. Confira o SAN, a cadeia de confiança e a disponibilidade da CRL do coletor antes de repetir a validação. A tentativa segue o agendamento da outbox e a central pode registrar a entrega do seu próprio canal enquanto o e-mail permanece pendente.
 
 ## Mural de avisos
 
