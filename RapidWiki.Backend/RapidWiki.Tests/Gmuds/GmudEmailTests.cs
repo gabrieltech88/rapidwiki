@@ -18,6 +18,7 @@ using RapidWiki.Infrastructure.Communication;
 using RapidWiki.Infrastructure.Persistence;
 using RapidWiki.Infrastructure.Persistence.Repositories;
 using RapidWiki.Infrastructure.Services;
+using RapidWiki.Infrastructure.Services.Email;
 using RapidWiki.Infrastructure.Services.PasswordRecovery;
 using static RapidWiki.Tests.Gmuds.GmudFixture;
 
@@ -26,6 +27,7 @@ namespace RapidWiki.Tests.Gmuds;
 public sealed class GmudEmailTests : IAsyncLifetime
 {
     private const string EmailA = "validador-a@example.test";
+    private const string EmailTecnico = "responsavel-tecnico@example.test";
     private const string EmailB = "validador-b@example.test";
     private const string Origem = "https://wiki.example.test";
     private static readonly Sessao SolicitanteAtual = new(Solicitante);
@@ -55,7 +57,7 @@ public sealed class GmudEmailTests : IAsyncLifetime
         Assert.NotNull(atual.Codigo);
         await Assert.ThrowsAsync<GmudOperacaoInvalidaException>(() => envio.Handle(new(id), default));
 
-        var email = new SmtpSimulado();
+        var email = new EmailCapturado();
         await using var consumidor = _banco.AbrirContexto();
         var processador = Processador(consumidor, email, new LogCapturado());
         var evento = await consumidor.Set<OutboxEvent>().Include(item => item.Targets)
@@ -83,6 +85,9 @@ public sealed class GmudEmailTests : IAsyncLifetime
         });
 
         await ValidarAsync(produtor, id, ValidadorA, StatusValidacao.NaoDeAcordo, "Ajustar o plano");
+        var devolvida = await consumidor.Set<OutboxEvent>().Include(item => item.Targets)
+            .SingleAsync(item => item.ResourceId == id && item.Subject.EndsWith("Devolvida para ajustes"));
+        Assert.Equal(Solicitante, Assert.Single(devolvida.Targets).UserId);
         await envio.Handle(new(id), default);
         await ValidarAsync(produtor, id, ValidadorA, StatusValidacao.DeAcordo);
         await ValidarAsync(produtor, id, ValidadorB, StatusValidacao.DeAcordo);
@@ -112,6 +117,8 @@ public sealed class GmudEmailTests : IAsyncLifetime
         membroNovo.Atualizar(membroNovo.Nome, [operacoes]);
         var validador = await produtor.Usuarios.SingleAsync(item => item.Id == ValidadorA);
         validador.Atualizar(validador.Nome, [redes, suporte]);
+        var tecnico = await produtor.Usuarios.SingleAsync(item => item.Id == ResponsavelTecnico);
+        tecnico.Atualizar(tecnico.Nome, [redes, suporte]);
 
         var roleId = await produtor.UserRoles.Where(item => item.UserId == ValidadorA).Select(item => item.RoleId).SingleAsync();
         foreach (var (membro, email) in new[] { (membroAnterior, emailAnterior), (membroNovo, emailNovo) })
@@ -134,15 +141,18 @@ public sealed class GmudEmailTests : IAsyncLifetime
         await ValidarAsync(produtor, id, ValidadorA, StatusValidacao.DeAcordo);
         await ValidarAsync(produtor, id, ValidadorB, StatusValidacao.DeAcordo);
 
-        var emailSimulado = new SmtpSimulado();
+        var emailSimulado = new EmailCapturado(SmtpLocal());
         await using var consumidor = _banco.AbrirContexto();
         var processador = Processador(consumidor, emailSimulado, new LogCapturado());
         await ProcessarAsync(processador);
         var eventos = consumidor.Set<OutboxEvent>().Include(item => item.Targets).Where(item => item.ResourceId == id);
         var validacao = await eventos.SingleAsync(item => item.ResourceKind == GmudCommunication.ValidationKind);
         var aprovada = await eventos.SingleAsync(item => item.Subject.EndsWith("Aprovada"));
-        Assert.DoesNotContain(validacao.Targets, item => item.UserId == membroAnterior.Id || item.UserId == membroNovo.Id);
+        Assert.DoesNotContain(validacao.Targets, item => item.UserId == ResponsavelTecnico ||
+            item.UserId == membroAnterior.Id || item.UserId == membroNovo.Id);
         Assert.Single(aprovada.Targets, item => item.UserId == ValidadorA);
+        Assert.Single(aprovada.Targets, item => item.UserId == ResponsavelTecnico);
+        Assert.Single(emailSimulado.Entregues, item => item.Recipient == EmailTecnico && item.Subject == aprovada.Subject);
         Assert.Single(aprovada.Targets, item => item.UserId == membroAnterior.Id);
         Assert.DoesNotContain(aprovada.Targets, item => item.UserId == membroNovo.Id);
         Assert.Single(emailSimulado.Entregues, item => item.Recipient == emailAnterior && item.Subject == aprovada.Subject);
@@ -157,6 +167,7 @@ public sealed class GmudEmailTests : IAsyncLifetime
         var alterada = await eventos.SingleAsync(item => item.Subject.EndsWith("Plano alterado"));
         Assert.Single(alterada.Targets, item => item.UserId == membroAnterior.Id);
         Assert.Single(alterada.Targets, item => item.UserId == membroNovo.Id);
+        Assert.Single(emailSimulado.Entregues, item => item.Recipient == EmailTecnico && item.Subject == alterada.Subject);
         Assert.Single(emailSimulado.Entregues, item => item.Recipient == emailAnterior && item.Subject == alterada.Subject);
         Assert.Single(emailSimulado.Entregues, item => item.Recipient == emailNovo && item.Subject == alterada.Subject);
     }
@@ -171,7 +182,7 @@ public sealed class GmudEmailTests : IAsyncLifetime
         await produtor.SaveChangesAsync();
         Assert.Equal(gmud.Id, await Envio(produtor).Handle(new(gmud.Id), default));
 
-        var email = new SmtpSimulado { Falha = EmailA };
+        var email = new EmailCapturado { Falha = EmailA };
         var log = new LogCapturado();
         await using var consumidor = _banco.AbrirContexto();
         var processador = Processador(consumidor, email, log);
@@ -209,7 +220,7 @@ public sealed class GmudEmailTests : IAsyncLifetime
         await produtor.SaveChangesAsync();
         await Envio(produtor).Handle(new(gmud.Id), default);
 
-        var email = new SmtpSimulado();
+        var email = new EmailCapturado();
         await using var consumidor = _banco.AbrirContexto();
         var processador = Processador(consumidor, email, new LogCapturado());
         Assert.True(await processador.ExpandAsync(default));
@@ -254,7 +265,7 @@ public sealed class GmudEmailTests : IAsyncLifetime
         await using var validacao = _banco.AbrirContexto();
         await ValidarAsync(validacao, gmud.Id, ValidadorA, StatusValidacao.DeAcordo);
 
-        var email = new SmtpSimulado();
+        var email = new EmailCapturado();
         await using var consumidor = _banco.AbrirContexto();
         Assert.Equal(1, await consumidor.Set<OutboxEvent>().CountAsync(item => item.ResourceId == gmud.Id));
         await ProcessarAsync(Processador(consumidor, email, new LogCapturado()));
@@ -276,7 +287,7 @@ public sealed class GmudEmailTests : IAsyncLifetime
         await ValidarAsync(produtor, gmud.Id, ValidadorA, StatusValidacao.NaoDeAcordo, "Ajustar o plano");
         await envio.Handle(new(gmud.Id), default);
 
-        var email = new SmtpSimulado();
+        var email = new EmailCapturado();
         await using var consumidor = _banco.AbrirContexto();
         await ProcessarAsync(Processador(consumidor, email, new LogCapturado()));
         Assert.Equal(new[] { EmailA, EmailB }, email.Entregues.Select(item => item.Recipient).Order());
@@ -306,14 +317,23 @@ public sealed class GmudEmailTests : IAsyncLifetime
         {
             GestorIds = [ValidadorB, UsuarioComum],
             PassosExecucao = [new("Passo 1", "Equipe"), new("Passo 2", "Executor", Executor)],
-            Comunicacoes = [new("Gestão", "externo@example.test", CanalComunicacao.Email, MomentoComunicacao.Antes, Gerente)]
+            Comunicacoes =
+            [
+                new("Gestão", "externo@example.test", CanalComunicacao.Email, MomentoComunicacao.Antes, Gerente),
+                new("Operação", EmailTecnico, CanalComunicacao.Email, MomentoComunicacao.Inicio, ResponsavelTecnico)
+            ]
         });
         db.Add(gmud);
         await db.SaveChangesAsync();
+        await using var consumidor = _banco.AbrirContexto();
+        var email = new EmailCapturado(SmtpLocal());
+        var processador = Processador(consumidor, email, new LogCapturado());
         await Envio(db).Handle(new(gmud.Id), default);
+        await ProcessarAsync(processador);
         await ValidarAsync(db, gmud.Id, ValidadorA, StatusValidacao.DeAcordo);
         await ValidarAsync(db, gmud.Id, ValidadorB, StatusValidacao.DeAcordo);
         var repo = new GmudRepository(db);
+        await ProcessarAsync(processador);
         await repo.ConfirmarTransicaoAsync(gmud.Id, atual =>
         {
             atual.IniciarExecucao(AtorTecnico, Codigo);
@@ -321,17 +341,21 @@ public sealed class GmudEmailTests : IAsyncLifetime
             Assert.All(atual.Passos, passo => Assert.Equal(StatusPassoGmud.Pendente, passo.Status));
             return Task.CompletedTask;
         }, default);
+        await ProcessarAsync(processador);
         await repo.ConfirmarTransicaoAsync(gmud.Id, atual =>
         {
             Preparar(atual);
             Encerrar(atual);
             return Task.CompletedTask;
         }, default);
+        await ProcessarAsync(processador);
         await repo.ConfirmarTransicaoAsync(gmud.Id, atual =>
         {
             TodosAvaliam(atual);
             return Task.CompletedTask;
         }, default);
+
+        await ProcessarAsync(processador);
 
         var events = await db.Set<OutboxEvent>().AsNoTracking().Include(item => item.Targets)
             .Where(item => item.ResourceId == gmud.Id && item.ResourceKind != GmudCommunication.ReminderKind)
@@ -353,6 +377,24 @@ public sealed class GmudEmailTests : IAsyncLifetime
         Audience("Execução encerrada", all);
         Audience("Validação final pendente", ValidadorA, ValidadorB);
         Audience("Concluída", all);
+
+        var assuntosTecnicos = new[] { "Aprovada", "Execução iniciada", "Execução encerrada", "Concluída" };
+        var eventosTecnicos = events.Where(item => assuntosTecnicos.Any(assunto =>
+            item.Subject.EndsWith($" — {assunto}", StringComparison.Ordinal))).ToArray();
+        Assert.Equal(assuntosTecnicos.Length, eventosTecnicos.Length);
+        var entregasTecnicas = await consumidor.Set<CommunicationDelivery>()
+            .Where(item => item.UserId == ResponsavelTecnico).ToListAsync();
+        Assert.Equal(eventosTecnicos.Length * 2, entregasTecnicas.Count);
+        foreach (var evento in eventosTecnicos)
+        {
+            var entregas = entregasTecnicas.Where(item => item.EventId == evento.Id).ToArray();
+            Assert.Equal(new[] { CommunicationChannel.Internal, CommunicationChannel.Email },
+                entregas.Select(item => item.Channel).Order());
+            Assert.All(entregas, item => Assert.Equal(DeliveryStatus.Delivered, item.Status));
+        }
+        await ProcessarAsync(processador);
+        Assert.Equal(eventosTecnicos.Select(item => item.Subject).Order(),
+            email.Entregues.Where(item => item.Recipient == EmailTecnico).Select(item => item.Subject).Order());
     }
 
     [MySqlGmudFact]
@@ -382,7 +424,7 @@ public sealed class GmudEmailTests : IAsyncLifetime
         await Envio(db).Handle(new(gmud.Id), default);
         await Approve();
         await using var consumer = _banco.AbrirContexto();
-        var email = new SmtpSimulado();
+        var email = new EmailCapturado(SmtpLocal());
         var processor = Processador(consumer, email, new LogCapturado());
         await ProcessarAsync(processor);
         var reminders = consumer.Set<OutboxEvent>().Where(item =>
@@ -396,7 +438,14 @@ public sealed class GmudEmailTests : IAsyncLifetime
         await reminders.Where(item => item.Id == original[0].Id)
             .ExecuteUpdateAsync(set => set.SetProperty(item => item.AvailableAt, DateTime.UtcNow.AddMinutes(-1)));
         await ProcessarAsync(processor);
-        Assert.Equal(2, email.Entregues.Count(item => item.Subject.EndsWith("Lembrete de 1 dia")));
+        Assert.Equal(new[] { EmailTecnico, EmailA, EmailB }, email.Entregues
+            .Where(item => item.Subject.EndsWith("Lembrete de 1 dia")).Select(item => item.Recipient).Order());
+
+        await reminders.Where(item => item.Id == original[1].Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.AvailableAt, DateTime.UtcNow.AddMinutes(-1)));
+        await ProcessarAsync(processor);
+        Assert.Equal(new[] { EmailTecnico, EmailA, EmailB }, email.Entregues
+            .Where(item => item.Subject.EndsWith("Lembrete de 1 hora")).Select(item => item.Recipient).Order());
 
         var updated = Formulario<UpdateGmudRequest>(dados with
         {
@@ -419,7 +468,9 @@ public sealed class GmudEmailTests : IAsyncLifetime
             .Handle(new(gmud.Id, "Janela cancelada"), default);
         await ProcessarAsync(processor);
         Assert.Equal(4, await reminders.CountAsync(item => item.Cancelled));
-        Assert.Equal(2, email.Entregues.Count(item => item.Subject.EndsWith("Lembrete de 1 dia")));
+        Assert.Single(email.Entregues, item => item.Recipient == EmailTecnico && item.Subject.EndsWith("Cancelada"));
+        Assert.Equal(new[] { EmailTecnico, EmailA, EmailB }, email.Entregues
+            .Where(item => item.Subject.EndsWith("Lembrete de 1 dia")).Select(item => item.Recipient).Order());
         Assert.True(await consumer.Set<CommunicationDelivery>().AnyAsync(item =>
             item.EventId == rescheduled[0].Id && item.Status == DeliveryStatus.Suppressed));
     }
@@ -435,7 +486,7 @@ public sealed class GmudEmailTests : IAsyncLifetime
         new RegistrarValidacaoGmudHandler(new Sessao(validador), new GmudRepository(db), new UsuarioRepository(db))
             .Handle(new(id, status, observacao), default);
 
-    private static CommunicationProcessor Processador(RapidWikiDbContext db, SmtpSimulado email, LogCapturado log)
+    private static CommunicationProcessor Processador(RapidWikiDbContext db, IEmailService email, LogCapturado log)
     {
         var roles = new RoleAccess(db, Options.Create(new IdentityOptions()));
         var outbox = new CommunicationStore(db, new Sessao(Guid.Empty),
@@ -455,18 +506,18 @@ public sealed class GmudEmailTests : IAsyncLifetime
         foreach (var (usuario, email, nivel) in new[]
         {
             (ValidadorA, EmailA, "editor"), (ValidadorB, EmailB, "gestor"),
-            (Gerente, "admin@example.test", "admin")
+            (Gerente, "admin@example.test", "admin"), (ResponsavelTecnico, EmailTecnico, "leitor")
         })
         {
             var perfil = new IdentityRole<Guid> { Id = Guid.NewGuid(), NormalizedName = nivel.ToUpperInvariant() };
             db.AddRange(perfil, new IdentityUser<Guid> { Id = usuario, Email = email, EmailConfirmed = true },
                 new IdentityUserRole<Guid> { RoleId = perfil.Id, UserId = usuario },
                 new IdentityRoleClaim<Guid> { RoleId = perfil.Id, ClaimType = Permissions.LevelClaim, ClaimValue = nivel },
-                new IdentityRoleClaim<Guid> { RoleId = perfil.Id, ClaimType = Permissions.Claim, ClaimValue = Permissions.Gmuds.Consultar },
-                new IdentityRoleClaim<Guid> { RoleId = perfil.Id, ClaimType = Permissions.Claim, ClaimValue = Permissions.Gmuds.RegistrarValidacao });
+                new IdentityRoleClaim<Guid> { RoleId = perfil.Id, ClaimType = Permissions.Claim, ClaimValue = Permissions.Gmuds.Consultar });
+            if (nivel != "leitor")
+                db.RoleClaims.Add(new IdentityRoleClaim<Guid> { RoleId = perfil.Id, ClaimType = Permissions.Claim, ClaimValue = Permissions.Gmuds.RegistrarValidacao });
         }
-        db.Users.AddRange(new[] { ResponsavelTecnico, Executor }.Select(id =>
-            new IdentityUser<Guid> { Id = id, EmailConfirmed = true }));
+        db.Users.Add(new IdentityUser<Guid> { Id = Executor, EmailConfirmed = true });
         await db.SaveChangesAsync();
     }
 
@@ -476,18 +527,35 @@ public sealed class GmudEmailTests : IAsyncLifetime
         public bool IsInRole(string role) => role == Role;
     }
 
-    private sealed class SmtpSimulado : IEmailService
+    private static IEmailService? SmtpLocal()
+    {
+        var porta = Environment.GetEnvironmentVariable("RAPIDWIKI_GMUD_TEST_SMTP_PORT");
+        if (string.IsNullOrWhiteSpace(porta))
+            return null;
+
+        return new SmtpEmailService(Options.Create(new SmtpOptions
+        {
+            Host = "127.0.0.1",
+            Port = int.Parse(porta, System.Globalization.CultureInfo.InvariantCulture),
+            FromAddress = "rapidwiki@example.test",
+            Password = "smtp-teste"
+        }));
+    }
+
+    private sealed class EmailCapturado(IEmailService? transporte = null) : IEmailService
     {
         public string? Falha { get; set; }
         public List<EmailMessage> Entregues { get; } = [];
 
-        public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+        public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
         {
             if (message.Recipient == Falha)
                 throw new IOException(message.Recipient);
 
+            if (transporte is not null)
+                await transporte.SendAsync(message, cancellationToken);
+
             Entregues.Add(message);
-            return Task.CompletedTask;
         }
     }
 
