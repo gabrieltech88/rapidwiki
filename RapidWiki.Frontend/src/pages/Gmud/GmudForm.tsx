@@ -13,7 +13,7 @@ import { Callout } from "@/design-system/Feedback";
 import { gmudListBack, useGmudSectionNavigation } from "./gmudNavigation";
 import { useToast } from "@/contexts/ToastContext";
 import { useAuth } from "@/hooks/useAuth";
-import { CANAL, deInputLocal, formatarDuracao, MOMENTO, opcoes, paraInputLocal, PRIORIDADE, RISCO, TIPO_GMUD } from "@/lib/gmud";
+import { CANAL, deInputLocal, formatarDuracao, MOMENTO, opcoes, paraInputLocal, PRIORIDADE, RISCO } from "@/lib/gmud";
 import { createGmud, getGmud, getUsuariosGmud, GmudApiError, updateGmud } from "@/services/gmudService";
 import type {
     CanalComunicacao,
@@ -62,12 +62,13 @@ interface ComunicacaoForm {
 /** Estado editável: datas em horário local (AAAA-MM-DDTHH:mm) e números como texto. */
 interface FormState {
     titulo: string;
-    tipo: TipoGmud;
+    tipo: TipoGmud | "";
     prioridade: PrioridadeGmud;
     oQueSeraFeito: string;
     justificativa: string;
     protocolosIxc: string[];
     ambienteIds: string[];
+    departamentoImpactadoIds: string[];
     impactoOpcaoId: string;
     documentacoes: string[];
     haveraIndisponibilidade: boolean;
@@ -96,12 +97,13 @@ interface FormState {
 
 const VAZIO: FormState = {
     titulo: "",
-    tipo: "Normal",
+    tipo: "",
     prioridade: "Media",
     oQueSeraFeito: "",
     justificativa: "",
     protocolosIxc: [],
     ambienteIds: [],
+    departamentoImpactadoIds: [],
     impactoOpcaoId: "",
     documentacoes: [],
     haveraIndisponibilidade: false,
@@ -169,6 +171,7 @@ function deDetalhe(gmud: GmudDetalhe): FormState {
         justificativa: gmud.justificativa,
         protocolosIxc: gmud.protocolosIxc,
         ambienteIds: gmud.ambientesSelecionados.map(item => item.id),
+        departamentoImpactadoIds: gmud.departamentosImpactados.map(item => item.id),
         impactoOpcaoId: gmud.impactoOpcaoId ?? "",
         documentacoes: gmud.documentacoes,
         haveraIndisponibilidade: gmud.haveraIndisponibilidade,
@@ -216,16 +219,17 @@ function deOrigem(origem: GmudDetalhe): FormState {
     };
 }
 
-function paraFormulario(form: FormState): GmudFormulario {
+function paraFormulario(form: FormState, tipo: TipoGmud): GmudFormulario {
     return {
         titulo: form.titulo.trim(),
-        tipo: form.tipo,
+        tipo,
         prioridade: form.prioridade,
         oQueSeraFeito: form.oQueSeraFeito,
         justificativa: form.justificativa,
         protocolosIxc: form.protocolosIxc,
         ambientesAfetados: [],
         ambienteIds: form.ambienteIds,
+        departamentoImpactadoIds: form.departamentoImpactadoIds,
         impactoOpcaoId: form.impactoOpcaoId || null,
         documentacoes: form.documentacoes,
         haveraIndisponibilidade: form.haveraIndisponibilidade,
@@ -627,7 +631,7 @@ export function GmudForm() {
     const chaveCarga = `${gmudId ?? "nova"}|${origemId ?? ""}|${retry}`;
     const [carga, setCarga] = useState<{ chave: string; resultado: Carga }>();
     const [usuarios, setUsuarios] = useState<UsuarioGmud[]>([]);
-    const [catalogo, setCatalogo] = useState<GmudCatalog>({ ambientes: [], impactos: [] });
+    const [catalogo, setCatalogo] = useState<GmudCatalog>({ ambientes: [], impactos: [], tipos: [], departamentos: [] });
     const [form, setForm] = useState<FormState>(VAZIO);
     const [salvo, setSalvo] = useState<string>("");
     const [salvando, setSalvando] = useState(false);
@@ -696,6 +700,8 @@ export function GmudForm() {
                 return { tipo: "pronto", form: comAvisadosAtivos(deDetalhe(detalhe)), gmud: detalhe };
             }
 
+            const tipo = opcoes.tipos.find(item => item.id === "Normal" && item.ativa)?.id ?? "";
+
             if (detalheOrigem) {
                 if (detalheOrigem.status !== "Concluida") {
                     return { tipo: "erro", mensagem: "Só uma GMUD concluída pode receber uma GMUD de correção." };
@@ -705,6 +711,7 @@ export function GmudForm() {
                     tipo: "pronto",
                     form: comAvisadosAtivos({
                         ...deOrigem(detalheOrigem),
+                        tipo,
                         ambienteIds: detalheOrigem.ambientesSelecionados
                             .map(item => item.id).filter(id => opcoes.ambientes.some(item => item.id === id)),
                     }),
@@ -712,7 +719,7 @@ export function GmudForm() {
                 };
             }
 
-            return { tipo: "pronto", form: VAZIO };
+            return { tipo: "pronto", form: { ...VAZIO, tipo } };
         }
 
         carregar()
@@ -760,12 +767,18 @@ export function GmudForm() {
             return;
         }
 
+        if (!form.tipo) {
+            setRegras([]);
+            setErro("Selecione um tipo de GMUD ativo.");
+            return;
+        }
+
         setSalvando(true);
         setErro("");
         setRegras([]);
 
         try {
-            const dados = paraFormulario(form);
+            const dados = paraFormulario(form, form.tipo);
             let id = gmudId;
 
             if (gmudId) {
@@ -819,6 +832,8 @@ export function GmudForm() {
 
     const voltarPara = gmud ? `/gmuds/${gmud.id}` : origem ? `/gmuds/${origem.id}` : lista;
     const editandoAprovada = gmud?.status === "Aprovada";
+    const tipos = catalogo.tipos.filter(item => item.ativa || item.id === gmud?.tipo);
+    const tipoSelecionado = tipos.find(item => item.id === form.tipo);
     const usuariosPorId = new Map(usuarios.map((usuario) => [usuario.id, usuario]));
     const opcoesUsuarios = usuarios.map((usuario) => (
         { value: usuario.id, label: usuario.nome }
@@ -925,16 +940,14 @@ export function GmudForm() {
                             <Select
                                 id="tipo"
                                 value={form.tipo}
-                                disabled={Boolean(gmud && gmud.status !== "Rascunho")}
+                                disabled={editandoAprovada || tipos.length === 0}
+                                placeholder={tipos.length ? "Selecione um tipo" : "Nenhum tipo ativo"}
                                 onValueChange={(choice) => alterar("tipo", choice as TipoGmud)}
-                                options={[
-                                    ...opcoes(TIPO_GMUD).map((opcao) => ({ value: opcao.value, label: opcao.label })),
-                                ]} />
-                            <span className={styles.fieldHint}>
-                                {form.tipo === "Emergencial"
-                                    ? "Executada sem validação prévia; os validadores comentam depois e um gerente aprova."
-                                    : "Os validadores dão De acordo antes da execução."}
-                            </span>
+                                options={tipos.map(item => ({
+                                    value: item.id,
+                                    label: item.ativa ? item.nome : `${item.nome} (inativo)`,
+                                }))} />
+                            {tipoSelecionado?.descricao && <span className={styles.fieldHint}>{tipoSelecionado.descricao}</span>}
                         </div>
                         <div className={styles.field}>
                             <label htmlFor="prioridade">Prioridade</label>
@@ -1003,6 +1016,24 @@ export function GmudForm() {
                 </Secao>
 
                 <Secao id="impacto" titulo="Impacto">
+                    <fieldset className={styles.fieldset}>
+                        <legend className={styles.fieldLabel}>Departamentos impactados</legend>
+                        {catalogo.departamentos.length === 0 ? (
+                            <span className={styles.fieldHint}>Nenhum departamento disponível.</span>
+                        ) : (
+                            <div className={styles.checkGrid}>
+                                {catalogo.departamentos.map(item => (
+                                    <label key={item.id} className={styles.check}>
+                                        <input type="checkbox" checked={form.departamentoImpactadoIds.includes(item.id)}
+                                            onChange={event => alterar("departamentoImpactadoIds", event.target.checked
+                                                ? [...form.departamentoImpactadoIds, item.id]
+                                                : form.departamentoImpactadoIds.filter(id => id !== item.id))} />
+                                        {item.nome}
+                                    </label>
+                                ))}
+                            </div>
+                        )}
+                    </fieldset>
                     <div className={styles.field}>
                         <label htmlFor="impactoOpcao">Opção de impacto</label>
                         <Select id="impactoOpcao" value={form.impactoOpcaoId} onValueChange={choice => {

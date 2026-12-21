@@ -12,13 +12,15 @@ import { listPage, withListPage } from "@/routes/contentNavigation";
 import { gmudListOrigin } from "./gmudNavigation";
 import { useAuth } from "@/hooks/useAuth";
 import { diaParaIso, formatarDataHora, opcoes, STATUS_GMUD, TIPO_GMUD } from "@/lib/gmud";
+import { getGmudCatalog } from "@/services/gmudCatalogService";
+import type { GmudCatalog } from "@/types/GmudCatalog";
 import { getAmbientesGmud, getGmuds } from "@/services/gmudService";
 import type { GmudPagina, StatusGmud, TipoGmud } from "@/types/Gmud";
 
 import styles from "./Gmud.module.css";
 import { Carregando, GmudBadges } from "./GmudParts";
 
-const FILTROS = ["search", "status", "tipo", "ambiente", "de", "ate"] as const;
+const FILTROS = ["search", "status", "tipo", "ambiente", "departamentoImpactadoId", "de", "ate"] as const;
 
 type Estado =
     | { tipo: "carregando" }
@@ -34,6 +36,9 @@ export function GmudList() {
     const [params, setParams] = useSearchParams();
     const busca = params.get("search") ?? "";
     const buscaAnterior = useRef(busca.trim());
+    const [catalogo, setCatalogo] = useState<GmudCatalog>();
+    const [erroCatalogo, setErroCatalogo] = useState(false);
+    const [recarregarCatalogo, setRecarregarCatalogo] = useState(0);
     const [ambientes, setAmbientes] = useState<string[]>([]);
     const [resultado, setResultado] = useState<{ chave: string; estado: Estado }>();
     const [recarregar, setRecarregar] = useState(0);
@@ -43,10 +48,11 @@ export function GmudList() {
     const status = (params.get("status") ?? "") as StatusGmud | "";
     const tipo = (params.get("tipo") ?? "") as TipoGmud | "";
     const ambiente = params.get("ambiente") ?? "";
+    const departamentoImpactadoId = params.get("departamentoImpactadoId") ?? "";
     const de = params.get("de") ?? "";
     const ate = params.get("ate") ?? "";
     const temFiltro = FILTROS.some((chave) => params.get(chave));
-    const chave = JSON.stringify([page, search, status, tipo, ambiente, de, ate, recarregar]);
+    const chave = JSON.stringify([page, search, status, tipo, ambiente, departamentoImpactadoId, de, ate, recarregar]);
     const estado: Estado = resultado?.chave === chave ? resultado.estado : { tipo: "carregando" };
 
     function alterar(valores: Partial<Record<(typeof FILTROS)[number] | "page", string>>) {
@@ -90,6 +96,18 @@ export function GmudList() {
     useEffect(() => {
         const controller = new AbortController();
 
+        void getGmudCatalog(controller.signal).then(data => {
+            if (!controller.signal.aborted) setCatalogo(data);
+        }).catch(() => {
+            if (!controller.signal.aborted) setErroCatalogo(true);
+        });
+
+        return () => controller.abort();
+    }, [recarregarCatalogo]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+
         const atraso = buscaAnterior.current === search ? 0 : 350;
         buscaAnterior.current = search;
         const timer = window.setTimeout(() => {
@@ -99,6 +117,7 @@ export function GmudList() {
                 status: status || undefined,
                 tipo: tipo || undefined,
                 ambiente: ambiente || undefined,
+                departamentoImpactadoId: departamentoImpactadoId || undefined,
                 de: diaParaIso(de, false),
                 ate: diaParaIso(ate, true),
             }, controller.signal)
@@ -115,7 +134,7 @@ export function GmudList() {
             window.clearTimeout(timer);
             controller.abort();
         };
-    }, [chave, page, search, status, tipo, ambiente, de, ate]);
+    }, [chave, page, search, status, tipo, ambiente, departamentoImpactadoId, de, ate]);
 
     return (
         <div className={styles.page} data-rw-theme={theme}>
@@ -165,7 +184,7 @@ export function GmudList() {
                 <Select value={tipo} onValueChange={(value) => alterar({ tipo: value })} aria-label="Tipo"
                     options={[
                         { value: "", label: "Todos os tipos" },
-                        ...opcoes(TIPO_GMUD),
+                        ...(catalogo?.tipos.map(item => ({ value: item.id, label: item.nome })) ?? opcoes(TIPO_GMUD)),
                     ]} />
 
                 <Select value={ambiente} onValueChange={(value) => alterar({ ambiente: value })} aria-label="Ambiente afetado"
@@ -173,7 +192,19 @@ export function GmudList() {
                         { value: "", label: "Todos os ambientes" },
                         ...ambientes.map((item) => ({ value: item, label: item })),
                     ]} />
+                <Select value={departamentoImpactadoId} aria-label="Departamento impactado"
+                    onValueChange={(value) => alterar({ departamentoImpactadoId: value })}
+                    options={[
+                        { value: "", label: "Todos os departamentos" },
+                        ...(catalogo?.departamentos.map(item => ({ value: item.id, label: item.nome })) ?? []),
+                    ]} />
             </div>
+            {erroCatalogo && <Callout tone="danger" title="Falha ao carregar os tipos e departamentos." role="alert">
+                <Button onClick={() => {
+                    setErroCatalogo(false);
+                    setRecarregarCatalogo(value => value + 1);
+                }}>Tentar novamente</Button>
+            </Callout>}
 
             <div className={styles.periodFilters}>
                 <span>Janela entre</span>
@@ -223,6 +254,7 @@ export function GmudList() {
                                         <GmudBadges
                                             status={gmud.status}
                                             tipo={gmud.tipo}
+                                            tipoNome={gmud.tipoNome}
                                             risco={gmud.risco}
                                             prioridade={gmud.prioridade}
                                             aprovacaoPendente={gmud.aprovacaoPendente}

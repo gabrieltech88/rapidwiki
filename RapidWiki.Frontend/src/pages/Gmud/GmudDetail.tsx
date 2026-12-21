@@ -505,6 +505,7 @@ export function GmudDetail() {
                         <GmudBadges
                             status={gmud.status}
                             tipo={gmud.tipo}
+                            tipoNome={gmud.tipoNome}
                             prioridade={gmud.prioridade}
                             risco={gmud.risco}
                             aprovacaoPendente={gmud.aprovacaoPendente}
@@ -714,6 +715,9 @@ export function GmudDetail() {
                     <dl className={styles.details}>
                         <Item rotulo="Prioridade">{PRIORIDADE[gmud.prioridade]}</Item>
                         <Item rotulo="Protocolos IXC">{gmud.protocolosIxc.length > 0 ? gmud.protocolosIxc.join(", ") : "—"}</Item>
+                        <Item rotulo="Departamentos impactados">
+                            {gmud.departamentosImpactados.map(item => item.nome).join(", ") || "—"}
+                        </Item>
                         <Item rotulo="Ambientes afetados">{gmud.ambientesAfetados.length > 0 ? gmud.ambientesAfetados.join(", ") : "—"}</Item>
                         <Item rotulo="Documentação">
                             {gmud.documentacoes.length > 0 ? (

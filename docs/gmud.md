@@ -153,6 +153,12 @@ Uma opção de impacto preenche as escolhas de indisponibilidade e impacto aos c
 
 Os nomes registrados em cada GMUD são preservados quando o catálogo muda. A lista de GMUDs oferece também nomes históricos no filtro de ambiente.
 
+## Tipos e departamentos impactados
+
+Em **Administração → Catálogos de GMUD → Tipos de GMUD**, o Admin pode consultar, renomear, descrever, desativar e reativar os tipos Normal e Emergencial. O nome exibido acompanha o catálogo, inclusive em registros existentes e no PDF. Os identificadores e as transições continuam no domínio. Um tipo desativado sai das opções para novas GMUDs e continua válido para os registros que já o utilizam. Correção continua vinculada à GMUD concluída de origem.
+
+O solicitante pode selecionar vários departamentos na seção **Impacto** ao criar ou editar uma GMUD nos estados permitidos. O detalhe, o PDF e o filtro da listagem usam esses vínculos. A leitura e a exportação seguem as permissões globais da GMUD. O histórico registra os nomes adicionados e removidos. O **Setor afetado** de uma ocorrência continua sendo um vínculo próprio da ocorrência.
+
 ## Notificações automáticas
 
 A central individual e o e-mail usam a mesma outbox. Cada evento tem um público de contas cadastradas, com uma entrega por conta e canal. O Admin ativo com acesso à GMUD também recebe cada evento na central. A conta, o acesso atual e o e-mail cadastrado são conferidos na entrega. O aviso inclui a identificação da GMUD e link para o detalhe. Os contatos manuais da lista de comunicação continuam disponíveis para a operação da janela.
@@ -162,11 +168,11 @@ A central individual e o e-mail usam a mesma outbox. Cada evento tem um público
 | Envio ou reenvio para validação | Validadores e gestores envolvidos, incluindo o solicitante quando tem nível Gestor |
 | Devolução para ajustes | Solicitante |
 | Atribuição ou disponibilidade de passo | Conta cadastrada como responsável pelo passo. Na abertura da execução todos os passos pendentes ficam disponíveis |
-| Aprovação, lembretes, início, encerramento, conclusão e cancelamento de GMUD já encaminhada | Todos os participantes |
+| Aprovação, lembretes, início, encerramento, conclusão e cancelamento de GMUD já encaminhada | Participantes e membros dos departamentos impactados |
 | Validação final pendente | Validadores pendentes |
-| Alteração após aprovação e retorno à validação | Participantes do plano anterior e do plano atualizado |
+| Alteração após aprovação e retorno à validação | Participantes e membros dos departamentos impactados do plano anterior e do plano atualizado |
 
-O grupo de participantes inclui solicitante, validadores, responsável técnico, executores, gestores envolvidos, aprovador da emergencial, responsáveis de passos e destinatários cadastrados na lista de comunicação. Rascunhos ainda não encaminhados ficam fora da matriz. Edições em rascunho entram no próximo envio.
+O grupo de participantes inclui solicitante, validadores, responsável técnico, executores, gestores envolvidos, aprovador da emergencial, responsáveis de passos e destinatários cadastrados na lista de comunicação. Os membros são resolvidos quando o evento é registrado na outbox. A união com os participantes resulta em uma entrega por evento, conta e canal, inclusive quando a conta pertence a vários departamentos. Rascunhos ainda não encaminhados ficam fora da matriz. Edições em rascunho entram no próximo envio.
 
 A aprovação agenda os lembretes de 1 dia e 1 hora antes de janelas futuras. Prazos já vencidos na aprovação são ignorados. Alterações que devolvem a GMUD para validação invalidam os lembretes anteriores, e uma nova aprovação agenda os da janela atual. Início e cancelamento também invalidam lembretes pendentes. Agendamentos sobrevivem ao reinício e expiram no início previsto. O envio inicial da #44 usa o próprio evento de validação da matriz, inclusive nos reenvios. E-mails atrasados de ciclos encerrados são suprimidos. As aprovações já gravadas antes desta mudança passam a agendar lembretes quando houver uma nova aprovação.
 

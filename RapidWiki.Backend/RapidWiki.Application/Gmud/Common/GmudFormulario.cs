@@ -19,6 +19,7 @@ public record GmudFormulario : IValidatableObject
     public List<string> ProtocolosIxc { get; init; } = [];
     public List<string> AmbientesAfetados { get; init; } = [];
     public List<Guid>? AmbienteIds { get; init; }
+    public List<Guid>? DepartamentoImpactadoIds { get; init; }
     private Guid? _impactoOpcaoId;
     private bool _impactoInformado;
     public Guid? ImpactoOpcaoId

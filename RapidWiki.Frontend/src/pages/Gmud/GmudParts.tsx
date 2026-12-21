@@ -33,9 +33,10 @@ export function StatusBadge({ status }: { status: StatusGmud }) {
     return <Badge tone={TOM_STATUS[status]}>{STATUS_GMUD[status]}</Badge>;
 }
 
-export function GmudBadges({ status, tipo, prioridade, risco, aprovacaoPendente }: {
+export function GmudBadges({ status, tipo, tipoNome, prioridade, risco, aprovacaoPendente }: {
     status: StatusGmud;
     tipo: TipoGmud;
+    tipoNome: string;
     prioridade: PrioridadeGmud;
     risco: NivelRisco;
     aprovacaoPendente: boolean;
@@ -43,7 +44,7 @@ export function GmudBadges({ status, tipo, prioridade, risco, aprovacaoPendente 
     return (
         <span className={styles.badges}>
             <StatusBadge status={status} />
-            {tipo === "Emergencial" && <Badge tone={"danger"}>Emergencial</Badge>}
+            <Badge tone={tipo === "Emergencial" ? "danger" : "neutral"}>{tipoNome || tipo}</Badge>
             {aprovacaoPendente && <Badge tone={"warning"}>Aguardando gerente</Badge>}
             <Badge tone={TOM_PRIORIDADE[prioridade]}>Prioridade {PRIORIDADE[prioridade].toLowerCase()}</Badge>
             <Badge tone={TOM_RISCO[risco]}>Risco {RISCO[risco].toLowerCase()}</Badge>

@@ -86,6 +86,7 @@ export function getGmuds(filtros: GmudFiltros, signal?: AbortSignal): Promise<Gm
                 status: filtros.status,
                 tipo: filtros.tipo,
                 ambiente: filtros.ambiente,
+                departamentoImpactadoId: filtros.departamentoImpactadoId,
                 de: filtros.de,
                 ate: filtros.ate,
             },

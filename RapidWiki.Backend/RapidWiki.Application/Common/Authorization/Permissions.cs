@@ -136,6 +136,7 @@ public static class Permissions
                 Administracao.CriarRole, Administracao.CriarUsuario, Administracao.ConsultarPoliticaSenha,
                 Administracao.AtualizarUsuario, Administracao.AlterarStatusUsuario, Administracao.ListarUsuarios,
                 Administracao.GerenciarCategoriasAvisos, Administracao.GerenciarAmbientesGmud, Administracao.GerenciarImpactosGmud,
+                Administracao.GerenciarTiposGmud,
                 Departamentos.Criar, Departamentos.Atualizar, Departamentos.Excluir
     ];
 
@@ -156,8 +157,7 @@ public static class Permissions
 
     public static IReadOnlyList<string> Reservadas { get; } =
     [
-        Administracao.GerenciarTiposGmud,
-                Administracao.ConsultarAuditoria
+        Administracao.ConsultarAuditoria
     ];
 
     public const string Claim = "rapidwiki:permission";

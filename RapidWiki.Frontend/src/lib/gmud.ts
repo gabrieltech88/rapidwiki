@@ -96,6 +96,7 @@ export const PAPEL: Record<PapelGmud, string> = {
 };
 
 export const ACAO: Record<AcaoGmud, string> = {
+    DepartamentosImpactadosAlterados: "Departamentos impactados alterados",
     Criada: "Criou a GMUD",
     Editada: "Editou",
     Enviada: "Enviou para validação",

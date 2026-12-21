@@ -86,6 +86,9 @@ erDiagram
     Gmuds ||--o{ GmudComunicacoes : "comunicacao"
     Gmuds ||--o{ GmudHistorico : "historico"
     Usuarios ||--o{ GmudHistorico : "autor"
+    GmudTiposCatalogo ||--o{ Gmuds : "tipo estável"
+    Gmuds ||--o{ GmudDepartamentosImpactados : "impacto"
+    Departamentos ||--o{ GmudDepartamentosImpactados : "departamento impactado"
     Gmuds ||--o{ GmudOcorrencias : "ocorrencias"
     Departamentos |o--o{ GmudOcorrencias : "setor afetado"
     Gmuds |o--o{ Gmuds : "correcao"
@@ -144,6 +147,8 @@ A migration `AddMuralAvisos` habilita as permissões do mural nos cargos existen
 A tabela `NotificationSessionRevocations` guarda identificadores dos tickets encerrados e o limite de validade da revogação. O logout elimina entradas expiradas. A tabela serve à revalidação das rotas da central e das conexões de seu hub.
 
 ## Catálogos da GMUD
+
+A migration `AddGmudFinalAdjustments` cria os vínculos em `GmudDepartamentosImpactados` e semeia `GmudTiposCatalogo` com os IDs existentes de Normal e Emergencial. As GMUDs legadas começam com o conjunto de departamentos vazio. Os tipos, estados, ocorrências e histórico existentes são preservados, e a migration não gera outbox. A nova permissão administrativa é concedida ao cargo nativo Admin. A reversão remove os vínculos gerais de impacto e os metadados editáveis dos tipos.
 
 A migration `AddGmudCatalog` semeia os ambientes existentes e quatro opções de impacto correspondentes às combinações de indisponibilidade e impacto aos clientes. As referências são preenchidas a partir dos nomes e flags gravados. Nomes de ambientes fora da lista original ficam catalogados como inativos. O JSON de ambientes e os campos estruturados das GMUDs existentes são preservados. As FKs restringem a exclusão de opções referenciadas, inclusive por GMUDs antigas. Cada referência conserva o nome selecionado para exibição histórica.
 

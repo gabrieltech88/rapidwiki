@@ -25,8 +25,8 @@ public enum PrioridadeGmud
 
 public enum TipoGmud
 {
-    Normal,
-    Emergencial
+    Normal = 0,
+    Emergencial = 1
 }
 
 public enum NivelRisco
@@ -120,5 +120,6 @@ public enum AcaoGmud
     ExecucaoEncerrada,
     AvaliacaoRegistrada,
     Concluida,
-    AtribuicoesAlteradas
+    AtribuicoesAlteradas,
+    DepartamentosImpactadosAlterados
 }

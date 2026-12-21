@@ -10,6 +10,7 @@ public record GmudListItemDto
     public string? Codigo { get; init; }
     required public string Titulo { get; init; }
     required public TipoGmud Tipo { get; init; }
+    public string TipoNome { get; init; } = string.Empty;
     required public PrioridadeGmud Prioridade { get; init; }
     required public StatusGmud Status { get; init; }
     required public NivelRisco Risco { get; init; }
@@ -27,6 +28,8 @@ public record GmudListItemDto
 
 public record GmudDetalheDto
 {
+    public string TipoNome { get; init; } = string.Empty;
+    public IReadOnlyList<GmudDepartamentoDto> DepartamentosImpactados { get; init; } = [];
     required public Guid Id { get; init; }
     public string? Codigo { get; init; }
     required public string Titulo { get; init; }
