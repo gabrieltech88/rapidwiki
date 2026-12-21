@@ -94,6 +94,7 @@ export function useMindMapCollaboration(input: Input) {
         let pulseBusy = false;
         let roomCheck = 0;
         let ownClosure = false;
+        let closureMessage: string | undefined;
         let base: Snapshot = { dados: initial.saved, versao: initial.version };
         let optimistic = initial.local;
         let pending: Pending | null = null;
@@ -114,6 +115,17 @@ export function useMindMapCollaboration(input: Input) {
             setState(next);
             latest.current.problem(message, true);
             void name.stop();
+        }
+
+        function close(message: string) {
+            if (!live || stopped) return;
+            if (!ownClosure) {
+                fail(message, "closed");
+                return;
+            }
+            closureMessage = message;
+            ready = false;
+            setState("closed");
         }
 
         function sync(snapshot: Snapshot, from: MindMapData, desired: MindMapData) {
@@ -238,7 +250,7 @@ export function useMindMapCollaboration(input: Input) {
             } catch (error) {
                 const problem = commandError(error);
                 if (problem === "acesso" || problem === "conflito") {
-                    fail(problem === "acesso" ? "Você não tem mais acesso a esta revisão." : "A revisão foi encerrada.", "closed");
+                    close(problem === "acesso" ? "Você não tem mais acesso a esta revisão." : "A revisão foi encerrada.");
                 } else if (live && !stopped) {
                     setState("offline");
                     retry = window.setTimeout(() => void join(), 4000);
@@ -302,7 +314,7 @@ export function useMindMapCollaboration(input: Input) {
                 if (!pending && !inFlight && (deferred.length || status.versao > base.versao || visibilityChanged)) await recover();
             } catch (error) {
                 const problem = commandError(error);
-                if (problem === "acesso" || problem === "conflito") fail("A revisão foi encerrada ou seu acesso foi revogado.", "closed");
+                if (problem === "acesso" || problem === "conflito") close("A revisão foi encerrada ou seu acesso foi revogado.");
                 else if (problem === "sessao" && live && !stopped) {
                     ready = false;
                     setState("reconnecting");
@@ -314,18 +326,16 @@ export function useMindMapCollaboration(input: Input) {
         }
 
         channel.current = {
-            flush, lease: id => { void lease(id); }, expectClose: value => { ownClosure = value; },
+            flush, lease: id => { void lease(id); },
+            expectClose: value => {
+                ownClosure = value;
+                if (!value && closureMessage) fail(closureMessage, "closed");
+            },
             schedule: () => { optimistic = latest.current.local ?? optimistic; schedule(); },
             recheckRoom,
         };
         name.on("Applied", receive);
-        name.on("Closed", () => {
-            if (!ownClosure) fail("A revisão foi encerrada ou seu acesso mudou. Alterações pendentes não foram publicadas.", "closed");
-            else {
-                ready = false;
-                setState("closed");
-            }
-        });
+        name.on("Closed", () => close("A revisão foi encerrada ou seu acesso mudou. Alterações pendentes não foram publicadas."));
         name.onreconnecting(() => {
             if (!live || stopped) return;
             ready = false;

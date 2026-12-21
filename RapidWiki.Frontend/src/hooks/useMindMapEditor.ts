@@ -86,6 +86,8 @@ export function useMindMapEditor(initial: EditableMindMap, textPending: boolean)
         try {
             await action();
         } catch (error) {
+            // After success, Closed can still arrive before the old channel is disposed.
+            collaboration.expectClose(false);
             const conflict = isAxiosError(error) && error.response?.status === 409;
             if (conflict && error.response?.data?.type === "urn:rapidwiki:mind-map-room-pending") {
                 collaboration.recheckRoom();
@@ -102,7 +104,6 @@ export function useMindMapEditor(initial: EditableMindMap, textPending: boolean)
                 notify({ type: conflict ? "warning" : "error", message });
             }
         } finally {
-            collaboration.expectClose(false);
             pending.current = false;
             setBusy(false);
         }
