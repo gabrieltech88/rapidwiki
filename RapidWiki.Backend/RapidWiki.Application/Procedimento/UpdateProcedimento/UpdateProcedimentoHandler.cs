@@ -1,4 +1,5 @@
 using RapidWiki.Application.Atividades;
+using RapidWiki.Application.ProcedimentoAprovacoes;
 using RapidWiki.Application.Versoes;
 using RapidWiki.Application.Exceptions;
 using RapidWiki.Application.Avisos;
@@ -21,11 +22,12 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
     private readonly IProcedimentoRascunhoRepository _procedimentoRascunhoRepository;
     private readonly IDepartamentoRepository _departamentoRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IProcedimentoAprovacaoRepository _aprovacoes;
 
     public UpdateProcedimentoHandler(ICurrentUser currentUser, IImagemProcedimento imagens, IAvisoAutomatico avisos,
         IVersoesPublicadas versoes, IAtividadesConteudo atividades, IProcedimentoRepository procedimentoRepository,
         IProcedimentoRascunhoRepository procedimentoRascunhoRepository, IDepartamentoRepository departamentoRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork, IProcedimentoAprovacaoRepository aprovacoes)
     {
         _currentUser = currentUser;
         _imagens = imagens;
@@ -36,11 +38,18 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
         _procedimentoRascunhoRepository = procedimentoRascunhoRepository;
         _departamentoRepository = departamentoRepository;
         _unitOfWork = unitOfWork;
+        _aprovacoes = aprovacoes;
     }
 
-    public async Task<Guid> Handle(UpdateProcedimentoRequest request, CancellationToken cancellationToken)
+    public Task<Guid> Handle(UpdateProcedimentoRequest request, CancellationToken cancellationToken) =>
+        _aprovacoes.ExecutarAsync(request.Id, () => AtualizarAsync(request, cancellationToken), cancellationToken);
+
+    private async Task<Guid> AtualizarAsync(UpdateProcedimentoRequest request, CancellationToken cancellationToken)
     {
         var acesso = ContentAccess.From(_currentUser);
+        if (await _aprovacoes.AcessoAsync(acesso.Id, Permissions.Procedimentos.Atualizar, cancellationToken) != acesso)
+            throw new UnauthorizedAccessException("A permissão atual não permite editar o procedimento.");
+
         if (request.Status is not (StatusProcedimento.Rascunho or StatusProcedimento.Publicado))
             throw new ArgumentException("Status do procedimento inválido.");
         if (request.Status == StatusProcedimento.Publicado && !acesso.Global)
@@ -48,12 +57,16 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
 
         var procedimento = await _procedimentoRepository.GetByIdForUpdateAsync(request.Id, acesso, cancellationToken);
 
-        if (procedimento is null)
+        if (procedimento is null || procedimento.Status == StatusProcedimento.Publicado &&
+            !_currentUser.HasPermission(Permissions.Procedimentos.Consultar))
         {
             throw new KeyNotFoundException("Procedimento não encontrado.");
         }
 
-        if (request.Versao.HasValue && request.Versao != procedimento.Versao)
+        if (procedimento.Status == StatusProcedimento.Publicado && request.Status == StatusProcedimento.Publicado)
+            throw new UnauthorizedAccessException("Publique a versão aprovada pelo fluxo de revisão.");
+
+        if (request.Versao != procedimento.Versao)
             throw new ConflictException("O procedimento foi alterado. Recarregue antes de salvar.");
 
         var departamentosIds = request.DepartamentosIds.Distinct().ToList();
@@ -70,25 +83,18 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
 
         var escopo = acesso.Global ? null : (await _departamentoRepository.GetByUserAsync(
             acesso.Id, false, cancellationToken)).Select(d => d.Id).ToHashSet();
-        if (!acesso.PodeAlterarDepartamentos(escopo, revisao?.Departamentos ?? procedimento.Departamentos, departamentosIds) ||
-            request.Status == StatusProcedimento.Publicado &&
-            !acesso.PodeAlterarDepartamentos(escopo, procedimento.Departamentos, departamentosIds))
+        var atuais = revisao?.Departamentos ?? procedimento.Departamentos;
+        var mesmosDepartamentos = departamentosIds.ToHashSet().SetEquals(atuais.Select(d => d.Id));
+        if (!mesmosDepartamentos && (!acesso.PodeEditarConteudo(procedimento) ||
+            !acesso.PodeAlterarDepartamentos(escopo, atuais, departamentosIds)))
             throw new UnauthorizedAccessException("Você não possui acesso aos departamentos alterados.");
 
-        var jaPublicado = procedimento.Status == StatusProcedimento.Publicado;
-        if (jaPublicado && request.Status == StatusProcedimento.Publicado && revisao is null &&
-            request.Titulo == procedimento.Titulo && request.Descricao == procedimento.Descricao &&
-            request.Conteudo == procedimento.Conteudo &&
-            departamentosIds.ToHashSet().SetEquals(procedimento.Departamentos.Select(d => d.Id)))
-            return procedimento.Id;
-
-        var atuais = revisao?.Departamentos ?? procedimento.Departamentos;
         if (request.Status == StatusProcedimento.Rascunho &&
             (revisao is not null || procedimento.Status == StatusProcedimento.Rascunho) &&
             request.Titulo == (revisao?.Titulo ?? procedimento.Titulo) &&
             request.Descricao == (revisao?.Descricao ?? procedimento.Descricao) &&
             request.Conteudo == (revisao?.Conteudo ?? procedimento.Conteudo) &&
-            departamentosIds.ToHashSet().SetEquals(atuais.Select(d => d.Id)))
+            mesmosDepartamentos)
             return procedimento.Id;
 
         var anteriores = new DadosAntesDaEdicao(revisao?.Titulo ?? procedimento.Titulo,
@@ -182,13 +188,6 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
                 acesso.Id
             );
 
-            var rascunho = revisao;
-
-            if (rascunho is not null)
-            {
-                _procedimentoRascunhoRepository.Delete(rascunho);
-            }
-
             procedimento.RegistrarPublicacao();
             var contexto = ContextoAtividade.De(procedimento) with { RevisaoId = revisaoId };
             await anteriores.RegistrarAlteracoesAsync(_atividades, contexto, acesso.Id,
@@ -197,7 +196,7 @@ public class UpdateProcedimentoHandler : IRequestHandler<UpdateProcedimentoReque
                 exigeEdicao: false);
             await _versoes.RegistrarAsync(new(procedimento, acesso.Id, procedimento.AtualizadoEm), cancellationToken);
             await _avisos.RegistrarAsync(RecursoAviso.Procedimento, procedimento.Id, procedimento, acesso,
-                jaPublicado, cancellationToken);
+                false, cancellationToken);
             await _unitOfWork.SaveChangesAsync();
 
             return procedimento.Id;

@@ -24,7 +24,9 @@ internal sealed partial class AvisoRepository
         var aviso = await BloquearAsync(id, ct);
         if (aviso?.PublicadoEm is null || versao <= 0 || versao > aviso.VersaoAtual ||
             !await db.Set<DestinatarioAviso>().AnyAsync(dest => dest.AvisoId == id && dest.UsuarioId == usuarioId, ct) ||
-            !await Ativos().AnyAsync(usuario => usuario.Id == usuarioId, ct))
+            !await Ativos().AnyAsync(usuario => usuario.Id == usuarioId, ct) ||
+            aviso.Automatico && aviso.RecursoTipo == RecursoAviso.Procedimento &&
+            await RecursoPathAsync(usuarioId, aviso.RecursoTipo, aviso.RecursoId, ct) is null)
             return false;
 
         var ciencia = await Ciencias.SingleOrDefaultAsync(item =>
@@ -138,7 +140,7 @@ internal sealed partial class AvisoRepository
     {
         var escopo = await EscopoAsync(acesso, ct);
         var gerenciaveis = Gerenciaveis(acesso, escopo);
-        return await Avisos.AnyAsync(item => item.Id == id && item.PublicadoEm != null &&
+        return await ComProcedimentoAcessivel(Avisos, acesso).AnyAsync(item => item.Id == id && item.PublicadoEm != null &&
             (item.AutorId == acesso.Id || podeAuditar && gerenciaveis.Any(gerenciavel => gerenciavel.Id == item.Id)), ct);
     }
 

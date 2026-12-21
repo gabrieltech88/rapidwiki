@@ -28,7 +28,9 @@ public sealed class VisibilidadeConteudoHandler(ICurrentUser usuario, IProcedime
             "arquivos" => await arquivos.GetAccessibleByIdAsync(request.Id, acesso, ct),
             _ => null
         };
-        if (conteudo is null || !acesso.PodeEditarConteudo(conteudo))
+        if (conteudo is null || !(conteudo is Procedimento procedimento
+            ? acesso.PodeEditarProcedimento(procedimento)
+            : acesso.PodeEditarConteudo(conteudo)))
             throw new KeyNotFoundException("Conteúdo não encontrado.");
 
         if (request.NovoNivel is { } nivel)

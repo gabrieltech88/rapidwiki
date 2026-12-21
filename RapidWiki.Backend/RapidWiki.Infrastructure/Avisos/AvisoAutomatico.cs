@@ -38,7 +38,7 @@ internal sealed class AvisoAutomatico(RapidWikiDbContext db, ICommunicationOutbo
 
         var titulo = tipo switch
         {
-            RecursoAviso.Procedimento => revisao ? "Revisão de procedimento publicada" : "Procedimento publicado",
+            RecursoAviso.Procedimento => revisao ? "Procedimento atualizado" : "Novo procedimento publicado",
             RecursoAviso.MapaMental => revisao ? "Revisão de mapa mental publicada" : "Mapa mental publicado",
             RecursoAviso.Arquivo => "Arquivo disponibilizado",
             _ => throw new ArgumentOutOfRangeException(nameof(tipo))
@@ -46,6 +46,9 @@ internal sealed class AvisoAutomatico(RapidWikiDbContext db, ICommunicationOutbo
         var categoria = await db.CategoriasAvisos.Where(item => item.Id == CategoriaId)
             .Select(item => item.Nome).SingleAsync(ct);
         var agora = clock.GetUtcNow().UtcDateTime;
+        var conteudoAviso = conteudo is Procedimento procedimento
+            ? $"Procedimento: {procedimento.Titulo}\nDepartamentos: {string.Join(", ", procedimento.Departamentos.Select(d => d.Nome).Order())}"
+            : "Consulte o recurso relacionado e confirme a ciência neste aviso.";
         var aviso = new Aviso
         {
             AutorId = publicador.Id,
@@ -54,7 +57,7 @@ internal sealed class AvisoAutomatico(RapidWikiDbContext db, ICommunicationOutbo
             Automatico = true,
             CategoriaId = CategoriaId,
             Titulo = titulo,
-            Conteudo = "Consulte o recurso relacionado e confirme a ciência neste aviso.",
+            Conteudo = conteudoAviso,
             FiltrosPublico = JsonSerializer.Serialize(new PublicoAviso(false, departamentos, [], [], [])),
             RecursoTipo = tipo,
             RecursoId = recursoId

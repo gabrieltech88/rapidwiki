@@ -10,5 +10,6 @@ public record RascunhoDto
     public Guid EditorId { get; init; }
     public required string EditorNome { get; init; }
     public DateTime AtualizadoEm { get; init; }
+    public bool PodeDescartar { get; init; }
     public bool PossuiVersaoPublicada { get; init; }
 }

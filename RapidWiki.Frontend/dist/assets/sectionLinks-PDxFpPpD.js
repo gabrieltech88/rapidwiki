@@ -1,1 +1,0 @@
-import{J as e,K as t,q as n}from"./index-Cl7uhNYg.js";var r=[{segment:`procedures`,label:`Procedimentos`,Icon:e},{segment:`mind-maps`,label:`Mapas mentais`,Icon:t},{segment:`arquivos`,label:`Arquivos`,Icon:n}];export{r as t};

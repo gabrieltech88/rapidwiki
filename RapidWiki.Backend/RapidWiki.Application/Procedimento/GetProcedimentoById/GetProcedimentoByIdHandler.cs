@@ -15,19 +15,22 @@ public class GetProcedimentoByIdHandler
     private readonly IProcedimentoRepository
         _procedimentoRepository;
 
+    private readonly IProcedimentoRascunhoRepository _rascunhos;
+
     private readonly ICurrentUser
         _currentUser;
 
 
     public GetProcedimentoByIdHandler(
         IProcedimentoRepository procedimentoRepository,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser, IProcedimentoRascunhoRepository rascunhos)
     {
         _procedimentoRepository =
             procedimentoRepository;
 
         _currentUser =
             currentUser;
+        _rascunhos = rascunhos;
     }
 
 
@@ -63,7 +66,7 @@ public class GetProcedimentoByIdHandler
             procedimento.Status ==
                 StatusProcedimento.Rascunho
             &&
-            (!acesso.PodeEditarConteudo(procedimento) ||
+            (!acesso.PodeEditarProcedimento(procedimento) ||
              !_currentUser.HasPermission(Permissions.Procedimentos.ListarRascunhos))
         )
         {
@@ -73,8 +76,22 @@ public class GetProcedimentoByIdHandler
         }
 
 
+        var podeEditar = acesso.PodeEditarProcedimento(procedimento) &&
+            _currentUser.HasPermission(Permissions.Procedimentos.ConsultarEdicao) &&
+            _currentUser.HasPermission(Permissions.Procedimentos.Atualizar);
+        var podeExcluir = acesso.PodeEditarConteudo(procedimento) &&
+            _currentUser.HasPermission(Permissions.Procedimentos.Excluir);
+        if ((podeEditar || podeExcluir) && await _rascunhos.GetByProcedimentoIdAsync(request.Id, cancellationToken) is not null &&
+            await _rascunhos.GetByProcedimentoIdByUserAsync(request.Id, acesso, cancellationToken) is null)
+        {
+            podeEditar = false;
+            podeExcluir = false;
+        }
+
         return new GetProcedimentoByIdResult
         {
+            PodeEditar = podeEditar,
+            PodeExcluir = podeExcluir,
             Id =
                 procedimento.Id,
 

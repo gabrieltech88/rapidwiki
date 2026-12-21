@@ -35,7 +35,7 @@ public class ProcedimentoRepository : IProcedimentoRepository
         var query = _context.Procedimentos.AsNoTracking().Visiveis(acesso);
         if (!acesso.Global)
             query = query.Where(p => p.Status == StatusProcedimento.Publicado ||
-                acesso.Nivel >= ContentAccess.Editor && (p.AutorId == acesso.Id || p.NivelAutor >= ContentAccess.Editor && p.NivelAutor <= acesso.Nivel));
+                acesso.PodeEditar);
 
         if (status.HasValue)
         {

@@ -48,6 +48,10 @@ interface GetProceduresResponse {
 
 interface GetProcedureByIdResponse {
     somenteAprovacao?: boolean;
+    possuiVersaoPublicada?: boolean;
+    podeAlterarDepartamentos?: boolean;
+    podeEditar?: boolean;
+    podeExcluir?: boolean;
     versao?: number;
     id: string;
 
@@ -81,6 +85,7 @@ interface ApiDraft {
     atualizadoEm: string;
 
     possuiVersaoPublicada: boolean;
+    podeDescartar: boolean;
 }
 
 
@@ -152,6 +157,7 @@ export interface DraftProcedure {
     lastUpdate: string;
 
     hasPublishedVersion: boolean;
+    canDiscard: boolean;
 }
 
 
@@ -235,6 +241,10 @@ function mapProcedureDetails(
         id: procedure.id,
         version: procedure.versao,
         approvalOnly: procedure.somenteAprovacao,
+        hasPublishedVersion: procedure.possuiVersaoPublicada,
+        canChangeDepartments: procedure.podeAlterarDepartamentos,
+        canEdit: procedure.podeEditar,
+        canDelete: procedure.podeExcluir,
 
         title:
             procedure.titulo,
@@ -304,6 +314,7 @@ function mapDraft(
 
         hasPublishedVersion:
             draft.possuiVersaoPublicada,
+        canDiscard: draft.podeDescartar,
     };
 }
 
@@ -632,7 +643,7 @@ export async function createProcedure(
 export async function updateProcedure(
     procedureId: string,
     input: ProcedureInput,
-    versao?: number
+    versao: number
 ): Promise<SaveProcedureResult> {
     if (
         input.departmentIds.length ===

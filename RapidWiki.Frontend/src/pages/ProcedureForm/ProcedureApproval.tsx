@@ -87,6 +87,7 @@ export function ProcedureApproval({ id, version, disabled, onVersion, reload }: 
         {!state && !error && <p role="status">Carregando aprovação…</p>}
         {state && !stale && <>
             <p role="status"><Badge tone={state.situacao === "Aprovada" ? "success" : state.situacao === "Reprovada" ? "danger" : "info"}>{labels[state.situacao]}</Badge></p>
+            {state.somenteAdmin && <p>Revisão encaminhada para aprovação de um administrador.</p>}
             {state.parecer && <p className={styles.parecer}>{state.parecer}</p>}
             <ul className={styles.departments}>
                 {state.departamentos.map(department => <li key={department.id}>
@@ -107,10 +108,18 @@ export function ProcedureApproval({ id, version, disabled, onVersion, reload }: 
                     void run(() => sendProcedureForApproval(id, version), "Revisão enviada para aprovação.")}>
                     {state.situacao === "Reprovada" ? "Reenviar para aprovação" : "Enviar para aprovação"}
                 </Button>}
+                {state.podeAutoaprovar && <Button variant="primary" disabled={locked} onClick={() =>
+                    void run(() => sendProcedureForApproval(id, version, "Autoaprovar"), "Aprovação registrada.")}>
+                    Aprovar minha revisão
+                </Button>}
+                {state.podeEncaminharAdmin && <Button disabled={locked} onClick={() =>
+                    void run(() => sendProcedureForApproval(id, version, "Admin"), "Revisão enviada para um administrador.")}>
+                    Encaminhar para um administrador
+                </Button>}
                 {state.podeDecidir && !rejecting && <>
                     <Button type="button" disabled={locked} onClick={() =>
                         void run(() => decideProcedureApproval(id, version, true), "Aprovação registrada.")}>
-                        Aprovar meus departamentos
+                        Aprovar departamentos pendentes
                     </Button>
                     <Button type="button" disabled={locked} onClick={() => setRejecting(true)}>Reprovar</Button>
                 </>}

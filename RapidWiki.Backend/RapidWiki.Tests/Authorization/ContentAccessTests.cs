@@ -175,7 +175,7 @@ public sealed class ContentAccessTests(GmudMySqlFixture mysql) : IClassFixture<G
             var alteracao = new
             {
                 id = procedimento.Id, titulo = procedimento.Titulo, descricao = procedimento.Descricao,
-                departamentosIds = new[] { departamento.Id, outro.Id }, status = 0, conteudo = $"![Imagem]({url})"
+                departamentosIds = new[] { departamento.Id, outro.Id }, versao = procedimento.Versao, status = 0, conteudo = $"![Imagem]({url})"
             };
             using var foraDoEscopo = await client.PutAsJsonAsync("/app/v1/procedimento/update_procedimento",
                 alteracao with { departamentosIds = [departamento.Id] });

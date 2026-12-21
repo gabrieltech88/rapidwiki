@@ -78,13 +78,13 @@ Prefixo `/app/v1/procedimento`. Os handlers e repositórios aplicam o escopo de 
 | `GET /get_procedimento_for_edit/{id}` | `Admin` ou `Editor` | GUID na rota | `200`, detalhe para edição, priorizando a revisão existente de publicado |
 | `GET /get_rascunhos` | `Admin` ou `Editor` | Query `page` e `search` | `200`, página de rascunhos |
 | `POST /create_procedimento` | `Admin` ou `Editor` | `{titulo, descricao, departamentosIds, conteudo, status}` | `201`, GUID do procedimento como string |
-| `PUT /update_procedimento` | `Admin` ou `Editor` | Mesmos campos da criação mais `id` | `200`, GUID do procedimento como string |
+| `PUT /update_procedimento` | `Admin` ou `Editor` | Mesmos campos da criação mais `id` e `versao` | `200`, GUID do procedimento como string |
 | `DELETE /delete_procedimento/{id}` | `Admin` ou `Editor` | GUID do procedimento na rota | `204` |
 | `DELETE /delete_rascunho/{id}` | `Admin` ou `Editor` | GUID do procedimento na rota | `204` |
 
 - A busca nas listas de procedimentos e rascunhos usa título ou descrição. `departamentoId` e `status` são filtros opcionais dos procedimentos. Para `User`, a lista é limitada a publicados e pedir explicitamente `Rascunho` gera `403`.
 - O item de procedimento inclui `id`, `titulo`, `descricao`, `conteudo`, `autor` (`{id, nome}`), `atualizadoEm` e `status`. O detalhe adiciona `criadoEm` e `departamentos`, com `{id, nome}` por vínculo.
-- O item de rascunho inclui `id` do procedimento, `titulo`, `descricao`, `autorId`, `autorNome`, `editorId`, `editorNome`, `atualizadoEm` e `possuiVersaoPublicada`.
+- O item de rascunho inclui `id` do procedimento, `titulo`, `descricao`, `autorId`, `autorNome`, `editorId`, `editorNome`, `atualizadoEm`, `possuiVersaoPublicada` e `podeDescartar`.
 - `conteudo` é uma string. O editor atual envia JSON Tiptap serializado dentro da string. A SPA também renderiza Markdown legado. `departamentosIds` é um array com pelo menos um GUID de departamento existente.
 
 ### Baixar PDF
@@ -98,13 +98,13 @@ O endpoint aplica as mesmas permissões e seleciona a mesma versão que a leitur
 | Método e sufixo em `/app/v1/procedimento` | Entrada | Permissão | Sucesso |
 | --- | --- | --- | --- |
 | `GET /{id}/aprovacao` | ID do procedimento | `procedimentos.consultar-edicao` | `200`, estado da revisão e dos departamentos |
-| `POST /{id}/aprovacao/enviar` | `{versao}` | `procedimentos.atualizar` | `200`, nova rodada |
-| `POST /{id}/aprovacao/decisao` | `{versao, aprovar, parecer}` | `procedimentos.aprovar` e nível Gestor | `200`, estado atualizado |
+| `POST /{id}/aprovacao/enviar` | `{versao, encaminhamento?}` | `procedimentos.atualizar` | `200`, nova rodada |
+| `POST /{id}/aprovacao/decisao` | `{versao, aprovar, parecer}` | `procedimentos.aprovar` e nível Gestor ou Admin | `200`, estado atualizado |
 | `POST /{id}/aprovacao/publicar` | `{versao}` | `procedimentos.atualizar` | `204` |
 
-A consulta para edição e o estado da aprovação retornam `versao`. Use o valor da revisão exibida para enviar, decidir ou publicar. O salvamento aceita `versao` para detectar edição concorrente. Reprovar exige parecer de 1 a 2.000 caracteres após remover espaços das extremidades. A API retorna `409` para versão antiga, estado incompatível ou publicação sem cobertura vigente.
+A consulta para edição e o estado da aprovação retornam `versao`. Use o valor da revisão exibida para enviar, decidir ou publicar. O salvamento exige `versao` para detectar edição concorrente. O detalhe retorna `podeEditar` e `podeExcluir`. A consulta de edição informa `possuiVersaoPublicada` e `podeAlterarDepartamentos`. Reprovar exige parecer de 1 a 2.000 caracteres após remover espaços das extremidades. A API retorna `409` para versão antiga, estado incompatível ou publicação sem cobertura vigente.
 
-Admin pode continuar enviando `Publicado` na criação ou atualização. Editor e Gestor salvam um rascunho antes de enviar a revisão. A publicação manual usa exatamente o conteúdo persistido da versão aprovada.
+A primeira publicação mantém as opções anteriores. Admin pode enviar `Publicado` na criação ou na atualização de um rascunho inicial. Para revisar um procedimento publicado, salve com `Rascunho` e use a rota de aprovação. `encaminhamento` aceita `Aprovacao` (padrão para Editor e no envio inicial), `Autoaprovar` (Admin ou Gestor que editou a revisão, nos departamentos que representa) e `Admin` (encaminhamento exclusivo por Gestor). O estado informa `podeEnviar`, `podeAutoaprovar`, `podeEncaminharAdmin` e `somenteAdmin`. A publicação promove o conteúdo persistido depois de confirmar aprovação vigente de todos os departamentos.
 
 ## Mapas mentais
 
@@ -393,7 +393,7 @@ As rotas autenticadas de `/avisos` usam o prefixo `/app/v1`.
 
 A criação e a edição recebem `titulo`, `conteudo` em texto, `categoriaId`, `prioridade` (`Normal`, `Importante` ou `Urgente`), `publico`, `recursoTipo`, `recursoId`, `agendadoPara` e `requerCiencia` (opcional, com padrão `false`). O público inclui `geral` e quatro listas de IDs, `departamentos`, `cargos`, `incluidos` e `excluidos`. O recurso pode ser um `Procedimento` publicado ou uma `Gmud`. Envie `null` nos campos opcionais e um instante ISO 8601 com fuso para agendar. A data de publicação e a categoria registrada ficam disponíveis no detalhe após publicar.
 
-Avisos automáticos aparecem publicados e com ciência obrigatória. O detalhe retorna `edicao: null`. O campo `recursoPath` usa a rota da SPA para procedimentos e mapas, ou o caminho de download relativo à base da API para arquivos (`/arquivo/download_arquivo/{id}`). A API omite o link quando a conta perde acesso ao recurso. A notificação abre o detalhe do aviso após revalidar o acesso atual.
+Avisos automáticos aparecem publicados e com ciência obrigatória. O detalhe retorna `edicao: null`. O campo `recursoPath` usa a rota da SPA para procedimentos e mapas, ou o caminho de download relativo à base da API para arquivos (`/arquivo/download_arquivo/{id}`). Avisos automáticos de procedimentos exigem acesso atual ao procedimento para listagem, detalhe e ciência. Nos demais avisos, a API omite o link quando a conta perde acesso ao recurso. A notificação abre o detalhe do aviso após revalidar o acesso atual.
 
 Conteúdo de avisos fora do escopo retorna `404`. Ações reservadas para determinado perfil retornam `403`. Retornam `409` as tentativas de excluir um publicado, trocar sua categoria, seu público ou a exigência de ciência, enviar uma revisão sem a versão atual ou confirmar pela primeira vez uma versão desatualizada. A confirmação também retorna `409` quando o aviso não solicita ciência. As rotas de ciência revalidam a conta e o pertencimento à coorte. As rotas de acompanhamento retornam `404` fora do escopo e omitem IP e User-Agent. Categoria inativa na publicação, público vazio e dados inválidos retornam `400`. [Regras de acesso](authentication.md#mural-de-avisos)
 

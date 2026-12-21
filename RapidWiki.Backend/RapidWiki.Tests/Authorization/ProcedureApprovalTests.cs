@@ -164,7 +164,7 @@ public sealed class ProcedureApprovalTests(GmudMySqlFixture mysql) : IClassFixtu
         var gestorA = ContentAccessTests.AdicionarPerfil(db, "Autor da revisão", "gestor", a);
         var gestorB = ContentAccessTests.AdicionarPerfil(db, "Gestor da revisão B", "gestor", b);
         var leitor = ContentAccessTests.AdicionarPerfil(db, "Leitura da versão vigente", "leitor", a);
-        var admin = ContentAccessTests.AdicionarPerfil(db, "Admin", "admin");
+        var admin = await ObterAdminAsync(db);
         var procedimento = new Procedimento("Versão vigente", autor.Id, autor, StatusProcedimento.Publicado,
             "Descrição", [a], "Corpo vigente") { NivelAutor = ContentAccess.Editor };
         db.Add(procedimento);
@@ -182,23 +182,28 @@ public sealed class ProcedureApprovalTests(GmudMySqlFixture mysql) : IClassFixtu
             var edicao = new
             {
                 id, titulo = "Revisão do gestor", descricao = "Descrição",
-                departamentosIds = new[] { a.Id, b.Id }, conteudo = "Corpo revisado", status = 0
+                departamentosIds = new[] { a.Id, b.Id }, conteudo = "Corpo revisado", status = 0, versao = 0L
             };
             Identificar(client, autor);
             using var adicionou = await client.PutAsJsonAsync(atualizar, edicao with { conteudo = "Departamento B adicionado" });
             Assert.Equal(HttpStatusCode.OK, adicionou.StatusCode);
             Identificar(client, gestorA);
-            using var publicacaoDireta = await client.PutAsJsonAsync(atualizar, edicao with { status = 1 });
+            using var publicacaoDireta = await client.PutAsJsonAsync(atualizar, edicao with { status = 1, versao = 1L });
             Assert.Equal(HttpStatusCode.Forbidden, publicacaoDireta.StatusCode);
-            using var salva = await client.PutAsJsonAsync(atualizar, edicao);
+            using var salva = await client.PutAsJsonAsync(atualizar, edicao with { versao = 1L });
             Assert.Equal(HttpStatusCode.OK, salva.StatusCode);
-            var enviado = await Enviar(client, url, await Consultar(client, url));
-            Assert.Equal(a.Id, Assert.Single(enviado.Departamentos, d => d.Aprovado && d.AprovacaoAutomatica).Id);
+            var rascunho = await Consultar(client, url);
+            Assert.True(rascunho.PodeAutoaprovar);
+            Assert.True(rascunho.PodeEncaminharAdmin);
+            using var semEscolha = await client.PostAsJsonAsync(url + "/enviar", new { rascunho.Versao });
+            Assert.Equal(HttpStatusCode.Forbidden, semEscolha.StatusCode);
+            var enviado = await Enviar(client, url, rascunho, "Autoaprovar");
+            Assert.Equal(a.Id, Assert.Single(enviado.Departamentos, d => d.Aprovado && !d.AprovacaoAutomatica).Id);
             Assert.False(enviado.PodePublicar);
             var atividadesUrl = $"/app/v1/procedimento/{id}/atividades";
             var atividades = (await client.GetFromJsonAsync<PaginaAtividades>(atividadesUrl))!.Itens;
             var automatica = Assert.Single(atividades, a => a.Acao == "Aprovacao");
-            Assert.True(automatica.Metadados?.Automatica);
+            Assert.False(automatica.Metadados?.Automatica);
             Assert.Equal(1, automatica.Metadados?.DepartamentosAprovados);
             Assert.Equal(1, Assert.Single(atividades, a => a.Acao == "AlteracaoDepartamentos")
                 .Metadados?.DepartamentosAdicionados);
@@ -237,7 +242,7 @@ public sealed class ProcedureApprovalTests(GmudMySqlFixture mysql) : IClassFixtu
             Assert.Equal(SituacaoAprovacaoProcedimento.Aprovada, aprovado.Situacao);
 
             Identificar(client, gestorA);
-            using var alterada = await client.PutAsJsonAsync(atualizar, edicao with { conteudo = "Corpo alterado novamente" });
+            using var alterada = await client.PutAsJsonAsync(atualizar, edicao with { conteudo = "Corpo alterado novamente", versao = aprovado.Versao });
             Assert.Equal(HttpStatusCode.OK, alterada.StatusCode);
             var atual = await Consultar(client, url);
             Assert.Equal(SituacaoAprovacaoProcedimento.Rascunho, atual.Situacao);
@@ -247,17 +252,116 @@ public sealed class ProcedureApprovalTests(GmudMySqlFixture mysql) : IClassFixtu
             Identificar(client, leitor);
             Assert.Contains("Corpo vigente", await client.GetStringAsync(publicado));
 
+            Identificar(client, gestorA);
+            var paraAdmin = await Enviar(client, url, atual, "Admin");
+            Assert.True(paraAdmin.SomenteAdmin);
+            Assert.DoesNotContain(paraAdmin.Departamentos, d => d.Aprovado);
+            using var decisaoGestor = await client.PostAsJsonAsync(url + "/decisao", new { paraAdmin.Versao, aprovar = true });
+            Assert.Equal(HttpStatusCode.Forbidden, decisaoGestor.StatusCode);
+
             Identificar(client, admin);
-            using var direto = await client.PutAsJsonAsync(atualizar, edicao with { conteudo = "Publicação direta", status = 1 });
-            Assert.Equal(HttpStatusCode.OK, direto.StatusCode);
+            using var direto = await client.PutAsJsonAsync(atualizar, edicao with { status = 1, versao = paraAdmin.Versao });
+            Assert.Equal(HttpStatusCode.Forbidden, direto.StatusCode);
+            var decisaoAdmin = await Decidir(client, url, paraAdmin, true);
+            Assert.Equal(2, decisaoAdmin.Departamentos.Count(d => d.Aprovado));
+            using var publicou = await client.PostAsJsonAsync(url + "/publicar", new { decisaoAdmin.Versao });
+            Assert.Equal(HttpStatusCode.NoContent, publicou.StatusCode);
             Identificar(client, leitor);
-            Assert.Contains("Publicação direta", System.Text.RegularExpressions.Regex.Unescape(await client.GetStringAsync(publicado)));
+            Assert.Contains("Corpo alterado novamente", await client.GetStringAsync(publicado));
+            var persistido = await db.Procedimentos.AsNoTracking().SingleAsync(p => p.Id == id);
+            Assert.Equal(autor.Id, persistido.AutorId);
+            Assert.Equal(gestorA.Id, persistido.AtualizadoPorId);
+            var snapshot = await client.GetFromJsonAsync<DetalheVersao>($"/app/v1/procedimento/{id}/versoes/1", Json);
+            Assert.Equal(admin.Id, snapshot!.Publicacao.PublicadorId);
+            Assert.All(snapshot.Aprovacao!.Decisoes, d => Assert.Equal(admin.Id, d.GestorId));
         }
         finally
         {
             pasta.Delete(recursive: true);
         }
     }
+
+    [MySqlGmudFact]
+    public async Task EditorEditaProcedimentoDeAdminComEscopoAtualSemAlterarMetadados()
+    {
+        await using var db = mysql.AbrirContexto();
+        var a = new Departamento("Revisão colaborativa");
+        var b = new Departamento("Outro departamento");
+        var admin = await ObterAdminAsync(db);
+        var editor = ContentAccessTests.AdicionarPerfil(db, "Editor da revisão", "editor", a);
+        editor.Departamentos.Add(b);
+        var externo = ContentAccessTests.AdicionarPerfil(db, "Editor externo", "editor", b);
+        var leitor = ContentAccessTests.AdicionarPerfil(db, "Leitor da revisão", "leitor", a);
+        var procedimento = new Procedimento("Procedimento vigente", admin.Id, admin, StatusProcedimento.Publicado,
+            "Descrição", [a], "Conteúdo vigente") { NivelAutor = ContentAccess.Admin };
+        db.Add(procedimento);
+        await db.SaveChangesAsync();
+
+        var pasta = Directory.CreateTempSubdirectory("rapidwiki-procedure-editor-");
+        try
+        {
+            await using var app = await ContentAccessTests.IniciarApiAsync(db.Database.GetConnectionString()!, pasta.FullName);
+            using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+            var id = procedimento.Id;
+            const string raiz = "/app/v1/procedimento";
+            const string atualizar = raiz + "/update_procedimento";
+            var leitura = raiz + $"/get_procedimento_by_id/{id}";
+            var edicao = raiz + $"/get_procedimento_for_edit/{id}";
+            var fluxo = raiz + $"/{id}/aprovacao";
+            var visibilidade = $"/app/v1/conteudo/procedimentos/{id}/visibilidade";
+            var dados = new { id, titulo = "Revisão inédita", descricao = procedimento.Descricao,
+                conteudo = "Conteúdo privado da revisão", departamentosIds = new[] { a.Id }, status = 0, versao = 0L };
+            Identificar(client, externo);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(edicao)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync(atualizar, dados)).StatusCode);
+            Identificar(client, leitor);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(atualizar, dados)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(edicao)).StatusCode);
+
+            Identificar(client, editor);
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(edicao)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PutAsJsonAsync(visibilidade, new { nivelMinimo = 1 })).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await client.PutAsJsonAsync(atualizar, dados with { departamentosIds = new[] { a.Id, b.Id } })).StatusCode);
+
+            var salvamentos = await Task.WhenAll(client.PutAsJsonAsync(atualizar, dados),
+                client.PutAsJsonAsync(atualizar, dados with { conteudo = "Outra revisão concorrente" }));
+            Assert.Single(salvamentos, r => r.StatusCode == HttpStatusCode.OK);
+            Assert.Single(salvamentos, r => r.StatusCode == HttpStatusCode.Conflict);
+            var rascunho = await Consultar(client, fluxo);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(fluxo + "/enviar",
+                new { rascunho.Versao, encaminhamento = "Autoaprovar" })).StatusCode);
+            var emAprovacao = await Enviar(client, fluxo, rascunho);
+            Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync(fluxo + "/decisao",
+                new { emAprovacao.Versao, aprovar = true })).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(fluxo + "/publicar",
+                new { emAprovacao.Versao })).StatusCode);
+            Identificar(client, leitor);
+            Assert.Contains("Conteúdo vigente", System.Text.RegularExpressions.Regex.Unescape(await client.GetStringAsync(leitura)));
+
+            editor.Departamentos.Remove(a);
+            await db.SaveChangesAsync();
+            Identificar(client, editor);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(edicao)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound,
+                (await client.PutAsJsonAsync(atualizar, dados with { versao = emAprovacao.Versao })).StatusCode);
+
+            Identificar(client, admin);
+            var aprovada = await Decidir(client, fluxo, emAprovacao, true);
+            Identificar(client, editor);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync(fluxo + "/publicar",
+                new { aprovada.Versao })).StatusCode);
+            Identificar(client, admin);
+            Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync(fluxo + "/publicar",
+                new { aprovada.Versao })).StatusCode);
+            Assert.Equal(admin.Id, (await db.Procedimentos.AsNoTracking().SingleAsync(p => p.Id == id)).AutorId);
+        }
+        finally { pasta.Delete(recursive: true); }
+    }
+
+    private static async Task<Usuario> ObterAdminAsync(RapidWiki.Infrastructure.Persistence.RapidWikiDbContext db) =>
+        await db.Usuarios.SingleOrDefaultAsync(item => item.Nome == "Admin")
+        ?? ContentAccessTests.AdicionarPerfil(db, "Admin", "admin");
 
     private static void Identificar(HttpClient client, Usuario usuario)
     {
@@ -269,9 +373,9 @@ public sealed class ProcedureApprovalTests(GmudMySqlFixture mysql) : IClassFixtu
         (await client.GetFromJsonAsync<EstadoAprovacaoProcedimento>(url, Json))!;
 
     private static async Task<EstadoAprovacaoProcedimento> Enviar(HttpClient client, string url,
-        EstadoAprovacaoProcedimento estado)
+        EstadoAprovacaoProcedimento estado, string? encaminhamento = null)
     {
-        using var response = await client.PostAsJsonAsync(url + "/enviar", new { estado.Versao });
+        using var response = await client.PostAsJsonAsync(url + "/enviar", new { estado.Versao, encaminhamento });
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<EstadoAprovacaoProcedimento>(Json))!;
     }

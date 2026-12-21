@@ -50,7 +50,7 @@ public class ProcedimentoRascunhoRepository : IProcedimentoRascunhoRepository
         return revisoes.Where(r => r.Departamentos.Any(d => d.Usuarios.Any(u => u.Id == acesso.Id)) &&
             procedimentos.Any(p => p.Id == r.ProcedimentoId &&
                 context.Set<ProcedimentoAprovacao>().Any(a => a.ProcedimentoId == p.Id &&
-                    a.Versao == p.Versao && a.PublicadoEm == null)));
+                    a.Versao == p.Versao && a.PublicadoEm == null && !a.SomenteAdmin)));
     }
 
     public async Task CreateAsync(ProcedimentoRascunho rascunho, CancellationToken cancellationToken = default)
@@ -82,6 +82,7 @@ public class ProcedimentoRascunhoRepository : IProcedimentoRascunhoRepository
 
         revisoesRascunho = FiltrarRevisoes(revisoesRascunho, acesso);
 
+        var descartaveis = _context.Procedimentos.EditaveisPorAutoria(acesso);
         var novosRascunhos = procedimentosRascunho
             .Select(p => new
             {
@@ -93,7 +94,8 @@ public class ProcedimentoRascunhoRepository : IProcedimentoRascunhoRepository
                 EditorId = p.AtualizadoPorId ?? p.AutorId,
                 EditorNome = p.AtualizadoPor != null ? p.AtualizadoPor.Nome : p.Autor.Nome,
                 p.AtualizadoEm,
-                PossuiVersaoPublicada = false
+                PossuiVersaoPublicada = false,
+                PodeDescartar = descartaveis.Any(pode => pode.Id == p.Id)
             });
 
         var alteracoesNaoPublicadas = revisoesRascunho
@@ -107,7 +109,8 @@ public class ProcedimentoRascunhoRepository : IProcedimentoRascunhoRepository
                 EditorId = r.Editor.Id,
                 EditorNome = r.Editor.Nome,
                 r.AtualizadoEm,
-                PossuiVersaoPublicada = true
+                PossuiVersaoPublicada = true,
+                PodeDescartar = descartaveis.Any(pode => pode.Id == r.ProcedimentoId)
             });
 
         var query = novosRascunhos.Concat(alteracoesNaoPublicadas);
@@ -137,7 +140,8 @@ public class ProcedimentoRascunhoRepository : IProcedimentoRascunhoRepository
                 EditorId = r.EditorId,
                 EditorNome = r.EditorNome,
                 AtualizadoEm = r.AtualizadoEm,
-                PossuiVersaoPublicada = r.PossuiVersaoPublicada
+                PossuiVersaoPublicada = r.PossuiVersaoPublicada,
+                PodeDescartar = r.PodeDescartar
             })
             .ToList();
 

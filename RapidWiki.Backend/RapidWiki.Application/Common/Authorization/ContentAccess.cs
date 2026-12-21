@@ -23,6 +23,10 @@ public readonly record struct ContentAccess(Guid Id, int Nivel)
         _ => Leitor
     };
 
+    public bool PodeEditarProcedimento(Procedimento procedimento) =>
+        PodeEditar && (Global || Nivel >= procedimento.NivelMinimo ||
+            procedimento.AutorId == Id && procedimento.RestritoPorId == Id);
+
     public bool PodeEditarConteudo(IConteudoDepartamental conteudo) =>
         Global || PodeEditar &&
         (Nivel >= conteudo.NivelMinimo || conteudo.AutorId == Id && conteudo.RestritoPorId == Id) &&

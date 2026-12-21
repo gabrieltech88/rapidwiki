@@ -6,6 +6,7 @@ public sealed class ProcedimentoAprovacao
     public Guid ProcedimentoId { get; private set; }
     public long Versao { get; private set; }
     public Guid SolicitanteId { get; private set; }
+    public bool SomenteAdmin { get; private set; }
     public DateTime SolicitadoEm { get; private set; }
     public Guid? ReprovadoPorId { get; private set; }
     public string? Parecer { get; private set; }
@@ -15,13 +16,14 @@ public sealed class ProcedimentoAprovacao
 
     private ProcedimentoAprovacao() { }
 
-    public ProcedimentoAprovacao(Guid procedimentoId, long versao, Guid solicitanteId, DateTime agora)
+    public ProcedimentoAprovacao(Guid procedimentoId, long versao, Guid solicitanteId, DateTime agora, bool somenteAdmin = false)
     {
         Id = Guid.NewGuid();
         ProcedimentoId = procedimentoId;
         Versao = versao;
         SolicitanteId = solicitanteId;
         SolicitadoEm = agora;
+        SomenteAdmin = somenteAdmin;
     }
 
     public void Aprovar(IEnumerable<Guid> departamentos, Guid gestorId, Guid roleId, string selo,

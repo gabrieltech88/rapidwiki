@@ -16,6 +16,10 @@ public record GetProcedimentoByIdResult
     required public string Conteudo { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public long? Versao { get; init; }
+    public bool PossuiVersaoPublicada { get; init; }
+    public bool PodeEditar { get; init; }
+    public bool PodeExcluir { get; init; }
+    public bool PodeAlterarDepartamentos { get; init; }
     public bool SomenteAprovacao { get; init; }
     public StatusProcedimento Status { get; init; }
 }

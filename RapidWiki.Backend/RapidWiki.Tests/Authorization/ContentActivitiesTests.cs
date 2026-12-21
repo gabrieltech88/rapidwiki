@@ -43,13 +43,13 @@ public sealed class ContentActivitiesTests(GmudMySqlFixture mysql) : IClassFixtu
             criado.EnsureSuccessStatusCode();
             var id = await criado.Content.ReadFromJsonAsync<Guid>();
             var url = $"{raiz}/{id}/atividades";
-            var edicao = new { id, dados.titulo, dados.descricao, dados.departamentosIds, conteudo = "Rascunho 0", status = 0 };
+            var edicao = new { id, dados.titulo, dados.descricao, dados.departamentosIds, conteudo = "Rascunho 0", status = 0, versao = 0 };
             for (var indice = 0; indice < 21; indice++)
             {
-                using var editado = await cliente.PutAsJsonAsync(atualizar, edicao with { conteudo = $"Rascunho {indice}" });
+                using var editado = await cliente.PutAsJsonAsync(atualizar, edicao with { conteudo = $"Rascunho {indice}", versao = indice });
                 editado.EnsureSuccessStatusCode();
             }
-            using (var repetido = await cliente.PutAsJsonAsync(atualizar, edicao with { conteudo = "Rascunho 20" }))
+            using (var repetido = await cliente.PutAsJsonAsync(atualizar, edicao with { conteudo = "Rascunho 20", versao = 21 }))
                 repetido.EnsureSuccessStatusCode();
 
             var primeira = await Ler(url);
@@ -84,7 +84,7 @@ public sealed class ContentActivitiesTests(GmudMySqlFixture mysql) : IClassFixtu
                 """);
             try
             {
-                using var falhou = await cliente.PutAsJsonAsync(atualizar, edicao with { conteudo = "Não persistir" });
+                using var falhou = await cliente.PutAsJsonAsync(atualizar, edicao with { conteudo = "Não persistir", versao = 21 });
                 Assert.Equal(HttpStatusCode.InternalServerError, falhou.StatusCode);
                 Assert.Equal("Rascunho 20", await db.ProcedimentosRascunhos.AsNoTracking()
                     .Where(r => r.ProcedimentoId == id).Select(r => r.Conteudo).SingleAsync());
