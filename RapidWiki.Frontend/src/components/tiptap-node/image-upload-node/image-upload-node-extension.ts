@@ -2,6 +2,7 @@ import { IMAGE_UPLOAD_NODE } from "@/lib/procedure-content"
 import { mergeAttributes, Node } from "@tiptap/react"
 import { ReactNodeViewRenderer } from "@tiptap/react"
 import { ImageUploadNode as ImageUploadNodeComponent } from "@/components/tiptap-node/image-upload-node/image-upload-node"
+import { pasteImages } from "./paste-images"
 import type { NodeType } from "@tiptap/pm/model"
 
 export type UploadFunction = (
@@ -88,6 +89,11 @@ export const ImageUploadNode = Node.create<ImageUploadNodeOptions>({
       limit: {
         default: this.options.limit,
       },
+      pasteId: {
+        default: null,
+        parseHTML: element => element.getAttribute("data-paste-id"),
+        rendered: false,
+      },
       maxSize: {
         default: this.options.maxSize,
       },
@@ -107,6 +113,10 @@ export const ImageUploadNode = Node.create<ImageUploadNodeOptions>({
 
   addNodeView() {
     return ReactNodeViewRenderer(ImageUploadNodeComponent)
+  },
+
+  addProseMirrorPlugins() {
+    return this.options.upload ? [pasteImages(this.options.upload, this.options.onComplete)] : []
   },
 
   addCommands() {

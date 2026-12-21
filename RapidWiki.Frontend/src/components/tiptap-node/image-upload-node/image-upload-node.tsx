@@ -483,6 +483,17 @@ export const ImageUploadNode: React.FC<NodeViewProps> = (props) => {
     }
   }
 
+  if (props.node.attrs.pasteId) {
+    return (
+      <NodeViewWrapper className="tiptap-image-upload">
+        <span role="status">Enviando imagem colada…</span>
+        <Button type="button" variant="ghost" onClick={props.deleteNode}>
+          Cancelar envio
+        </Button>
+      </NodeViewWrapper>
+    )
+  }
+
   const hasFiles = fileItems.length > 0
 
   return (
