@@ -60,6 +60,7 @@ function readyToSave(dados: MindMapData) {
 
 function commandError(error: unknown) {
     const message = error instanceof Error ? error.message : "";
+    if (message.endsWith("because user is unauthorized")) return "acesso";
     return ["conflito", "acesso", "sessao", "invalido", "bloqueado", "limite"].find(code => message.endsWith(code));
 }
 
@@ -275,6 +276,12 @@ export function useMindMapCollaboration(input: Input) {
             } catch { /* Pulse revalidates the current connection. */ }
         }
 
+        function recheckRoom() {
+            // A pulse already in flight can describe the room before the HTTP conflict.
+            roomCheck++;
+            setPresence(current => ({ ...current, salaPendente: null }));
+        }
+
         async function pulse() {
             if (!ready || stopped || pulseBusy || name.state !== HubConnectionState.Connected) return;
             pulseBusy = true;
@@ -300,7 +307,7 @@ export function useMindMapCollaboration(input: Input) {
                     ready = false;
                     setState("reconnecting");
                     void join();
-                }
+                } else if (live && !stopped && check === roomCheck) recheckRoom();
             } finally {
                 pulseBusy = false;
             }
@@ -309,11 +316,7 @@ export function useMindMapCollaboration(input: Input) {
         channel.current = {
             flush, lease: id => { void lease(id); }, expectClose: value => { ownClosure = value; },
             schedule: () => { optimistic = latest.current.local ?? optimistic; schedule(); },
-            recheckRoom: () => {
-                // A pulse already in flight can describe the room before the HTTP conflict.
-                roomCheck++;
-                setPresence(current => ({ ...current, salaPendente: null }));
-            },
+            recheckRoom,
         };
         name.on("Applied", receive);
         name.on("Closed", () => {
