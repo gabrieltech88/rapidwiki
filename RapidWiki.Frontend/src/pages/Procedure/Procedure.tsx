@@ -8,7 +8,6 @@ import { useToast } from "@/contexts/ToastContext";
 import { Button, ButtonLink } from "@/design-system/Controls";
 import { Badge, Callout } from "@/design-system/Feedback";
 import { ConfirmDialog } from "@/design-system/Overlays";
-import { useAuth } from "@/hooks/useAuth";
 import { procedureListBack } from "@/routes/contentNavigation";
 import { deleteProcedure, downloadProcedurePdf, getProcedureById } from "@/services/procedureService";
 import type { ProcedureDetails } from "@/types/Procedure";
@@ -21,9 +20,6 @@ export function Procedure() {
     const navigate = useNavigate();
     const { theme } = useTheme();
     const notify = useToast();
-    const { hasRole, can } = useAuth();
-    const canEdit = can("procedimentos.consultar-edicao") &&
-        can("procedimentos.atualizar") && (hasRole("Admin") || hasRole("Editor"));
     const [container, setContainer] = useState<HTMLElement | null>(null);
     const [retry, setRetry] = useState(0);
     const [loaded, setLoaded] = useState<{ key: string; procedure?: ProcedureDetails | null }>();
@@ -111,13 +107,13 @@ export function Procedure() {
                             <Button loading={exporting} onClick={handleExportPdf}>
                                 {!exporting && <Download size={16} aria-hidden="true" />} {exporting ? "Exportando PDF…" : "Exportar PDF"}
                             </Button>
-                            {canEdit && <>
-                                <ButtonLink variant="primary" to={`/procedures/${procedure.id}/edit`} state={state}><Pencil size={16} aria-hidden="true" /> Editar</ButtonLink>
-                                <ConfirmDialog container={container} variant="danger"
+                            {procedure.canEdit && <ButtonLink variant="primary" to={`/procedures/${procedure.id}/edit`} state={state}>
+                                <Pencil size={16} aria-hidden="true" /> Editar
+                            </ButtonLink>}
+                            {procedure.canDelete && <ConfirmDialog container={container} variant="danger"
                                     trigger={<Button variant="ghost" loading={deleting}><Trash2 size={16} aria-hidden="true" /> Excluir</Button>}
                                     title="Excluir procedimento?" description={`“${procedure.title}” e qualquer rascunho vinculado serão removidos permanentemente.`}
-                                    confirmLabel="Excluir procedimento" onConfirm={() => void handleDelete()} />
-                            </>}
+                                    confirmLabel="Excluir procedimento" onConfirm={() => void handleDelete()} />}
                         </div>
                     </header>
                     {procedure.status === "Publicado" ? <PublishedVersionTabs path={`/procedimento/${procedure.id}`}

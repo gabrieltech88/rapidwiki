@@ -23,7 +23,7 @@ public sealed class MapaMentalRepository(RapidWikiDbContext context) : IMapaMent
 
     internal static IQueryable<MapaMental> Editaveis(RapidWikiDbContext context, ContentAccess acesso)
     {
-        var mapas = context.MapasMentais.Editaveis(acesso, exigirDepartamento: false);
+        var mapas = context.MapasMentais.EditaveisPorAutoria(acesso, exigirDepartamento: false);
         return acesso.Global ? mapas : mapas.Where(m =>
             (m.VersaoPublicada == 0 || m.Departamentos.Any(d => d.Usuarios.Any(u => u.Id == acesso.Id))) &&
             (m.Rascunho == null || m.Rascunho.Departamentos.Any(d => d.Usuarios.Any(u => u.Id == acesso.Id))));

@@ -30,7 +30,7 @@ public class DeleteProcedimentoHandler : IRequestHandler<DeleteProcedimentoReque
 
         var procedimento = await _procedimentoRepository.GetByIdForUpdateAsync(request.Id, acesso, cancellationToken);
 
-        if (procedimento is null)
+        if (procedimento is null || !acesso.PodeEditarConteudo(procedimento))
         {
             throw new KeyNotFoundException("Procedimento não encontrado.");
         }

@@ -1,6 +1,7 @@
 using MediatR;
 using System.Text.Json;
 using RapidWiki.Application.Atividades;
+using RapidWiki.Application.ProcedimentoAprovacoes;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
@@ -68,27 +69,42 @@ public sealed class PublishedVersionsTests(GmudMySqlFixture mysql) : IClassFixtu
             var caminhoAviso = $"/app/v1/avisos/{primeiroAviso.Id}";
             var avisoLeitor = await clienteA.GetFromJsonAsync<AvisoDetalhe>(caminhoAviso, Json);
             Assert.True(avisoLeitor!.Resumo.CienciaPendente);
+            Assert.Equal("Novo procedimento publicado", avisoLeitor.Resumo.Titulo);
+            Assert.Equal(admin.Nome, avisoLeitor.Resumo.Autor);
+            Assert.NotNull(avisoLeitor.Resumo.PublicadoEm);
+            Assert.Contains(original.titulo, avisoLeitor.Conteudo);
+            Assert.Contains(a.Nome, avisoLeitor.Conteudo);
             Assert.Equal($"/procedures/{id}", avisoLeitor.RecursoPath);
             await Verificar(clienteB, caminhoAviso, HttpStatusCode.NotFound);
+            var ciencia = caminhoAviso + "/versoes/1/ciencia";
+            Assert.Equal(HttpStatusCode.NotFound, (await clienteB.PutAsync(ciencia, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await clienteA.PutAsync(ciencia, null)).StatusCode);
+            Assert.False((await clienteA.GetFromJsonAsync<AvisoDetalhe>(caminhoAviso, Json))!.Resumo.CienciaPendente);
             var historico = $"/app/v1/procedimento/{id}/versoes";
             const string atualizar = "/app/v1/procedimento/update_procedimento";
 
             var revisao = new { id, titulo = "Segunda publicação", original.descricao, departamentosIds = new[] { a.Id, b.Id },
-                conteudo = "Novo conteúdo", status = 0 };
+                conteudo = "Novo conteúdo", status = 0, versao = 0 };
             using var salvo = await client.PutAsJsonAsync(atualizar, revisao);
             salvo.EnsureSuccessStatusCode();
             Assert.Equal(original.conteudo, (await clienteA.GetFromJsonAsync<DetalheVersao>(historico + "/1"))!.Conteudo);
             Assert.Single((await clienteA.GetFromJsonAsync<ResumoVersao[]>(historico))!);
             Assert.Equal(1, await db.Set<Aviso>().CountAsync(item => item.RecursoId == id));
 
+            var aprovacaoUrl = $"/app/v1/procedimento/{id}/aprovacao";
+            var rascunho = (await client.GetFromJsonAsync<EstadoAprovacaoProcedimento>(aprovacaoUrl, Json))!;
+            using var envio = await client.PostAsJsonAsync(aprovacaoUrl + "/enviar",
+                new { rascunho.Versao, encaminhamento = "Autoaprovar" });
+            envio.EnsureSuccessStatusCode();
+            var aprovado = (await envio.Content.ReadFromJsonAsync<EstadoAprovacaoProcedimento>(Json))!;
             await PublicationAssertions.FalhaNaOutboxRevertePublicacaoAsync(db,
-                () => client.PutAsJsonAsync(atualizar, revisao with { status = 1 }));
+                () => client.PostAsJsonAsync(aprovacaoUrl + "/publicar", new { aprovado.Versao }));
             Assert.Equal(1L, await db.Procedimentos.Where(p => p.Id == id).Select(p => p.NumeroPublicacao).SingleAsync());
             Assert.True(await db.ProcedimentosRascunhos.AnyAsync(rascunho => rascunho.ProcedimentoId == id));
-            using var publicado = await client.PutAsJsonAsync(atualizar, revisao with { status = 1 });
+            using var publicado = await client.PostAsJsonAsync(aprovacaoUrl + "/publicar", new { aprovado.Versao });
             publicado.EnsureSuccessStatusCode();
-            using var reenvio = await client.PutAsJsonAsync(atualizar, revisao with { status = 1 });
-            reenvio.EnsureSuccessStatusCode();
+            using var reenvio = await client.PostAsJsonAsync(aprovacaoUrl + "/publicar", new { aprovado.Versao });
+            Assert.Equal(HttpStatusCode.Conflict, reenvio.StatusCode);
             var anterior = await clienteA.GetFromJsonAsync<DetalheVersao>(historico + "/1");
             Assert.Equal(original.titulo, anterior!.Titulo);
             Assert.Equal(original.conteudo, anterior.Conteudo);
@@ -113,13 +129,20 @@ public sealed class PublishedVersionsTests(GmudMySqlFixture mysql) : IClassFixtu
             Assert.Equal(avisosIds.Order(), eventos.Order());
             var atividades = (await client.GetFromJsonAsync<PaginaAtividades>($"/app/v1/procedimento/{id}/atividades"))!.Itens;
             Assert.Equal(new long?[] { 2, 1 }, atividades.Where(a => a.Acao == "Publicacao").Select(a => a.NumeroPublicacao));
-            Assert.Single(avisos, aviso => aviso.Destinatarios.Any(dest => dest.UsuarioId == leitorB.Id));
+            var atualizacao = Assert.Single(avisos, aviso => aviso.Destinatarios.Any(dest => dest.UsuarioId == leitorB.Id));
+            Assert.Equal("Procedimento atualizado", atualizacao.Titulo);
+            Assert.Contains(revisao.titulo, atualizacao.Conteudo);
+            Assert.Contains(a.Nome, atualizacao.Conteudo);
+            Assert.Contains(b.Nome, atualizacao.Conteudo);
             using var excluir = await client.DeleteAsync($"/app/v1/arquivo/delete_arquivo/{arquivo.Id}");
             Assert.Equal(HttpStatusCode.Conflict, excluir.StatusCode);
 
             using var restrito = await client.PutAsJsonAsync($"/app/v1/conteudo/procedimentos/{id}/visibilidade", new { nivelMinimo = 3 });
             restrito.EnsureSuccessStatusCode();
-            Assert.Null((await clienteA.GetFromJsonAsync<AvisoDetalhe>(caminhoAviso, Json))!.RecursoPath);
+            await Verificar(clienteA, caminhoAviso, HttpStatusCode.NotFound);
+            Assert.Equal(HttpStatusCode.NotFound, (await clienteA.PutAsync(ciencia, null)).StatusCode);
+            Assert.DoesNotContain((await clienteA.GetFromJsonAsync<PaginaAvisos>("/app/v1/avisos", Json))!.Itens,
+                item => avisosIds.Contains(item.Id));
             var politica = scope.ServiceProvider.GetServices<RapidWiki.Application.Communication.ICommunicationResourceAccess>()
                 .OfType<AvisoAutomaticoNotificationAccess>().Single();
             Assert.False(await politica.CanReadAsync(leitorA.Id, primeiroAviso.Id, default));

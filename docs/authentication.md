@@ -34,14 +34,14 @@ A central de notificações associa um identificador à sessão do cookie. O log
 
 Procedimentos, arquivos e mapas mentais combinam a permissão efetiva da operação, o vínculo com pelo menos um departamento associado e a visibilidade do conteúdo. Admin tem acesso global. O controle vale para consultas, buscas, URLs diretas, downloads, revisões, exportações e colaboração.
 
-| Nível | Níveis que pode restringir | Níveis de autoria que pode editar no seu escopo |
+| Nível | Níveis que pode restringir | Níveis de autoria para operações que dependem da autoria |
 | --- | --- | --- |
 | Leitor | Nenhum | Nenhum |
 | Editor | Leitor | Editor |
 | Gestor | Leitor e Editor | Editor e Gestor |
 | Admin | Leitor, Editor e Gestor | Todos |
 
-O nível de autoria é registrado ao criar o conteúdo. Mudar a role do autor preserva os direitos dos demais usuários sobre aquele conteúdo. O autor pode manter acesso individual com as permissões e o vínculo atuais, inclusive após reduzir de nível, quando a restrição foi definida pelo próprio autor. A edição ainda exige nível editorial e permissão efetiva. O nível que definiu a visibilidade controla quem pode modificá-la. A alteração vale imediatamente para a publicação e os rascunhos.
+O nível de autoria é registrado ao criar o conteúdo. Em procedimentos, Admin pode editar em qualquer departamento. Editor e Gestor podem editar procedimentos que conseguem visualizar, com a permissão efetiva de edição, inclusive quando outra pessoa criou o procedimento. Leitor permanece limitado à leitura. Mapas mentais e arquivos mantêm a hierarquia de autoria. Em procedimentos, as operações de visibilidade, alteração de departamentos, exclusão e descarte preservam as verificações de autoria e nível. O autor pode manter acesso individual com as permissões e o vínculo atuais, inclusive após reduzir de nível, quando a restrição foi definida pelo próprio autor. A edição ainda exige nível editorial e permissão efetiva. O nível que definiu a visibilidade controla quem pode modificá-la. A alteração vale imediatamente para a publicação e os rascunhos.
 
 Nos conteúdos publicados que têm revisão, a edição exige ao menos um vínculo com a publicação e ao menos um com os departamentos da revisão. Adicionar ou remover vínculos exige acesso aos departamentos alterados. [Permissões por operação](permissions.md) · [Revisões de mapas mentais](mind-maps.md#autorização-e-revisão)
 
@@ -58,7 +58,7 @@ Cada conta tem uma única role. Em **Administração → Identidade e acesso**, 
 
 A claim `rapidwiki:role-level` em `AspNetRoleClaims` guarda um valor por role entre `leitor`, `editor`, `gestor` e `admin`. As permissões efetivas são claims `rapidwiki:permission`. O servidor consulta a concessão atual e o estado da conta ao autorizar operações. A troca de role e a alteração do status invalidam o selo de segurança da sessão. O hub de mapas mentais verifica a permissão no uso da conexão e antes de entregar alterações.
 
-Os filtros por departamento, status, autoria e vínculo com o recurso continuam sendo aplicados após a autorização da operação. As verificações de perfil editorial incluem Editor e Gestor. O acesso global continua privativo do Admin. Na GMUD, a permissão da operação e o papel exercido na mudança determinam as ações disponíveis. [Matriz de permissões](permissions.md) · [Papéis da GMUD](gmud.md#papéis)
+Após autorizar a operação, a API aplica os filtros de departamento, status, vínculo com o recurso e, nas operações que dependem da autoria, o nível do autor. As verificações de perfil editorial incluem Editor e Gestor. O acesso global continua privativo do Admin. Na GMUD, a permissão da operação e o papel exercido na mudança determinam as ações disponíveis. [Matriz de permissões](permissions.md) · [Papéis da GMUD](gmud.md#papéis)
 
 A marca **Gerente** do cadastro de usuário (`Usuarios.Gerente`, editada por `Admin` na Administração) é independente do perfil e serve só à GMUD: apenas usuários marcados aprovam a GMUD emergencial depois da execução. Ela é lida do banco a cada requisição da GMUD, então vale sem novo login.
 

@@ -8,6 +8,9 @@ export interface ProcedureApprovalState {
     podeEnviar: boolean;
     podeDecidir: boolean;
     podePublicar: boolean;
+    podeAutoaprovar: boolean;
+    podeEncaminharAdmin: boolean;
+    somenteAdmin: boolean;
 }
 
 const path = (id: string) => `/procedimento/${id}/aprovacao`;
@@ -16,8 +19,10 @@ export async function getProcedureApproval(id: string, signal: AbortSignal) {
     return (await api.get<ProcedureApprovalState>(path(id), { signal })).data;
 }
 
-export async function sendProcedureForApproval(id: string, versao: number) {
-    return (await api.post<ProcedureApprovalState>(`${path(id)}/enviar`, { versao })).data;
+export async function sendProcedureForApproval(
+    id: string, versao: number, encaminhamento: "Aprovacao" | "Autoaprovar" | "Admin" = "Aprovacao",
+) {
+    return (await api.post<ProcedureApprovalState>(`${path(id)}/enviar`, { versao, encaminhamento })).data;
 }
 
 export async function decideProcedureApproval(id: string, versao: number, aprovar: boolean, parecer?: string) {

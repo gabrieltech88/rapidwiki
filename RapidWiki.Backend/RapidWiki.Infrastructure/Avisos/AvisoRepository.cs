@@ -8,6 +8,8 @@ using RapidWiki.Application.Gmuds;
 using RapidWiki.Application.ProcedimentoAprovacoes;
 using RapidWiki.Domain.Entities;
 using RapidWiki.Infrastructure.Persistence;
+using RapidWiki.Infrastructure.Persistence.Repositories;
+using RapidWiki.Domain.Enums;
 
 namespace RapidWiki.Infrastructure.Avisos;
 
@@ -22,8 +24,8 @@ internal sealed partial class AvisoRepository(RapidWikiDbContext db, ICommunicat
     {
         var escopo = await EscopoAsync(acesso, ct);
         var gerenciaveis = podeGerenciar ? Gerenciaveis(acesso, escopo) : Avisos.Where(item => false);
-        var query = consulta.Aba == AbaAvisos.Gerenciar
-            ? gerenciaveis : Visiveis(acesso);
+        var query = ComProcedimentoAcessivel(consulta.Aba == AbaAvisos.Gerenciar
+            ? gerenciaveis : Visiveis(acesso), acesso);
         var limite = Agora.AddDays(-60);
         if (consulta.Aba == AbaAvisos.Recentes)
             query = query.Where(item => item.Fixado || item.PublicadoEm >= limite);
@@ -53,7 +55,7 @@ internal sealed partial class AvisoRepository(RapidWikiDbContext db, ICommunicat
     {
         var escopo = await EscopoAsync(acesso, ct);
         var gerenciaveis = podeGerenciar ? Gerenciaveis(acesso, escopo) : Avisos.Where(item => false);
-        var query = Avisos.Where(item => item.Id == id &&
+        var query = ComProcedimentoAcessivel(Avisos, acesso).Where(item => item.Id == id &&
             (Visiveis(acesso).Any(visivel => visivel.Id == item.Id) ||
              gerenciaveis.Any(gerenciavel => gerenciavel.Id == item.Id) ||
              item.PublicadoEm != null && item.AutorId == acesso.Id));
@@ -225,6 +227,19 @@ internal sealed partial class AvisoRepository(RapidWikiDbContext db, ICommunicat
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return true;
+    }
+
+    private IQueryable<Aviso> ComProcedimentoAcessivel(IQueryable<Aviso> avisos, ContentAccess acesso)
+    {
+        var procedimentos = db.Procedimentos.Visiveis(acesso).Where(p => p.Status == StatusProcedimento.Publicado);
+        var podeConsultar = from conta in db.Users
+                            join vinculo in db.UserRoles on conta.Id equals vinculo.UserId
+                            join claim in db.RoleClaims on vinculo.RoleId equals claim.RoleId
+                            where conta.Id == acesso.Id && conta.EmailConfirmed &&
+                                claim.ClaimType == Permissions.Claim && claim.ClaimValue == Permissions.Procedimentos.Consultar
+                            select conta.Id;
+        return avisos.Where(item => !item.Automatico || item.RecursoTipo != RecursoAviso.Procedimento ||
+            podeConsultar.Any() && procedimentos.Any(p => p.Id == item.RecursoId));
     }
 
     private IQueryable<Aviso> Visiveis(ContentAccess acesso) =>

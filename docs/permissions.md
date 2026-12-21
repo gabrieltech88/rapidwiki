@@ -73,7 +73,7 @@ Listas e downloads verificam visibilidade e departamento antes de consultar o ar
 
 ## Procedimentos
 
-Listas, detalhes e rascunhos filtram o acesso no repositório. Edição e exclusão exigem acesso de edição ao conteúdo. Na criação e na mudança de vínculos, os departamentos selecionáveis seguem o escopo do usuário. O PDF usa a consulta de detalhe e revalida o acesso às imagens incorporadas. Links para anexos passam pelo controle da rota de download. [Acesso a conteúdos](authentication.md#acesso-a-conteúdos)
+Listas, detalhes e rascunhos filtram o acesso no repositório. Admin tem escopo global na edição. Editor e Gestor editam procedimentos visíveis no seu escopo. Para modificar visibilidade, alterar departamentos, excluir ou descartar, continuam valendo os controles de autoria e nível da operação. Na criação e na mudança de vínculos, os departamentos selecionáveis seguem o escopo do usuário. O PDF usa a consulta de detalhe e revalida o acesso às imagens incorporadas. Links para anexos passam pelo controle da rota de download. [Acesso a conteúdos](authentication.md#acesso-a-conteúdos)
 
 | Chave | Rota | Acesso à operação |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Listas, detalhes e rascunhos filtram o acesso no repositório. Edição e exclus
 | `procedimentos.consultar-edicao` | `GET /procedimento/get_procedimento_for_edit/{id:guid}` e `GET /procedimento/{id}/aprovacao` | Editor, Gestor ou Admin no escopo da revisão |
 | `procedimentos.listar-rascunhos` | `GET /procedimento/get_rascunhos` | Admin ou Editor |
 | `procedimentos.atualizar` | `PUT /procedimento/update_procedimento` e `POST /procedimento/{id}/aprovacao/enviar` e `POST /procedimento/{id}/aprovacao/publicar` | Admin, Gestor ou Editor |
-| `procedimentos.aprovar` | `POST /procedimento/{id}/aprovacao/decisao` | Gestor que representa departamento pendente e pode consultar a revisão |
+| `procedimentos.aprovar` | `POST /procedimento/{id}/aprovacao/decisao` | Gestor que representa departamento pendente e pode consultar a revisão, ou Admin global |
 | `procedimentos.excluir` | `DELETE /procedimento/delete_procedimento/{id:guid}` | Admin ou Editor |
 | `procedimentos.excluir-rascunho` | `DELETE /procedimento/delete_rascunho/{id:guid}` | Admin ou Editor |
 

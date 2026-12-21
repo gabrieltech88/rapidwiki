@@ -37,6 +37,8 @@ public class DeleteRascunhoHandler : IRequestHandler<DeleteRascunhoRequest, Guid
 
         if (revisao is not null)
         {
+            if (!acesso.PodeEditarConteudo(revisao.Procedimento))
+                throw new KeyNotFoundException("Rascunho não encontrado.");
             revisao.Procedimento.RegistrarAlteracaoDeRevisao();
             await _atividades.RegistrarAsync(ContextoAtividade.De(revisao.Procedimento, revisao),
                 acesso.Id, AcaoAtividade.DescarteRevisao, cancellationToken);
@@ -48,7 +50,7 @@ public class DeleteRascunhoHandler : IRequestHandler<DeleteRascunhoRequest, Guid
 
         var procedimento = await _procedimentoRepository.GetByIdForUpdateAsync(request.Id, acesso, cancellationToken);
 
-        if (procedimento is null || procedimento.Status != StatusProcedimento.Rascunho)
+        if (procedimento is null || !acesso.PodeEditarConteudo(procedimento) || procedimento.Status != StatusProcedimento.Rascunho)
         {
             throw new KeyNotFoundException("Rascunho não encontrado.");
         }

@@ -247,12 +247,13 @@ export function Drafts() {
                                 </div>
 
                                 <div className={styles.draftActions}>
+                                    {can("procedimentos.consultar-edicao") && can("procedimentos.atualizar") &&
                                     <ButtonLink to={`/procedures/${draft.id}/edit`} state={procedureListOrigin(location)}>
                                         <Pencil size={14} />
                                         Editar
-                                    </ButtonLink>
+                                    </ButtonLink>}
 
-                                    <Button
+                                    {draft.canDiscard && can("procedimentos.excluir-rascunho") && <Button
                                         type="button"
                                         variant="ghost"
                                         onClick={() => handleDeleteDraft(draft)}
@@ -264,7 +265,7 @@ export function Drafts() {
                                             : draft.hasPublishedVersion
                                                 ? "Descartar"
                                                 : "Excluir"}
-                                    </Button>
+                                    </Button>}
                                 </div>
                             </article>
                         ))}

@@ -154,8 +154,8 @@ public class ProcedimentoController : ControllerBase
 
     [Authorize(Permissions.Procedimentos.Atualizar)]
     [HttpPost("{id:guid}/aprovacao/enviar")]
-    public Task<EstadoAprovacaoProcedimento> Enviar(Guid id, VersaoProcedimento dados, CancellationToken ct) =>
-        _sender.Send(new EnviarProcedimento(id, dados.Versao!.Value), ct);
+    public Task<EstadoAprovacaoProcedimento> Enviar(Guid id, EnvioProcedimento dados, CancellationToken ct) =>
+        _sender.Send(new EnviarProcedimento(id, dados.Versao!.Value, dados.Encaminhamento), ct);
 
     [Authorize(Permissions.Procedimentos.Aprovar)]
     [HttpPost("{id:guid}/aprovacao/decisao")]
@@ -170,6 +170,8 @@ public class ProcedimentoController : ControllerBase
         return NoContent();
     }
 
+    public sealed record EnvioProcedimento([Required, Range(0, long.MaxValue)] long? Versao,
+        EncaminhamentoRevisao? Encaminhamento);
     public sealed record VersaoProcedimento([Required, Range(0, long.MaxValue)] long? Versao);
     public sealed record DecisaoProcedimento([Required, Range(0, long.MaxValue)] long? Versao,
         [Required] bool? Aprovar, [StringLength(2000)] string? Parecer);

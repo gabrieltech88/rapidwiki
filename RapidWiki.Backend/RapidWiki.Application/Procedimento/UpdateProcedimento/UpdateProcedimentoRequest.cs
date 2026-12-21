@@ -1,4 +1,5 @@
 using MediatR;
+using System.ComponentModel.DataAnnotations;
 using RapidWiki.Domain.Enums;
 
 namespace RapidWiki.Application.UpdateProcedimento;
@@ -10,6 +11,6 @@ public record UpdateProcedimentoRequest(
     List<Guid> DepartamentosIds,
     string Conteudo,
     StatusProcedimento Status,
-    long? Versao = null
+    [Required, Range(0, long.MaxValue)] long? Versao
 ) : IRequest<Guid>;
 

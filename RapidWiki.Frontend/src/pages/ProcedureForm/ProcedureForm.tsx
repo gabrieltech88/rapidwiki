@@ -54,7 +54,6 @@ import type { Department } from "@/types/Department";
 import type {
     ProcedureInput,
     ProcedureStatus,
-    ProcedureStatusLabel,
 } from "@/types/Procedure";
 
 import styles from "./ProcedureForm.module.css";
@@ -67,19 +66,6 @@ const EMPTY_FORM: ProcedureInput = {
     departmentIds: [],
     status: 0,
 };
-
-
-function statusLabelToValue(
-    status: ProcedureStatusLabel
-): ProcedureStatus {
-    switch (status) {
-        case "Publicado":
-            return 1;
-
-        case "Rascunho":
-            return 0;
-    }
-}
 
 
 export function ProcedureForm() {
@@ -107,12 +93,14 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
     const [nivelMinimo, setNivelMinimo] = useState(0);
     const [initialDepartments, setInitialDepartments] = useState<Department[]>([]);
     const [approvalOnly, setApprovalOnly] = useState(false);
+    const [hasPublishedVersion, setHasPublishedVersion] = useState(false);
+    const [canChangeDepartments, setCanChangeDepartments] = useState(false);
     const [version, setVersion] = useState<number>();
     const [refresh, setRefresh] = useState(0);
     const reload = () => setRefresh(value => value + 1);
     const isAdmin = hasRole("Admin");
     const canReview = !!procedureId && can("procedimentos.consultar-edicao") && can("procedimentos.aprovar") &&
-        user?.nivel === "gestor";
+        (isAdmin || user?.nivel === "gestor");
     const [savedForm, setSavedForm] = useState<ProcedureInput | null>(null);
     const [initialEditorContent, setInitialEditorContent] = useState<string | null>(null);
     const navigatingAfterSave = useRef(false);
@@ -228,6 +216,8 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
 
                     setVersion(procedure.version);
                     setApprovalOnly(procedure.approvalOnly === true);
+                    setHasPublishedVersion(procedure.hasPublishedVersion === true);
+                    setCanChangeDepartments(procedure.canChangeDepartments === true);
                     setInitialDepartments(procedure.departments);
                     const content = parseTiptapJson(procedure.content);
                     initialForm = {
@@ -247,7 +237,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                                     department.id
                             ),
 
-                        status: isAdmin ? statusLabelToValue(procedure.status) : 0,
+                        status: 0,
                     };
                 }
 
@@ -324,7 +314,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
             React.FormEvent<HTMLFormElement>
     ) {
         event.preventDefault();
-        if (saving || !savedForm) return;
+        if (saving || !savedForm || (procedureId && version === undefined)) return;
 
         if (hasPendingImageUpload(parseTiptapJson(form.content))) {
             setError("Conclua o envio das imagens ou remova os blocos de upload antes de salvar.");
@@ -362,7 +352,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
         try {
             let procedure;
 
-            if (procedureId) {
+            if (procedureId && version !== undefined) {
                 procedure =
                     await updateProcedure(
                         procedureId,
@@ -530,6 +520,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                                 <legend>Acesso e publicação</legend>
                                 <Field id="procedure-departments" label="Departamentos">
                                     {props => <MultiSelect {...props} value={form.departmentIds} options={departmentOptions}
+                                        disabled={isEditing && !canChangeDepartments}
                                         placeholder="Selecione um ou mais departamentos" onValueChange={departmentIds => {
                                             setForm(current => ({ ...current, departmentIds }));
                                             setError("");
@@ -539,7 +530,7 @@ function ProcedureFormPage({ procedureId, department }: { procedureId?: string; 
                                     {procedureId
                                         ? <ContentVisibilityEditor kind="procedimentos" id={procedureId} />
                                         : <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} disabled={saving} />}
-                                    {isAdmin && <Field id="status" label="Status">
+                                    {isAdmin && !hasPublishedVersion && <Field id="status" label="Status">
                                         {props => <Select {...props} value={form.status} onValueChange={handleStatusChange}
                                             options={[{ value: 0, label: "Rascunho" }, { value: 1, label: "Publicado" }]} />}
                                     </Field>}

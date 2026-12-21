@@ -1573,6 +1573,9 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<Guid>("SolicitanteId")
                         .HasColumnType("char(36)");
 
+                    b.Property<bool>("SomenteAdmin")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<long>("Versao")
                         .HasColumnType("bigint");
 

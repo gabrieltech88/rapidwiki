@@ -310,7 +310,9 @@ function AvisoLeitura({ id }: { id: string }) {
                         {dados.recursoPath?.startsWith("/arquivo/download_arquivo/") ? (
                             <ButtonLink to={api.getUri({ url: dados.recursoPath })} reloadDocument>Baixar arquivo</ButtonLink>
                         ) : dados.recursoPath && (
-                            <ButtonLink to={dados.recursoPath}>Abrir recurso relacionado</ButtonLink>
+                            <ButtonLink to={dados.recursoPath}>
+                                {dados.recursoPath.startsWith("/procedures/") ? "Abrir procedimento" : "Abrir recurso relacionado"}
+                            </ButtonLink>
                         )}
                     </div>
                     {dados.destinatario && resumo.requerCiencia && (

@@ -17,15 +17,16 @@ public class GetProcedimentoForEditHandler(IProcedimentoRepository procedimentos
     {
         var acesso = ContentAccess.From(usuario);
         var procedimento = await procedimentos.GetByIdByUserAsync(request.Id, acesso, ct);
-        if (procedimento is not null && acesso.PodeEditarConteudo(procedimento))
+        if (procedimento is not null && acesso.PodeEditarProcedimento(procedimento) &&
+            (procedimento.Status != StatusProcedimento.Publicado || usuario.HasPermission(Permissions.Procedimentos.Consultar)))
         {
             if (procedimento.Status == StatusProcedimento.Rascunho ||
                 await rascunhos.GetByProcedimentoIdAsync(request.Id, ct) is null)
-                return Projetar(procedimento);
+                return Projetar(procedimento, podeAlterarDepartamentos: acesso.PodeEditarConteudo(procedimento));
 
             var editavel = await rascunhos.GetByProcedimentoIdByUserAsync(request.Id, acesso, ct);
             if (editavel is not null)
-                return Projetar(procedimento, editavel);
+                return Projetar(procedimento, editavel, podeAlterarDepartamentos: acesso.PodeEditarConteudo(procedimento));
         }
 
         if (usuario.HasPermission(Permissions.Procedimentos.Aprovar) &&
@@ -36,11 +37,13 @@ public class GetProcedimentoForEditHandler(IProcedimentoRepository procedimentos
     }
 
     private static GetProcedimentoByIdResult Projetar(Procedimento procedimento,
-        ProcedimentoRascunho? revisao = null, bool somenteAprovacao = false) => new()
+        ProcedimentoRascunho? revisao = null, bool somenteAprovacao = false, bool podeAlterarDepartamentos = false) => new()
     {
         Id = procedimento.Id,
         Versao = procedimento.Versao,
         SomenteAprovacao = somenteAprovacao,
+        PossuiVersaoPublicada = procedimento.Status == StatusProcedimento.Publicado,
+        PodeAlterarDepartamentos = podeAlterarDepartamentos,
         Titulo = revisao?.Titulo ?? procedimento.Titulo,
         Descricao = revisao?.Descricao ?? procedimento.Descricao,
         Conteudo = revisao?.Conteudo ?? procedimento.Conteudo,

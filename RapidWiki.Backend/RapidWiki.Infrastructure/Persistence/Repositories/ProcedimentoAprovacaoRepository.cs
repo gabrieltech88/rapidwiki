@@ -20,26 +20,29 @@ internal sealed class ProcedimentoAprovacaoRepository(RapidWikiDbContext db) : I
         CancellationToken ct)
     {
         var linhas = await (from perfil in db.Usuarios
-                            from departamento in perfil.Departamentos
                             join conta in db.Users on perfil.Id equals conta.Id
                             join vinculo in db.UserRoles on conta.Id equals vinculo.UserId
+                            join papel in db.Roles on vinculo.RoleId equals papel.Id
+                            from departamento in perfil.Departamentos.DefaultIfEmpty()
                             join aprovacao in db.RoleClaims on vinculo.RoleId equals aprovacao.RoleId
                             join edicao in db.RoleClaims on vinculo.RoleId equals edicao.RoleId
-                            where departamentos.Contains(departamento.Id) && conta.EmailConfirmed &&
-                                conta.SecurityStamp != null &&
-                                db.RoleClaims.Any(c => c.RoleId == vinculo.RoleId &&
-                                    c.ClaimType == Permissions.LevelClaim && c.ClaimValue == "gestor") &&
+                            where conta.EmailConfirmed && conta.SecurityStamp != null &&
+                                (papel.NormalizedName == "ADMIN" ||
+                                    departamento != null && departamentos.Contains(departamento.Id) &&
+                                    db.RoleClaims.Any(c => c.RoleId == vinculo.RoleId &&
+                                        c.ClaimType == Permissions.LevelClaim && c.ClaimValue == "gestor")) &&
                                 aprovacao.ClaimType == Permissions.Claim && aprovacao.ClaimValue == Permissions.Procedimentos.Aprovar &&
                                 edicao.ClaimType == Permissions.Claim && edicao.ClaimValue == Permissions.Procedimentos.ConsultarEdicao
                             select new
                             {
-                                conta.Id, vinculo.RoleId, conta.SecurityStamp, DepartamentoId = departamento.Id,
+                                conta.Id, vinculo.RoleId, conta.SecurityStamp, Admin = papel.NormalizedName == "ADMIN",
+                                DepartamentoId = departamento == null ? (Guid?)null : departamento.Id,
                                 AprovacaoId = aprovacao.Id, EdicaoId = edicao.Id
                             })
                             .ToListAsync(ct);
-        return linhas.GroupBy(l => new { l.Id, l.RoleId, l.SecurityStamp, l.AprovacaoId, l.EdicaoId }).Select(g =>
+        return linhas.GroupBy(l => new { l.Id, l.RoleId, l.SecurityStamp, l.AprovacaoId, l.EdicaoId, l.Admin }).Select(g =>
             new GestorDaRevisao(g.Key.Id, g.Key.RoleId, $"{g.Key.SecurityStamp}:{g.Key.AprovacaoId}:{g.Key.EdicaoId}",
-                g.Select(l => l.DepartamentoId).ToHashSet())).ToArray();
+                (g.Key.Admin ? departamentos : g.Select(l => l.DepartamentoId!.Value)).ToHashSet(), g.Key.Admin)).ToArray();
     }
 
     public async Task<ContentAccess?> AcessoAsync(Guid usuarioId, string permissao, CancellationToken ct)
