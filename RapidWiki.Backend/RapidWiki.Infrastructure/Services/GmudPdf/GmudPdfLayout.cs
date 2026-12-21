@@ -24,7 +24,7 @@ internal sealed class GmudPdfLayout(DateTime emitidoEm, CancellationToken cancel
         });
 
         Dados(column, "Identificação",
-            ("Tipo", gmud.Tipo.ToString()),
+            ("Tipo", gmud.TipoNome),
             ("Prioridade", gmud.Prioridade switch { PrioridadeGmud.Media => "Média", PrioridadeGmud.Critica => "Crítica", _ => gmud.Prioridade.ToString() }),
             ("Status", GmudTextos.Status(gmud.Status)),
             ("Solicitante", gmud.Solicitante.Nome),
@@ -36,6 +36,7 @@ internal sealed class GmudPdfLayout(DateTime emitidoEm, CancellationToken cancel
             ("O que será feito", gmud.OQueSeraFeito),
             ("Justificativa", gmud.Justificativa),
             ("Ambientes afetados", string.Join(" · ", gmud.AmbientesAfetados)),
+            ("Departamentos impactados", string.Join(" · ", gmud.DepartamentosImpactados.Select(item => item.Nome))),
             ("Protocolos IXC", string.Join(" · ", gmud.ProtocolosIxc)),
             ("Documentação", string.Join("\n", gmud.Documentacoes)));
 
@@ -205,6 +206,7 @@ internal sealed class GmudPdfLayout(DateTime emitidoEm, CancellationToken cancel
     {
         AcaoGmud.Criada => "Criação",
         AcaoGmud.Editada => "Edição",
+        AcaoGmud.DepartamentosImpactadosAlterados => "Departamentos impactados alterados",
         AcaoGmud.Enviada => "Envio para validação",
         AcaoGmud.ValidacaoRegistrada => "Validação registrada",
         AcaoGmud.Aprovada => "Aprovação",

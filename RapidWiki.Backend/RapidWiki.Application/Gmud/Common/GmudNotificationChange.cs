@@ -7,13 +7,14 @@ namespace RapidWiki.Application.Gmuds;
 
 public sealed record GmudNotification(
     string Kind, CommunicationContent Content, IEnumerable<Guid> Recipients,
-    DateTime? AvailableAt = null, DateTime? ExpiresAt = null);
+    Guid[] DepartamentoIds, DateTime? AvailableAt = null, DateTime? ExpiresAt = null);
 
 public sealed record GmudNotificationPlan(GmudNotification[] Events, bool CancelValidation, bool CancelReminders);
 
 public sealed class GmudNotificationChange(Gmud before)
 {
     private readonly HashSet<Guid> _history = before.Historico.Select(item => item.Id).ToHashSet();
+    private readonly Guid[] _departamentos = before.DepartamentosImpactados.Select(item => item.Id).ToArray();
     private readonly Guid[] _participants = Participants(before).Distinct().ToArray();
     private readonly HashSet<(int, string, Guid?)> _steps =
         before.Passos.Select(step => (step.Ordem, step.Descricao, step.ResponsavelUsuarioId)).ToHashSet();
@@ -25,6 +26,7 @@ public sealed class GmudNotificationChange(Gmud before)
             return new([], false, false);
 
         var all = Participants(gmud).Distinct().ToArray();
+        var departamentos = gmud.DepartamentosImpactados.Select(item => item.Id).ToArray();
         var notifications = new List<GmudNotification>();
         var resubmitted = changes.Contains(AcaoGmud.Enviada);
         var amended = changes.Contains(AcaoGmud.AlteradaAposAprovacao);
@@ -35,7 +37,7 @@ public sealed class GmudNotificationChange(Gmud before)
         var ended = changes.Contains(AcaoGmud.ExecucaoEncerrada);
 
         void Add(string subject, string detail, IEnumerable<Guid> recipients, string kind = GmudCommunication.NotificationKind,
-            DateTime? availableAt = null, DateTime? expiresAt = null)
+            DateTime? availableAt = null, DateTime? expiresAt = null, Guid[]? departamentoIds = null)
         {
             var text = $"GMUD: {gmud.Titulo} ({code})\nSolicitante: {gmud.Solicitante.Nome}\n{detail}";
             if (gmud.InicioPrevisto is { } start)
@@ -46,7 +48,7 @@ public sealed class GmudNotificationChange(Gmud before)
             }
 
             notifications.Add(new(kind, new CommunicationContent($"{code} — {subject}", text),
-                recipients.Distinct().ToArray(), availableAt, expiresAt));
+                recipients.Distinct().ToArray(), departamentoIds ?? [], availableAt, expiresAt));
         }
 
         if (resubmitted)
@@ -62,11 +64,11 @@ public sealed class GmudNotificationChange(Gmud before)
             Add("Devolvida para ajustes", "O plano retornou ao solicitante. Consulte a validação na GMUD.", [gmud.SolicitanteId]);
         if (amended)
             Add("Plano alterado", "A GMUD retornou para validação após uma alteração no plano.",
-                _participants.Concat(all));
+                _participants.Concat(all), departamentoIds: _departamentos.Union(departamentos).ToArray());
 
         if (approved)
         {
-            Add("Aprovada", "A mudança foi aprovada.", all);
+            Add("Aprovada", "A mudança foi aprovada.", all, departamentoIds: departamentos);
             if (gmud.Status == StatusGmud.Aprovada && gmud.InicioPrevisto is { } start)
             {
                 foreach (var (lead, label) in new[] { (TimeSpan.FromDays(1), "1 dia"), (TimeSpan.FromHours(1), "1 hora") })
@@ -74,13 +76,13 @@ public sealed class GmudNotificationChange(Gmud before)
                     var due = start - lead;
                     if (due > now)
                         Add($"Lembrete de {label}", $"A janela da mudança está prevista para começar em {label}.",
-                            all, GmudCommunication.ReminderKind, due, start);
+                            all, GmudCommunication.ReminderKind, due, start, departamentos);
                 }
             }
         }
 
         if (started)
-            Add("Execução iniciada", "A janela de execução está aberta.", all);
+            Add("Execução iniciada", "A janela de execução está aberta.", all, departamentoIds: departamentos);
 
         if (resubmitted || amended || started)
         {
@@ -98,7 +100,7 @@ public sealed class GmudNotificationChange(Gmud before)
 
         if (ended)
         {
-            Add("Execução encerrada", "A janela de execução foi encerrada.", all);
+            Add("Execução encerrada", "A janela de execução foi encerrada.", all, departamentoIds: departamentos);
             var pending = gmud.Validadores.Where(item => item.StatusAvaliacao == StatusAvaliacao.Pendente)
                 .Select(item => item.UsuarioId).ToArray();
             if (pending.Length > 0)
@@ -106,9 +108,9 @@ public sealed class GmudNotificationChange(Gmud before)
         }
 
         if (changes.Contains(AcaoGmud.Concluida))
-            Add("Concluída", "A GMUD foi concluída.", all);
+            Add("Concluída", "A GMUD foi concluída.", all, departamentoIds: departamentos);
         if (cancelled)
-            Add("Cancelada", "A GMUD foi cancelada. Consulte o motivo no histórico.", all);
+            Add("Cancelada", "A GMUD foi cancelada. Consulte o motivo no histórico.", all, departamentoIds: departamentos);
 
         return new(notifications.ToArray(), resubmitted || approved || returned || amended || started || cancelled,
             approved && gmud.Status == StatusGmud.Aprovada || amended || started || cancelled);

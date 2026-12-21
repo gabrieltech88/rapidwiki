@@ -762,7 +762,8 @@ function AdminContent() {
                 <Button variant="ghost" aria-pressed={activeTab === "identity"} onClick={() => setActiveTab("identity")}>Cargos e permissões</Button>
                 {canManageNoticeCategories && <Button variant="ghost" aria-pressed={activeTab === "communication"}
                     onClick={() => setActiveTab("communication")}>Categorias de avisos</Button>}
-                {(can("administracao.gerenciar-ambientes-gmud") || can("administracao.gerenciar-impactos-gmud")) &&
+                {(can("administracao.gerenciar-ambientes-gmud") || can("administracao.gerenciar-impactos-gmud") ||
+                    can("administracao.gerenciar-tipos-gmud")) &&
                     <ButtonLink variant="ghost" to="/admin/gmud" state={adminOrigin}>Catálogos de GMUD</ButtonLink>}
                 {hasRole("Admin") && <ButtonLink variant="ghost" to="/admin/saude-api" state={adminOrigin}>Saúde da API</ButtonLink>}
             </nav>

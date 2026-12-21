@@ -14,6 +14,9 @@ internal static class GmudMapper
         Codigo = gmud.Codigo,
         Titulo = gmud.Titulo,
         Tipo = gmud.Tipo,
+        TipoNome = gmud.TipoCatalogo?.Nome ?? gmud.Tipo.ToString(),
+        DepartamentosImpactados = gmud.DepartamentosImpactados.OrderBy(item => item.Nome)
+            .Select(item => new GmudDepartamentoDto(item.Id, item.Nome)).ToArray(),
         Prioridade = gmud.Prioridade,
         Status = gmud.Status,
         Solicitante = Resumo(gmud.Solicitante),

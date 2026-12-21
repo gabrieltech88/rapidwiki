@@ -3,12 +3,24 @@ using MySqlConnector;
 using RapidWiki.Application.Exceptions;
 using RapidWiki.Application.Gmuds;
 using RapidWiki.Domain.Entities;
+using RapidWiki.Domain.Enums;
 using RapidWiki.Domain.Gmuds;
 
 namespace RapidWiki.Infrastructure.Persistence.Repositories;
 
 public sealed class GmudCatalogRepository(RapidWikiDbContext db) : IGmudCatalogRepository
 {
+    public async Task<IReadOnlyList<GmudTipoCatalogoDto>> ListarTiposAsync(CancellationToken ct) =>
+        await db.Set<GmudTipoCatalogo>().AsNoTracking().OrderBy(item => item.Id)
+            .Select(item => new GmudTipoCatalogoDto(item.Id, item.Nome, item.Descricao, item.Ativa)).ToListAsync(ct);
+
+    public Task<GmudTipoCatalogo?> ObterTipoAsync(TipoGmud id, CancellationToken ct) =>
+        db.Set<GmudTipoCatalogo>().SingleOrDefaultAsync(item => item.Id == id, ct);
+
+    public async Task<IReadOnlyList<GmudDepartamentoDto>> ListarDepartamentosAsync(CancellationToken ct) =>
+        await db.Departamentos.AsNoTracking().OrderBy(item => item.Nome)
+            .Select(item => new GmudDepartamentoDto(item.Id, item.Nome)).ToListAsync(ct);
+
     public async Task<IReadOnlyList<GmudCatalogOption>> ListarAsync(GmudCatalogKind? tipo, bool apenasAtivos, CancellationToken ct) =>
         await db.Set<GmudCatalogOption>().AsNoTracking()
             .Where(item => (tipo == null || item.Tipo == tipo) && (!apenasAtivos || item.Ativa))

@@ -1,6 +1,7 @@
 using MediatR;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Entities;
+using RapidWiki.Domain.Enums;
 
 namespace RapidWiki.Application.Gmuds;
 
@@ -10,13 +11,18 @@ public sealed record GmudCatalogOptionDto(Guid Id, string Nome, bool Ativa, bool
         new(item.Id, item.Nome, item.Ativa, item.HaveraIndisponibilidade, item.ImpactaClientes);
 }
 
-public sealed record GmudCatalogDto(GmudCatalogOptionDto[] Ambientes, GmudCatalogOptionDto[] Impactos);
+public sealed record GmudCatalogDto(GmudCatalogOptionDto[] Ambientes, GmudCatalogOptionDto[] Impactos,
+    IReadOnlyList<GmudTipoCatalogoDto> Tipos, IReadOnlyList<GmudDepartamentoDto> Departamentos);
+public sealed record GmudDepartamentoDto(Guid Id, string Nome);
 public sealed record GmudEnvironmentDto(Guid Id, string Nome);
 public sealed record GmudCatalogSelection(IReadOnlyList<Guid>? AmbienteIds, Guid? ImpactoId,
     bool ImpactoInformado, IReadOnlyList<string> Nomes, bool HaveraIndisponibilidade, bool ImpactaClientes);
 
 public interface IGmudCatalogRepository
 {
+    Task<IReadOnlyList<GmudTipoCatalogoDto>> ListarTiposAsync(CancellationToken ct);
+    Task<GmudTipoCatalogo?> ObterTipoAsync(TipoGmud id, CancellationToken ct);
+    Task<IReadOnlyList<GmudDepartamentoDto>> ListarDepartamentosAsync(CancellationToken ct);
     Task<IReadOnlyList<GmudCatalogOption>> ListarAsync(GmudCatalogKind? tipo, bool apenasAtivos, CancellationToken ct);
     Task<IReadOnlyList<string>> ListarNomesAmbientesAsync(bool historico, CancellationToken ct);
     Task<GmudCatalogOption?> ObterAsync(GmudCatalogKind tipo, Guid id, CancellationToken ct);
@@ -34,7 +40,9 @@ public sealed class ListarCatalogoGmudHandler(IGmudCatalogRepository repository)
         var items = await repository.ListarAsync(request.Tipo, request.Tipo is null, ct);
         GmudCatalogOptionDto[] DoTipo(GmudCatalogKind tipo) =>
             items.Where(item => item.Tipo == tipo).Select(GmudCatalogOptionDto.De).ToArray();
-        return new(DoTipo(GmudCatalogKind.Ambiente), DoTipo(GmudCatalogKind.Impacto));
+        return new(DoTipo(GmudCatalogKind.Ambiente), DoTipo(GmudCatalogKind.Impacto),
+            request.Tipo is null ? await repository.ListarTiposAsync(ct) : [],
+            request.Tipo is null ? await repository.ListarDepartamentosAsync(ct) : []);
     }
 }
 

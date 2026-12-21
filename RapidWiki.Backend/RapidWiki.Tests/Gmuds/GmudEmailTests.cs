@@ -11,6 +11,7 @@ using RapidWiki.Application.Interfaces;
 using RapidWiki.Application.Gmuds;
 using RapidWiki.Application.RegistrarValidacaoGmud;
 using RapidWiki.Application.UpdateGmud;
+using RapidWiki.Domain.Entities;
 using RapidWiki.Domain.Enums;
 using RapidWiki.Domain.Gmuds;
 using RapidWiki.Infrastructure.Communication;
@@ -92,6 +93,72 @@ public sealed class GmudEmailTests : IAsyncLifetime
             item.ResourceId == id && item.ResourceKind == GmudCommunication.ValidationKind));
         Assert.False(await consumidor.Set<OutboxEvent>().AnyAsync(item =>
             item.ResourceId == id && item.ResourceKind == GmudCommunication.ReminderKind && !item.Cancelled));
+    }
+
+    [MySqlGmudFact]
+    public async Task DepartamentosRecebemAvisosGeraisUmaVezPorCanalEAAlteracaoAvisaOsDoisPlanos()
+    {
+        await using var produtor = _banco.AbrirContexto();
+        await PrepararContasAsync(produtor);
+        var redes = new Departamento("Redes");
+        var suporte = new Departamento("Suporte");
+        var operacoes = new Departamento("Operações");
+        var membroAnterior = new Usuario(Guid.NewGuid(), "Membro de Redes e Suporte");
+        var membroNovo = new Usuario(Guid.NewGuid(), "Membro de Operações");
+        const string emailAnterior = "membro-anterior@example.test";
+        const string emailNovo = "membro-novo@example.test";
+        produtor.AddRange(redes, suporte, operacoes, membroAnterior, membroNovo);
+        membroAnterior.Atualizar(membroAnterior.Nome, [redes, suporte]);
+        membroNovo.Atualizar(membroNovo.Nome, [operacoes]);
+        var validador = await produtor.Usuarios.SingleAsync(item => item.Id == ValidadorA);
+        validador.Atualizar(validador.Nome, [redes, suporte]);
+
+        var roleId = await produtor.UserRoles.Where(item => item.UserId == ValidadorA).Select(item => item.RoleId).SingleAsync();
+        foreach (var (membro, email) in new[] { (membroAnterior, emailAnterior), (membroNovo, emailNovo) })
+        {
+            produtor.AddRange(new IdentityUser<Guid> { Id = membro.Id, Email = email, EmailConfirmed = true },
+                new IdentityUserRole<Guid> { UserId = membro.Id, RoleId = roleId });
+        }
+        await produtor.SaveChangesAsync();
+
+        var repositorio = new GmudRepository(produtor);
+        var usuarios = new UsuarioRepository(produtor);
+        var dados = DadosDoisValidadores();
+        var rascunho = Formulario<CreateGmudRequest>(dados) with { DepartamentoImpactadoIds = [redes.Id, suporte.Id] };
+        var id = await new CreateGmudHandler(SolicitanteAtual, repositorio, usuarios).Handle(rascunho, default);
+        Assert.Empty(await produtor.Set<OutboxEvent>().ToListAsync());
+
+        var catalogo = new GmudCatalogRepository(produtor);
+        await new StatusTipoGmudHandler(catalogo).Handle(new(TipoGmud.Normal, false), default);
+        await Envio(produtor).Handle(new(id), default);
+        await ValidarAsync(produtor, id, ValidadorA, StatusValidacao.DeAcordo);
+        await ValidarAsync(produtor, id, ValidadorB, StatusValidacao.DeAcordo);
+
+        var emailSimulado = new SmtpSimulado();
+        await using var consumidor = _banco.AbrirContexto();
+        var processador = Processador(consumidor, emailSimulado, new LogCapturado());
+        await ProcessarAsync(processador);
+        var eventos = consumidor.Set<OutboxEvent>().Include(item => item.Targets).Where(item => item.ResourceId == id);
+        var validacao = await eventos.SingleAsync(item => item.ResourceKind == GmudCommunication.ValidationKind);
+        var aprovada = await eventos.SingleAsync(item => item.Subject.EndsWith("Aprovada"));
+        Assert.DoesNotContain(validacao.Targets, item => item.UserId == membroAnterior.Id || item.UserId == membroNovo.Id);
+        Assert.Single(aprovada.Targets, item => item.UserId == ValidadorA);
+        Assert.Single(aprovada.Targets, item => item.UserId == membroAnterior.Id);
+        Assert.DoesNotContain(aprovada.Targets, item => item.UserId == membroNovo.Id);
+        Assert.Single(emailSimulado.Entregues, item => item.Recipient == emailAnterior && item.Subject == aprovada.Subject);
+        Assert.Single(emailSimulado.Entregues, item => item.Recipient == EmailA && item.Subject == aprovada.Subject);
+        var entregas = await consumidor.Set<CommunicationDelivery>().Where(item => item.EventId == aprovada.Id &&
+            item.UserId == membroAnterior.Id && item.Status == DeliveryStatus.Delivered).ToArrayAsync();
+        Assert.Equal(new[] { CommunicationChannel.Internal, CommunicationChannel.Email }, entregas.Select(item => item.Channel).Order());
+
+        var edicao = Formulario<UpdateGmudRequest>(dados) with { Id = id, DepartamentoImpactadoIds = [operacoes.Id] };
+        await new UpdateGmudHandler(SolicitanteAtual, repositorio, usuarios).Handle(edicao, default);
+        await ProcessarAsync(processador);
+        var alterada = await eventos.SingleAsync(item => item.Subject.EndsWith("Plano alterado"));
+        Assert.Single(alterada.Targets, item => item.UserId == membroAnterior.Id);
+        Assert.Single(alterada.Targets, item => item.UserId == membroNovo.Id);
+        Assert.Single(emailSimulado.Entregues, item => item.Recipient == emailAnterior && item.Subject == alterada.Subject);
+        Assert.Single(emailSimulado.Entregues, item => item.Recipient == emailNovo && item.Subject == alterada.Subject);
     }
 
     [MySqlGmudFact]

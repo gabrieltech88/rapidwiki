@@ -67,6 +67,21 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("UsuarioDepartamentos", (string)null);
                 });
 
+            modelBuilder.Entity("GmudDepartamentosImpactados", b =>
+                {
+                    b.Property<Guid>("GmudId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("DepartamentoId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("GmudId", "DepartamentoId");
+
+                    b.HasIndex("DepartamentoId");
+
+                    b.ToTable("GmudDepartamentosImpactados");
+                });
+
             modelBuilder.Entity("MapaMentalDepartamentos", b =>
                 {
                     b.Property<Guid>("DepartamentoId")
@@ -784,6 +799,8 @@ namespace RapidWiki.Infrastructure.Migrations
 
                     b.HasIndex("Status");
 
+                    b.HasIndex("Tipo");
+
                     b.ToTable("Gmuds");
                 });
 
@@ -1230,6 +1247,48 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasIndex("ResponsavelUsuarioId");
 
                     b.ToTable("GmudPassos", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudTipoCatalogo", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Ativa")
+                        .IsConcurrencyToken()
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Descricao")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Nome")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("GmudTiposCatalogo", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 0,
+                            Ativa = true,
+                            Descricao = "Mudança planejada com validação prévia.",
+                            Nome = "Normal"
+                        },
+                        new
+                        {
+                            Id = 1,
+                            Ativa = true,
+                            Descricao = "Mudança urgente com aprovação posterior.",
+                            Nome = "Emergencial"
+                        });
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudValidador", b =>
@@ -1967,6 +2026,21 @@ namespace RapidWiki.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GmudDepartamentosImpactados", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Departamento", null)
+                        .WithMany()
+                        .HasForeignKey("DepartamentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RapidWiki.Domain.Entities.Gmud", null)
+                        .WithMany()
+                        .HasForeignKey("GmudId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MapaMentalDepartamentos", b =>
                 {
                     b.HasOne("RapidWiki.Domain.Entities.Departamento", null)
@@ -2155,6 +2229,12 @@ namespace RapidWiki.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("RapidWiki.Domain.Entities.GmudTipoCatalogo", "TipoCatalogo")
+                        .WithMany()
+                        .HasForeignKey("Tipo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Aprovador");
 
                     b.Navigation("GmudOrigem");
@@ -2162,6 +2242,8 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Navigation("ResponsavelTecnico");
 
                     b.Navigation("Solicitante");
+
+                    b.Navigation("TipoCatalogo");
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudComunicacao", b =>

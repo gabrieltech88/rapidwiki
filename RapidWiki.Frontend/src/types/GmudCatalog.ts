@@ -1,3 +1,5 @@
+import type { DepartamentoResumo, TipoGmud } from "./Gmud";
+
 export type GmudCatalogKind = "ambiente" | "impacto";
 
 export interface GmudCatalogInput {
@@ -11,7 +13,16 @@ export interface GmudCatalogOption extends GmudCatalogInput {
     ativa: boolean;
 }
 
+export interface GmudTipoCatalogo {
+    id: TipoGmud;
+    nome: string;
+    descricao: string;
+    ativa: boolean;
+}
+
 export interface GmudCatalog {
+    tipos: GmudTipoCatalogo[];
+    departamentos: DepartamentoResumo[];
     ambientes: GmudCatalogOption[];
     impactos: GmudCatalogOption[];
 }

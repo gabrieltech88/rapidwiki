@@ -37,7 +37,8 @@ export type AcaoGmud =
     | "ExecucaoEncerrada"
     | "AvaliacaoRegistrada"
     | "Concluida"
-    | "AtribuicoesAlteradas";
+    | "AtribuicoesAlteradas"
+    | "DepartamentosImpactadosAlterados";
 
 export interface UsuarioResumo {
     id: string;
@@ -70,6 +71,7 @@ export interface GmudListItem {
     codigo: string | null;
     titulo: string;
     tipo: TipoGmud;
+    tipoNome: string;
     prioridade: PrioridadeGmud;
     status: StatusGmud;
     risco: NivelRisco;
@@ -99,6 +101,7 @@ export interface GmudFiltros {
     status?: StatusGmud;
     tipo?: TipoGmud;
     ambiente?: string;
+    departamentoImpactadoId?: string;
     de?: string;
     ate?: string;
 }
@@ -184,6 +187,8 @@ export interface GmudAcoes {
 }
 
 export interface GmudDetalhe {
+    tipoNome: string;
+    departamentosImpactados: DepartamentoResumo[];
     id: string;
     codigo: string | null;
     titulo: string;
@@ -268,6 +273,7 @@ export interface GmudFormulario {
     protocolosIxc: string[];
     ambientesAfetados: string[];
     ambienteIds?: string[];
+    departamentoImpactadoIds?: string[];
     impactoOpcaoId?: string | null;
     documentacoes: string[];
     haveraIndisponibilidade: boolean;

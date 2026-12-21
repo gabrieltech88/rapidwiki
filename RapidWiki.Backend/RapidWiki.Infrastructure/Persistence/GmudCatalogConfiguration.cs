@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RapidWiki.Domain.Entities;
 using RapidWiki.Domain.Gmuds;
+using RapidWiki.Domain.Enums;
 
 namespace RapidWiki.Infrastructure.Persistence;
 
@@ -42,8 +43,27 @@ internal static class GmudCatalogConfiguration
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<GmudTipoCatalogo>(entity =>
+        {
+            entity.ToTable("GmudTiposCatalogo");
+            entity.Property(item => item.Id).ValueGeneratedNever();
+            entity.Property(item => item.Nome).HasMaxLength(GmudTipoCatalogo.NomeMaximo).IsRequired().IsConcurrencyToken();
+            entity.Property(item => item.Descricao).HasMaxLength(GmudTipoCatalogo.DescricaoMaxima).IsRequired().IsConcurrencyToken();
+            entity.Property(item => item.Ativa).IsConcurrencyToken();
+            entity.HasData(
+                new { Id = TipoGmud.Normal, Nome = "Normal", Descricao = "Mudança planejada com validação prévia.", Ativa = true },
+                new { Id = TipoGmud.Emergencial, Nome = "Emergencial", Descricao = "Mudança urgente com aprovação posterior.", Ativa = true });
+        });
+
         modelBuilder.Entity<Gmud>(entity =>
         {
+            entity.HasOne(item => item.TipoCatalogo).WithMany().HasForeignKey(item => item.Tipo)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(item => item.DepartamentosImpactados).WithMany()
+                .UsingEntity<Dictionary<string, object>>("GmudDepartamentosImpactados",
+                    link => link.HasOne<Departamento>().WithMany().HasForeignKey("DepartamentoId").OnDelete(DeleteBehavior.Restrict),
+                    link => link.HasOne<Gmud>().WithMany().HasForeignKey("GmudId").OnDelete(DeleteBehavior.Cascade),
+                    link => link.HasKey("GmudId", "DepartamentoId"));
             entity.HasMany(item => item.AmbientesSelecionados).WithOne().HasForeignKey(item => item.GmudId);
             entity.Property(item => item.ImpactoOpcaoNome).HasMaxLength(GmudCatalogOption.NomeMaximo);
             entity.HasOne<GmudCatalogOption>().WithMany().HasForeignKey(item => item.ImpactoOpcaoId)

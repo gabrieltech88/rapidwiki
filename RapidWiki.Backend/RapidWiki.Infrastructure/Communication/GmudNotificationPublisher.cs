@@ -29,8 +29,19 @@ internal static class GmudNotificationPublisher
                 .ExecuteUpdateAsync(set => set.SetProperty(item => item.Cancelled, true), ct);
         }
 
+        var departamentos = plan.Events.SelectMany(item => item.DepartamentoIds).Distinct().ToArray();
+        var membros = departamentos.Length == 0
+            ? []
+            : await db.Departamentos.Where(item => departamentos.Contains(item.Id))
+                .SelectMany(item => item.Usuarios.Select(usuario => new { DepartamentoId = item.Id, UsuarioId = usuario.Id }))
+                .ToListAsync(ct);
+        var porDepartamento = membros.ToLookup(item => item.DepartamentoId, item => item.UsuarioId);
+
         foreach (var item in plan.Events)
-            CommunicationStore.EnqueueExplicit(db, new(item.Kind, gmud.Id), item.Content, item.Recipients,
+        {
+            var destinatarios = item.Recipients.Concat(item.DepartamentoIds.SelectMany(id => porDepartamento[id]));
+            CommunicationStore.EnqueueExplicit(db, new(item.Kind, gmud.Id), item.Content, destinatarios,
                 now, item.AvailableAt, item.ExpiresAt);
+        }
     }
 }

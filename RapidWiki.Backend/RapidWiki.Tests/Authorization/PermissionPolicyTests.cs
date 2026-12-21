@@ -114,6 +114,13 @@ public sealed class PermissionPolicyTests
         ("DELETE", "app/v1/administracao/gmud/{tipo}/{id:guid}")
     ];
 
+    private static readonly (string Verbo, string Rota)[] GmudTypeEndpoints =
+    [
+        ("GET", "app/v1/administracao/gmud/tipos"),
+        ("PUT", "app/v1/administracao/gmud/tipos/{id}"),
+        ("PUT", "app/v1/administracao/gmud/tipos/{id}/status")
+    ];
+
     private static readonly (string Verbo, string Rota, string[] Chaves)[] NotificationEndpoints =
     [
         ("GET", "app/v1/notifications", [Permissions.Comunicacao.ConsultarNotificacoes]),
@@ -173,7 +180,7 @@ public sealed class PermissionPolicyTests
             });
 
         Assert.Equal(ExpectedEndpoints.Length + NotificationEndpoints.Length + AdminRoleEndpoints.Length +
-            ContextualEndpoints.Length + AvisoEndpoints.Length, endpoints.Count);
+            ContextualEndpoints.Length + AvisoEndpoints.Length + GmudTypeEndpoints.Length, endpoints.Count);
         var provider = app.Services.GetRequiredService<IAuthorizationPolicyProvider>();
         using var scope = app.Services.CreateScope();
         var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
@@ -198,6 +205,17 @@ public sealed class PermissionPolicyTests
             Assert.Equal(acesso == "Sessao", Permissions.Padrao("leitor").Contains(chave!));
             Assert.Equal(acesso is not ("Admin" or "Gestor"), Permissions.Padrao("editor").Contains(chave!));
             Assert.Equal(acesso != "Admin", Permissions.Padrao("gestor").Contains(chave!));
+        }
+
+        foreach (var (verbo, rota) in GmudTypeEndpoints)
+        {
+            var endpoint = endpoints[(verbo, rota)];
+            var metadata = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>();
+            Assert.Equal(2, metadata.Count);
+            Assert.Contains(metadata, item => item.Roles == Roles.Admin);
+            Assert.Contains(metadata, item => item.Policy == Permissions.Administracao.GerenciarTiposGmud);
+            Assert.DoesNotContain(Permissions.Administracao.GerenciarTiposGmud, Permissions.Padrao("gestor"));
+            Assert.Contains(Permissions.Administracao.GerenciarTiposGmud, Permissions.Padrao("admin"));
         }
 
         foreach (var (verbo, rota) in AdminRoleEndpoints)
@@ -253,7 +271,6 @@ public sealed class PermissionPolicyTests
         var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
         var reservadas = new[]
         {
-            Permissions.Administracao.GerenciarTiposGmud,
             Permissions.Administracao.ConsultarAuditoria,
         };
 

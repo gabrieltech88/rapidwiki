@@ -7,6 +7,7 @@ using RapidWiki.Application.Gmuds;
 using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Entities;
 using RapidWiki.Domain.Enums;
+using RapidWiki.Domain.Gmuds;
 using RapidWiki.Infrastructure.Communication;
 
 namespace RapidWiki.Infrastructure.Persistence.Repositories;
@@ -32,6 +33,7 @@ public class GmudRepository : IGmudRepository
         try
         {
             await using var transaction = await _context.Database.BeginTransactionAsync(ct);
+            await ExigirTipoAtivoAsync(gmud.Tipo, ct);
             await AplicarCatalogosAsync(gmud, selecao, ct);
             await AddAsync(gmud, ct);
             await SalvarAsync(ct);
@@ -43,12 +45,36 @@ public class GmudRepository : IGmudRepository
         }
     }
 
+    public async Task<IReadOnlyList<Departamento>?> CarregarDepartamentosImpactadosAsync(IReadOnlyList<Guid>? ids, CancellationToken ct)
+    {
+        if (ids is null)
+            return null;
+        if (ids.Count == 0)
+            return [];
+
+        var distintos = ids.Distinct().ToArray();
+        var departamentos = await _context.Departamentos.Where(item => distintos.Contains(item.Id)).ToListAsync(ct);
+        if (departamentos.Count != distintos.Length)
+            throw new GmudOperacaoInvalidaException("Um dos departamentos impactados selecionados não existe.");
+        return departamentos;
+    }
+
+    public async Task ExigirTipoAtivoAsync(TipoGmud tipo, CancellationToken ct)
+    {
+        var opcoes = await _context.Set<GmudTipoCatalogo>().FromSqlInterpolated(
+            $"SELECT * FROM GmudTiposCatalogo WHERE Id = {(int)tipo} FOR SHARE").AsNoTracking().ToListAsync(ct);
+        if (opcoes.SingleOrDefault() is not { Ativa: true })
+            throw new GmudOperacaoInvalidaException("O tipo de GMUD está indisponível. Atualize a seleção.");
+    }
+
     public Task AplicarCatalogosAsync(Gmud gmud, GmudCatalogSelection selecao, CancellationToken ct) =>
         GmudCatalogRepository.AplicarAsync(_context, gmud, selecao, ct);
 
     public Task<Gmud?> GetCompletaAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return _context.Gmuds
+            .Include(g => g.TipoCatalogo)
+            .Include(g => g.DepartamentosImpactados)
             .Include(g => g.AmbientesSelecionados)
             .Include(g => g.Solicitante)
             .Include(g => g.ResponsavelTecnico)
@@ -90,6 +116,9 @@ public class GmudRepository : IGmudRepository
             query = query.Where(g => g.Tipo == filtro.Tipo.Value);
         }
 
+        if (filtro.DepartamentoImpactadoId is { } departamentoId)
+            query = query.Where(g => g.DepartamentosImpactados.Any(item => item.Id == departamentoId));
+
         // Período: janelas previstas que se sobrepõem ao intervalo informado.
         if (filtro.De.HasValue)
         {
@@ -121,6 +150,7 @@ public class GmudRepository : IGmudRepository
                 Codigo = g.Codigo,
                 Titulo = g.Titulo,
                 Tipo = g.Tipo,
+                TipoNome = g.TipoCatalogo!.Nome,
                 Prioridade = g.Prioridade,
                 Status = g.Status,
                 Risco = g.Risco,
@@ -159,6 +189,11 @@ public class GmudRepository : IGmudRepository
         catch (DbUpdateConcurrencyException)
         {
             throw Conflito();
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is MySqlException
+            { ErrorCode: MySqlErrorCode.NoReferencedRow2 })
+        {
+            throw new ConflictException("Uma referência da GMUD foi removida. Atualize a página e tente novamente.");
         }
         catch (DbUpdateException exception) when (BloqueioMySql(exception.InnerException))
         {
@@ -216,7 +251,8 @@ public class GmudRepository : IGmudRepository
 
     public async Task<bool> ExisteComDepartamentoAsync(Guid departamentoId, CancellationToken cancellationToken = default)
     {
-        return await _context.Set<GmudOcorrencia>().AnyAsync(o => o.DepartamentoId == departamentoId, cancellationToken);
+        return await _context.Set<GmudOcorrencia>().AnyAsync(o => o.DepartamentoId == departamentoId, cancellationToken) ||
+            await _context.Gmuds.AnyAsync(g => g.DepartamentosImpactados.Any(d => d.Id == departamentoId), cancellationToken);
     }
 
     public void Delete(Gmud gmud)

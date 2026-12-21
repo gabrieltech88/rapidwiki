@@ -137,6 +137,8 @@ public class Gmud
     public DateTime CriadoEm { get; private set; }
     public DateTime AtualizadoEm { get; private set; }
 
+    public GmudTipoCatalogo? TipoCatalogo { get; private set; }
+    public ICollection<Departamento> DepartamentosImpactados { get; private set; } = [];
     public ICollection<GmudExecutor> Executores { get; private set; } = [];
     public ICollection<GmudValidador> Validadores { get; private set; } = [];
     public ICollection<GmudGestorEnvolvido> GestoresEnvolvidos { get; private set; } = [];
@@ -166,7 +168,8 @@ public class Gmud
     }
 
     /// <param name="gmudOrigem">GMUD concluída que esta corrige, quando for uma GMUD de correção.</param>
-    public Gmud(Guid solicitanteId, DadosGmud dados, Gmud? gmudOrigem = null)
+    public Gmud(Guid solicitanteId, DadosGmud dados, Gmud? gmudOrigem = null,
+        IReadOnlyList<Departamento>? departamentosImpactados = null)
     {
         if (gmudOrigem is not null && gmudOrigem.Status != StatusGmud.Concluida)
         {
@@ -183,6 +186,7 @@ public class Gmud
         var comentario = gmudOrigem is null ? null : $"GMUD de correção de {gmudOrigem.Codigo}.";
         RegistrarHistorico(solicitanteId, PapelGmud.Solicitante, AcaoGmud.Criada, null,
             comentario);
+        RegistrarDepartamentosImpactados(solicitanteId, departamentosImpactados, null);
     }
 
     public bool PodeSerEditadaPor(Guid usuarioId) =>
@@ -215,7 +219,8 @@ public class Gmud
     /// Atualiza os dados. Em uma GMUD aprovada, a alteração exige as regras de envio e devolve a GMUD
     /// para a validação.
     /// </summary>
-    public void Atualizar(Guid usuarioId, DadosGmud dados)
+    public void Atualizar(Guid usuarioId, DadosGmud dados,
+        IReadOnlyList<Departamento>? departamentosImpactados = null)
     {
         ExigirUsuario(usuarioId == SolicitanteId, "Somente o solicitante pode editar a GMUD.");
         ExigirStatus("editar", StatusGmud.Rascunho, StatusGmud.Aprovada);
@@ -228,6 +233,7 @@ public class Gmud
             AplicarDados(dados);
             RegistrarHistorico(usuarioId, PapelGmud.Solicitante, AcaoGmud.Editada, Status, null);
             RegistrarHistoricoAtribuicoes(usuarioId, atribuicoes, Status);
+            RegistrarDepartamentosImpactados(usuarioId, departamentosImpactados, Status);
             return;
         }
 
@@ -247,6 +253,33 @@ public class Gmud
         MudarStatus(usuarioId, PapelGmud.Solicitante, StatusGmud.EmValidacao, AcaoGmud.AlteradaAposAprovacao,
             "Alterada após a aprovação; os validadores precisam validar de novo.");
         RegistrarHistoricoAtribuicoes(usuarioId, comentarioAtribuicoes, statusAnterior);
+        RegistrarDepartamentosImpactados(usuarioId, departamentosImpactados, statusAnterior);
+    }
+
+    private void RegistrarDepartamentosImpactados(Guid ator, IReadOnlyList<Departamento>? departamentos, StatusGmud? anterior)
+    {
+        if (departamentos is null)
+            return;
+
+        var removidos = DepartamentosImpactados.ExceptBy(departamentos.Select(item => item.Id), item => item.Id)
+            .OrderBy(item => item.Nome).ToArray();
+        var adicionados = departamentos.ExceptBy(DepartamentosImpactados.Select(item => item.Id), item => item.Id)
+            .OrderBy(item => item.Nome).ToArray();
+        if (removidos.Length == 0 && adicionados.Length == 0)
+            return;
+
+        foreach (var item in removidos)
+            DepartamentosImpactados.Remove(item);
+        foreach (var item in adicionados)
+            DepartamentosImpactados.Add(item);
+
+        var alteracoes = new List<string>();
+        if (adicionados.Length > 0)
+            alteracoes.Add($"Adicionados: {string.Join(", ", adicionados.Select(item => item.Nome))}");
+        if (removidos.Length > 0)
+            alteracoes.Add($"Removidos: {string.Join(", ", removidos.Select(item => item.Nome))}");
+        RegistrarHistorico(ator, PapelGmud.Solicitante, AcaoGmud.DepartamentosImpactadosAlterados, anterior,
+            string.Join("\n", alteracoes));
     }
 
     /// <summary>
