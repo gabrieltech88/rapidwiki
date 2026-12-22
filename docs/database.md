@@ -191,6 +191,12 @@ mantêm o arquivo protegido contra exclusão enquanto fizer parte de um snapshot
 e o download continua sujeito às permissões do arquivo. A exclusão definitiva
 do conteúdo remove seus snapshots e libera as referências aos anexos.
 
+## Migração histórica para v1.3.0
+
+A migration complementar preenche a V1 de procedimentos legados publicados
+e registra a criação original dos procedimentos com o contexto disponível.
+Veja [regras, consultas e rollback](migration-v1.3.0.md).
+
 ## Atividades de procedimentos e mapas mentais
 
 A migration `20261219163114_AddAtividadesConteudo` cria `AtividadesConteudo`

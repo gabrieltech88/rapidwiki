@@ -8,7 +8,11 @@ namespace RapidWiki.Application.Versoes;
 
 public enum TipoPublicacao { Procedimento, MapaMental }
 
-public sealed record ResumoVersao(long Numero, DateTime PublicadoEm, Guid PublicadorId, string Publicador);
+public sealed record ResumoVersao(long Numero, DateTime? PublicadoEm, Guid? PublicadorId, string? Publicador,
+    DateTime? CapturadoEm)
+{
+    public bool Legado => CapturadoEm.HasValue;
+}
 public sealed record DetalheVersao(ResumoVersao Publicacao, string Titulo, string Descricao, Guid AutorId,
     string Autor, IReadOnlyCollection<DepartamentoDaVersao> Departamentos, int NivelMinimo,
     int NivelRestricao, Guid? RestritoPorId, AprovacaoDaVersao? Aprovacao, string Conteudo,

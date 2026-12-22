@@ -402,6 +402,9 @@ Conteúdo de avisos fora do escopo retorna `404`. Ações reservadas para determ
 `GET /app/v1/procedimento/{id}/versoes` e `GET /app/v1/mapamental/{id}/versoes`
 retornam até 20 versões visíveis em ordem decrescente, com número, data UTC e
 publicador. Use `antesDe` com o último número recebido para avançar.
+Versões capturadas na migração retornam `legado: true` e `capturadoEm` em UTC,
+com `publicadoEm`, `publicadorId` e `publicador` nulos. Nas publicações
+regulares, `legado` é falso e `capturadoEm` é nulo.
 
 Acrescente `/{numero}` para consultar título, descrição, autor, departamentos,
 visibilidade, aprovações e conteúdo da publicação. O detalhe de procedimento
@@ -422,7 +425,10 @@ já existe publicação numerada. O rascunho inicial de procedimento usa o
 identificador do próprio procedimento como `revisaoId`. `metadados` informa,
 conforme a ação, os campos editados, as quantidades de departamentos adicionados
 e removidos, os níveis de visibilidade ou os dados da decisão de aprovação.
-O parecer permanece na API de aprovação.
+O parecer permanece na API de aprovação. A criação importada mantém o
+autor e o horário originais, traz `legado: true` e usa os departamentos da
+migração para controle de acesso. A criação legada aparece após os eventos
+registrados pelo fluxo normal.
 
 A API exige permissão de consulta ou de consulta para edição e aplica o
 escopo atual e o escopo registrado no evento. A leitura da publicação inclui os

@@ -21,7 +21,8 @@ internal sealed partial class VersoesPublicadasRepository(RapidWikiDbContext db)
             .ToDictionaryAsync(u => u.Id, u => u.Nome, ct);
         var entrada = db.Add(versao);
         entrada.Property(Autor).CurrentValue = nomes.GetValueOrDefault(versao.AutorId, "Conta removida");
-        entrada.Property(Publicador).CurrentValue = nomes.GetValueOrDefault(versao.PublicadorId, "Conta removida");
+        if (versao.PublicadorId is Guid publicadorId)
+            entrada.Property(Publicador).CurrentValue = nomes.GetValueOrDefault(publicadorId, "Conta removida");
         if (aprovacao is not null)
             entrada.Property(Aprovacao).CurrentValue = JsonSerializer.Serialize(aprovacao);
 
@@ -48,8 +49,8 @@ internal sealed partial class VersoesPublicadasRepository(RapidWikiDbContext db)
         return await Visiveis(db, tipo, acesso, atuais.Where(atual => atual == id))
             .Where(v => antesDe == null || v.Numero < antesDe)
             .OrderByDescending(v => v.Numero).Take(20)
-            .Select(v => new ResumoVersao(v.Numero, DateTime.SpecifyKind(v.PublicadoEm, DateTimeKind.Utc),
-                v.PublicadorId, EF.Property<string>(v, Publicador))).ToListAsync(ct);
+            .Select(v => Resumo(v.Numero, v.PublicadoEm, v.PublicadorId,
+                EF.Property<string?>(v, Publicador), v.CapturadoEm)).ToListAsync(ct);
     }
 
     public async Task<DetalheVersao?> ConsultarAsync(TipoPublicacao tipo, Guid id, ContentAccess acesso,
@@ -58,17 +59,24 @@ internal sealed partial class VersoesPublicadasRepository(RapidWikiDbContext db)
         var atuais = VisiveisAtuais(db, tipo, acesso).Where(atual => atual == id);
         var dados = await Visiveis(db, tipo, acesso, atuais).Where(v => v.Numero == numero)
             .Select(v => new { Versao = v, Autor = EF.Property<string>(v, Autor),
-                Publicador = EF.Property<string>(v, Publicador), Aprovacao = EF.Property<string?>(v, Aprovacao) })
+                Publicador = EF.Property<string?>(v, Publicador), Aprovacao = EF.Property<string?>(v, Aprovacao) })
             .SingleOrDefaultAsync(ct);
         if (dados is null)
             return null;
 
         var v = dados.Versao;
-        return new(new(v.Numero, DateTime.SpecifyKind(v.PublicadoEm, DateTimeKind.Utc), v.PublicadorId, dados.Publicador),
+        return new(Resumo(v.Numero, v.PublicadoEm, v.PublicadorId, dados.Publicador, v.CapturadoEm),
             v.Titulo, v.Descricao, v.AutorId, dados.Autor, v.Departamentos, v.NivelMinimo, v.NivelRestricao,
             v.RestritoPorId, dados.Aprovacao is null ? null : JsonSerializer.Deserialize<AprovacaoDaVersao>(dados.Aprovacao),
             v.Conteudo);
     }
+
+    private static ResumoVersao Resumo(long numero, DateTime? publicadoEm, Guid? publicadorId,
+        string? publicador, DateTime? capturadoEm) =>
+        new(numero, EmUtc(publicadoEm), publicadorId, publicador, EmUtc(capturadoEm));
+
+    private static DateTime? EmUtc(DateTime? data) =>
+        data is DateTime valor ? DateTime.SpecifyKind(valor, DateTimeKind.Utc) : null;
 
     internal static IQueryable<Guid> VisiveisAtuais(RapidWikiDbContext db, TipoPublicacao tipo, ContentAccess acesso) =>
         tipo == TipoPublicacao.Procedimento

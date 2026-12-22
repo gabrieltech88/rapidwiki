@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using MySqlConnector;
 using RapidWiki.Domain.Entities;
 using RapidWiki.Infrastructure.Persistence;
@@ -35,7 +37,9 @@ public sealed class GmudMySqlFixture : IAsyncLifetime
     public void Configurar(DbContextOptionsBuilder options) =>
         options.UseMySql(_conexaoTeste!, _versaoMySql!);
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync() => InicializarAsync();
+
+    public async Task InicializarAsync(string? migration = null)
     {
         var conexao = Environment.GetEnvironmentVariable(Configuracao);
         if (string.IsNullOrWhiteSpace(conexao))
@@ -62,7 +66,7 @@ public sealed class GmudMySqlFixture : IAsyncLifetime
         _conexaoTeste = builder.ConnectionString;
 
         await using var db = AbrirContexto();
-        await db.Database.MigrateAsync();
+        await db.GetService<IMigrator>().MigrateAsync(migration);
 
         var gerente = new Usuario(Gerente, "Gerente de teste");
         gerente.DefinirGerente(true);

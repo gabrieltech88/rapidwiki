@@ -1,7 +1,13 @@
 import { api } from "@/api/api";
 import type { MindMapDocument } from "@/types/MindMap";
 
-export type VersionSummary = { numero: number; publicadoEm: string; publicador: string };
+export type VersionSummary = {
+    numero: number;
+    publicadoEm: string | null;
+    publicador: string | null;
+    capturadoEm: string | null;
+    legado: boolean;
+};
 export type PublishedVersion = {
     publicacao: VersionSummary;
     titulo: string;

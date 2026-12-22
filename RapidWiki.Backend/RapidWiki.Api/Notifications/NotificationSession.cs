@@ -59,10 +59,11 @@ internal sealed record NotificationSession(Guid Id, DateTimeOffset ExpiresAt)
                 if (context.Principal is not null && FromProperties(context.Properties) is { } session)
                     context.HttpContext.Features.Set(session);
             };
-            options.Events.OnSigningIn = context =>
+            var signIn = options.Events.OnSigningIn;
+            options.Events.OnSigningIn = async context =>
             {
+                await signIn(context);
                 context.Properties.Items.TryAdd(Property, Guid.NewGuid().ToString());
-                return Task.CompletedTask;
             };
             options.Events.OnSigningOut = async context =>
             {

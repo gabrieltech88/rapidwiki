@@ -16,7 +16,7 @@ public partial class RapidWikiDbContext
             versao.HasOne<Procedimento>().WithMany().HasForeignKey(v => v.ProcedimentoId).OnDelete(DeleteBehavior.Cascade);
             versao.HasOne<MapaMental>().WithMany().HasForeignKey(v => v.MapaMentalId).OnDelete(DeleteBehavior.Cascade);
             versao.Property<string>(VersoesPublicadasRepository.Autor).IsRequired();
-            versao.Property<string>(VersoesPublicadasRepository.Publicador).IsRequired();
+            versao.Property<string>(VersoesPublicadasRepository.Publicador).IsRequired(false);
             versao.Property<string>(VersoesPublicadasRepository.Aprovacao).IsRequired(false);
             versao.OwnsMany(v => v.Departamentos, departamento =>
             {

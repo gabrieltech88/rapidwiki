@@ -55,6 +55,7 @@ public sealed class AtividadeConteudo
     public string Ator { get; private set; } = null!;
     public DateTime OcorridoEm { get; private set; }
     public AcaoAtividade Acao { get; private set; }
+    public bool Legado { get; private set; }
     public bool ExigeEdicao { get; private set; }
     public string? Metadados { get; private set; }
     public IReadOnlyCollection<DepartamentoDaAtividade> Departamentos { get; private set; } = new List<DepartamentoDaAtividade>();

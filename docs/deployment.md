@@ -71,6 +71,8 @@ Use `journalctl -u rapidwiki.service` para investigar falhas de gravação. A AP
 
 ## Atualização e rollback
 
+Para a atualização v1.2.1 → v1.3.0, siga o [roteiro de migração e rollback](migration-v1.3.0.md).
+
 O repositório documenta a geração dos artefatos. A instalação no servidor, os passos associados ao `rapidwiki.service` e o rollback dependem de confirmação com o responsável pela operação. Antes de uma atualização autorizada, confirme a versão, os artefatos dos dois projetos e o impacto de migrations no MySQL. Um retorno dos binários à versão anterior não reverte automaticamente as migrations aplicadas no início da execução.
 
 Pendências de confirmação operacional

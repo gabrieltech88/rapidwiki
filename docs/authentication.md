@@ -28,7 +28,9 @@ sequenceDiagram
 
 No login e na restauração da sessão, o serviço valida os campos de `GET /auth/me` antes de repassar o perfil ao contexto. O mapeamento usa `nome` como `name` e `deveAlterarSenha` como `mustChangePassword`. Durante a restauração, a guarda exibe a tela de carregamento. Uma resposta 401 direciona ao login quando a rota exige sessão. Falhas de rede, respostas temporárias e corpos inválidos permitem tentar verificar a sessão novamente na mesma rota.
 
-A central de notificações associa um identificador à sessão do cookie. O logout revoga esse identificador no banco. Antes de enviar um sinal, o hub verifica a validade do ticket e a revogação, além da conta, do selo de segurança, das permissões vigentes e do acesso ao recurso. Sessões emitidas antes dessa versão recebem o identificador na próxima validação do cookie. As consultas e reconexões automáticas da central preservam a expiração do ticket. [Central de notificações](permissions.md#central-de-notificações)
+A partir da v1.3.0, o ticket recebe um marcador de versão no login. A API rejeita tickets anteriores, e as contas voltam a entrar com as credenciais existentes. O Security Stamp permanece associado à conta e às aprovações vigentes de revisão. O marcador é fixo durante a versão, inclusive após reinicializações. [Migração v1.3.0](migration-v1.3.0.md)
+
+A central de notificações associa um identificador à sessão do cookie. O logout revoga esse identificador no banco. Antes de enviar um sinal, o hub verifica a validade do ticket e a revogação, além da conta, do selo de segurança, das permissões vigentes e do acesso ao recurso. Tickets válidos sem identificador de notificação recebem um na próxima validação. As consultas e reconexões automáticas da central preservam a expiração do ticket. [Central de notificações](permissions.md#central-de-notificações)
 
 ## Acesso a conteúdos
 

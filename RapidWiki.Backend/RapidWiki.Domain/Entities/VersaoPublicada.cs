@@ -42,8 +42,9 @@ public sealed class VersaoPublicada
     public string Descricao { get; private set; } = null!;
     public string Conteudo { get; private set; } = null!;
     public Guid AutorId { get; private set; }
-    public Guid PublicadorId { get; private set; }
-    public DateTime PublicadoEm { get; private set; }
+    public Guid? PublicadorId { get; private set; }
+    public DateTime? PublicadoEm { get; private set; }
+    public DateTime? CapturadoEm { get; private set; }
     public int NivelMinimo { get; private set; }
     public int NivelRestricao { get; private set; }
     public Guid? RestritoPorId { get; private set; }

@@ -12,7 +12,7 @@ public sealed record MetadadosAtividade(string[]? Campos = null, int? Departamen
     Guid? AprovacaoId = null, bool? Automatica = null, int? DepartamentosAprovados = null);
 
 public sealed record ItemAtividade(long Id, Guid AtorId, string Ator, DateTime OcorridoEm, string Acao,
-    Guid? RevisaoId, long Versao, long? NumeroPublicacao, MetadadosAtividade? Metadados);
+    Guid? RevisaoId, long Versao, long? NumeroPublicacao, MetadadosAtividade? Metadados, bool Legado);
 
 public sealed record PaginaAtividades(IReadOnlyList<ItemAtividade> Itens, long? ProximoAntesDe);
 
