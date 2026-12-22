@@ -85,9 +85,6 @@ namespace RapidWiki.Infrastructure.Persistence.Migrations
                     SELECT 1 FROM AtividadesConteudoDepartamentos ad
                     WHERE ad.AtividadeId = a.Id AND ad.DepartamentoId = pd.DepartamentosId);
                 """);
-
-            // O Identity já revalida o selo em cada requisição. O seed não precisa rotacioná-lo.
-            migrationBuilder.Sql("UPDATE AspNetUsers SET SecurityStamp = HEX(RANDOM_BYTES(20));");
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)

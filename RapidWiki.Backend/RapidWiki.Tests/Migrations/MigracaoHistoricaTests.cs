@@ -1,11 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using RapidWiki.Application.Atividades;
 using RapidWiki.Application.Versoes;
 using RapidWiki.Domain.Entities;
@@ -73,7 +75,13 @@ public sealed class MigracaoHistoricaTests : IAsyncLifetime
                 db.Database.GetConnectionString()!, pasta.FullName, EmailAdmin);
             using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
                 { BaseAddress = new Uri(app.Urls.Single()) };
+            // Emite um ticket do Identity com o formato anterior à v1.3 na mesma API de teste.
+            var cookieOptions = app.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+                .Get(IdentityConstants.ApplicationScheme);
+            var emitirTicketAtual = cookieOptions.Events.OnSigningIn;
+            cookieOptions.Events.OnSigningIn = _ => Task.CompletedTask;
             var cookieAntigo = await Entrar(http, EmailLeitor, "User");
+            cookieOptions.Events.OnSigningIn = emitirTicketAtual;
 
             await db.Database.MigrateAsync();
             await using (var scope = app.Services.CreateAsyncScope())
@@ -90,7 +98,7 @@ public sealed class MigracaoHistoricaTests : IAsyncLifetime
                 Assert.Equal(antes.Id, depois.Id);
                 Assert.Equal(antes.PasswordHash, depois.PasswordHash);
                 Assert.Equal(antes.EmailConfirmed, depois.EmailConfirmed);
-                Assert.NotEqual(antes.SecurityStamp, depois.SecurityStamp);
+                Assert.Equal(antes.SecurityStamp, depois.SecurityStamp);
                 var depto = email == EmailExterno ? outroDepartamento : departamento;
                 Assert.Equal(depto.Id, await db.Usuarios.AsNoTracking().Where(u => u.Id == depois.Id)
                     .SelectMany(u => u.Departamentos).Select(d => d.Id).SingleAsync());
@@ -231,6 +239,12 @@ public sealed class MigracaoHistoricaTests : IAsyncLifetime
         await InserirProcedimento(db, legado, autor, departamento.Id, 1, "Conteúdo legado");
         await db.GetService<IMigrator>().MigrateAsync(DevAnterior);
         await InserirProcedimentoModerno();
+        var repo = new ProcedimentoAprovacaoRepository(db);
+        var gestor = Assert.Single(await repo.GestoresAsync([departamento.Id], default));
+        var submissao = new ProcedimentoAprovacao(moderno, 1, autor, publicadoEm);
+        submissao.Aprovar([departamento.Id], gestor.UsuarioId, gestor.RoleId, gestor.Selo, false, publicadoEm);
+        repo.Adicionar(submissao);
+        await db.SaveChangesAsync();
 
         await db.Database.MigrateAsync();
         await db.Database.MigrateAsync();
@@ -249,6 +263,10 @@ public sealed class MigracaoHistoricaTests : IAsyncLifetime
         var atividades = await db.Set<AtividadeConteudo>().AsNoTracking().ToListAsync();
         Assert.False(Assert.Single(atividades, a => a.ProcedimentoId == moderno).Legado);
         Assert.True(Assert.Single(atividades, a => a.ProcedimentoId == legado).Legado);
+        db.ChangeTracker.Clear();
+        var decisao = Assert.Single((await repo.ObterAsync(moderno, 1, default))!.Aprovacoes);
+        Assert.Equal(Assert.Single(submissao.Aprovacoes).Id, decisao.Id);
+        Assert.Equal(Assert.Single(await repo.GestoresAsync([departamento.Id], default)).Selo, decisao.Selo);
 
         async Task InserirProcedimentoModerno()
         {

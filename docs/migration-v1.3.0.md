@@ -16,7 +16,7 @@ SMTP desabilitado ou apontando para um coletor local.
 | AddAuditoriaAdministrativa, AddContentAccess, AddProcedureApproval, EncaminhamentoRevisaoProcedimento | Introduzem controles de edição, visibilidade e aprovação. A leitura dos publicados legados mantém o acesso departamental. A edição usa as novas regras. |
 | AddMuralAvisos, AddCienciaAvisos, AddCategoriaAvisoAutomatico | Preparam mural, solicitações de ciência e categoria automática para publicações futuras. |
 | AddVersoesPublicadas, AddAtividadesConteudo | Criam snapshots, vínculos e histórico. |
-| 20261222124112_MigracaoHistoricaV130 | Captura V1 de publicados com contador zero e sem versões, registra a criação original quando o evento está ausente e rotaciona o Security Stamp uma vez. |
+| 20261222124112_MigracaoHistoricaV130 | Captura V1 de publicados com contador zero e sem versões, registra a criação original quando o evento está ausente. |
 
 A V1 legada copia conteúdo, autoria, visibilidade e departamentos vigentes.
 Guarda a data UTC da captura. Data original de publicação, publicador e
@@ -29,6 +29,11 @@ refletem os dados disponíveis na migração e servem ao controle de acesso. A
 revisão e a publicação numerada do evento ficam vazias. O status 0 representa
 rascunho e o 1, publicado. A migração não cria eventos de edição, aprovação ou
 publicação, nem avisos, notificações, e-mails ou solicitações de ciência.
+
+O ticket de autenticação da v1.3.0 exige um marcador gravado no novo login.
+A API rejeita os tickets anteriores. Os selos de segurança das contas e das
+aprovações vigentes são preservados, e um reinício com a mesma configuração
+continua aceitando tickets da v1.3.0 dentro do prazo de validade.
 
 As imagens continuam nas URLs existentes. A leitura depende de acesso ao
 procedimento, rascunho ou snapshot que referencia a imagem. Os links de
@@ -125,7 +130,8 @@ uma execução concluída.
    ausentes e pode criar uma conta inicial se o e-mail configurado não existir.
 4. Inicie a API com o acesso externo bloqueado. Verifique login novo, rejeição
    de cookie anterior, leitura departamental, V1, imagens e GMUD. Repita a
-   inicialização controlada e confirme que a sessão nova continua válida.
+   inicialização controlada com o mesmo caminho da aplicação e as mesmas
+   chaves de proteção de dados. Confirme que a sessão nova continua válida.
    No ensaio isolado, publique uma V2 e conclua a avaliação de uma GMUD
    legada. Libere API e SPA juntas quando as verificações forem aprovadas.
 
@@ -162,9 +168,10 @@ os dados e o estado das sessões de antes da migração.
 ## Critérios pós-migração
 
 Repita o inventário e compare IDs, autoria, grupos, vínculos, hashes de senha,
-estados, catálogos, histórico, passos e comunicações. Os selos de segurança
-devem ter mudado. Confirme Gestor sem membros em bancos vindos da v1.2.1.
-Em bancos mistos, compare papéis e snapshots existentes antes da atualização.
+estados, catálogos, histórico, passos e comunicações. Confira a preservação
+dos selos de segurança e das aprovações em andamento. Confirme Gestor sem
+membros em bancos vindos da v1.2.1. Em bancos mistos, compare papéis e
+snapshots existentes antes da atualização.
 
 Na origem v1.2.1, rode as consultas abaixo antes dos testes que criam
 atividade. As três primeiras verificam anomalias e devem retornar zero

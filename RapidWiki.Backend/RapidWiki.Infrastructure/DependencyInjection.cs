@@ -7,6 +7,7 @@ using RapidWiki.Application.Communication;
 using RapidWiki.Application.ProcedimentoAprovacoes;
 using MailKit.Security;
 using RapidWiki.Infrastructure.Communication;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using RapidWiki.Application.PasswordRecovery;
 using RapidWiki.Infrastructure.Services.Email;
@@ -76,6 +77,28 @@ public static class DependencyInjection
             //options.Cookie.SameSite = SameSiteMode.None;
 
             options.ExpireTimeSpan = TimeSpan.FromHours(3);
+
+            // Exige novo login na v1.3 sem alterar selos usados nas aprovações de procedimentos.
+            const string versaoDoTicket = ".rapidwiki.session-version";
+            const string versaoAtual = "1.3";
+            options.Events.OnSigningIn = context =>
+            {
+                context.Properties.Items[versaoDoTicket] = versaoAtual;
+                return Task.CompletedTask;
+            };
+
+            var validarIdentity = options.Events.OnValidatePrincipal;
+            options.Events.OnValidatePrincipal = async context =>
+            {
+                if (context.Properties.Items.TryGetValue(versaoDoTicket, out var versao) && versao == versaoAtual)
+                {
+                    await validarIdentity(context);
+                    return;
+                }
+
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+            };
         });
 
         services.AddScoped<IIdentityService, IdentityService>();
@@ -88,7 +111,7 @@ public static class DependencyInjection
         services.AddScoped<IGmudPdfService, GmudPdfService>();
         services.AddScoped<IMapaMentalExportService, MindMapExportService>();
         services.AddRoleAccess();
-        services.AddScoped<IAuthService, AuthenticationService>();
+        services.AddScoped<IAuthService, Services.AuthenticationService>();
         services.AddScoped<IArquivoStorageService, ArquivoStorageService>();
 
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();

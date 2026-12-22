@@ -16,6 +16,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RapidWiki.Api.Authentication;
+using RapidWiki.Api.Notifications;
 using RapidWiki.Api.Collaboration;
 using RapidWiki.Api.Controllers;
 using RapidWiki.Api.ExceptionHandlers;
@@ -265,6 +266,10 @@ public sealed class ContentAccessTests(GmudMySqlFixture mysql) : IClassFixture<G
                 options.DefaultChallengeScheme = "ContentTests";
                 options.DefaultForbidScheme = "ContentTests";
             }).AddScheme<AuthenticationSchemeOptions, TestAuthentication>("ContentTests", null);
+        }
+        else
+        {
+            NotificationSession.Register(builder.Services);
         }
         builder.Services.AddPermissionPolicies();
         builder.Services.AddScoped<ICurrentUser, CurrentUser>();
