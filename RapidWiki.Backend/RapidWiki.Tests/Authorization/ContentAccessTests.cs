@@ -242,7 +242,8 @@ public sealed class ContentAccessTests(GmudMySqlFixture mysql) : IClassFixture<G
         return perfil;
     }
 
-    internal static async Task<WebApplication> IniciarApiAsync(string conexao, string pasta)
+    internal static async Task<WebApplication> IniciarApiAsync(string conexao, string pasta,
+        string? emailAdmin = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Development });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -251,15 +252,20 @@ public sealed class ContentAccessTests(GmudMySqlFixture mysql) : IClassFixture<G
             ["ConnectionStrings:DefaultConnection"] = conexao,
             ["Storage:ImagesPath"] = Path.Combine(pasta, "images"),
             ["Storage:FilesPath"] = Path.Combine(pasta, "files"),
+            ["Seed:AdminName"] = "Admin de teste",
+            ["Seed:AdminEmail"] = emailAdmin,
         });
         builder.Services.AddInfrastructure(builder.Configuration);
         builder.Services.RemoveAll<IHostedService>();
-        builder.Services.AddAuthentication(options =>
+        if (emailAdmin is null)
         {
-            options.DefaultAuthenticateScheme = "ContentTests";
-            options.DefaultChallengeScheme = "ContentTests";
-            options.DefaultForbidScheme = "ContentTests";
-        }).AddScheme<AuthenticationSchemeOptions, TestAuthentication>("ContentTests", null);
+            builder.Services.AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = "ContentTests";
+                options.DefaultChallengeScheme = "ContentTests";
+                options.DefaultForbidScheme = "ContentTests";
+            }).AddScheme<AuthenticationSchemeOptions, TestAuthentication>("ContentTests", null);
+        }
         builder.Services.AddPermissionPolicies();
         builder.Services.AddScoped<ICurrentUser, CurrentUser>();
         builder.Services.AddAutoMapper(_ => { }, typeof(CreateProcedimentoHandler).Assembly);

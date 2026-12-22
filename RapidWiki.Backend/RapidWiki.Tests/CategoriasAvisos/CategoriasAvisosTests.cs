@@ -48,12 +48,12 @@ public sealed class CategoriasAvisosTests(GmudMySqlFixture banco) : IClassFixtur
     {
         var usuarios = await PrepararMigracaoEUsuariosAsync();
         await using var app = await IniciarApiAsync();
-        using var admin = Cliente(app, usuarios.Admin);
-        using var anonimo = Cliente(app);
-        using var gestor = Cliente(app, usuarios.GestorPersonalizado);
-        using var leitor = Cliente(app, usuarios.Leitor);
-        using var contaInativa = Cliente(app, usuarios.AdminInativo);
-        using var stampAntigo = Cliente(app, usuarios.Admin, "stamp-antigo");
+        using var admin = await ClienteAsync(app, usuarios.Admin);
+        using var anonimo = await ClienteAsync(app);
+        using var gestor = await ClienteAsync(app, usuarios.GestorPersonalizado);
+        using var leitor = await ClienteAsync(app, usuarios.Leitor);
+        using var contaInativa = await ClienteAsync(app, usuarios.AdminInativo);
+        using var stampAntigo = await ClienteAsync(app, usuarios.Admin, Stamp);
 
         var iniciais = (await admin.GetFromJsonAsync<CategoriaAvisoDto[]>(Rota))!;
         Assert.Equal(new[] { "Comunicado geral", "Documentação", "Manutenção" },
@@ -206,12 +206,18 @@ public sealed class CategoriasAvisosTests(GmudMySqlFixture banco) : IClassFixtur
         return app;
     }
 
-    private static HttpClient Cliente(WebApplication app, Guid? usuario = null, string stamp = Stamp)
+    private async Task<HttpClient> ClienteAsync(WebApplication app, Guid? usuario = null, string? stamp = null)
     {
         var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             { BaseAddress = new Uri(app.Urls.Single()) };
         if (usuario is null)
             return client;
+
+        if (stamp is null)
+        {
+            await using var db = banco.AbrirContexto();
+            stamp = await db.Users.Where(u => u.Id == usuario).Select(u => u.SecurityStamp!).SingleAsync();
+        }
 
         var scheme = IdentityConstants.ApplicationScheme;
         var options = app.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(scheme);

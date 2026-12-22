@@ -4,10 +4,19 @@ import { ContentActivities, ContentSectionNav } from "@/components/ContentActivi
 import { Button } from "@/design-system/Controls";
 import { Callout } from "@/design-system/Feedback";
 import { useMindMapQuery } from "@/hooks/useMindMapQuery";
-import { getPublishedVersion, listPublishedVersions, type PublishedVersion } from "@/services/publishedVersionService";
+import { getPublishedVersion, listPublishedVersions, type PublishedVersion, type VersionSummary } from "@/services/publishedVersionService";
 import styles from "./PublishedVersions.module.css";
 
 const formatDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+function versionMetadata(version: VersionSummary) {
+    if (version.legado && version.capturadoEm) {
+        return `Versão legada · Capturada em ${formatDate.format(new Date(version.capturadoEm))} · Data e responsável pela publicação desconhecidos`;
+    }
+
+    return [version.publicadoEm && formatDate.format(new Date(version.publicadoEm)), version.publicador]
+        .filter(Boolean).join(" · ");
+}
 
 export function PublishedVersionTabs({ children, path, renderVersion }: {
     children: ReactNode;
@@ -43,8 +52,7 @@ function VersionList({ path, renderVersion }: { path: string; renderVersion: (ve
                 detail.data && <>
                     <h2>{detail.data.titulo}</h2>
                     {detail.data.descricao && <p>{detail.data.descricao}</p>}
-                    <p>Versão {selected} · {formatDate.format(new Date(detail.data.publicacao.publicadoEm))}
-                        {" · "}{detail.data.publicacao.publicador} · Somente leitura</p>
+                    <p>Versão {selected} · {versionMetadata(detail.data.publicacao)} · Somente leitura</p>
                     {renderVersion(detail.data)}
                 </>}
         </section>;
@@ -56,7 +64,7 @@ function VersionList({ path, renderVersion }: { path: string; renderVersion: (ve
             items.length === 0 ? <p>Nenhuma versão nesta página.</p> :
                 <ul className={styles.list}>{items.map(item => <li key={item.numero}>
                     <Button variant="ghost" onClick={() => setSelected(item.numero)}>Versão {item.numero}</Button>
-                    <span>{formatDate.format(new Date(item.publicadoEm))} · {item.publicador}</span>
+                    <span>{versionMetadata(item)}</span>
                 </li>)}</ul>}
         <div className={styles.navigation}>
             {pages.length > 0 && <Button variant="ghost" onClick={() => setPages(pages.slice(0, -1))}>Página anterior</Button>}

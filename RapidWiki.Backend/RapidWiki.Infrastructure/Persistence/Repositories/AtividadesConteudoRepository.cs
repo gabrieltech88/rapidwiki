@@ -57,14 +57,23 @@ internal sealed class AtividadesConteudoRepository(RapidWikiDbContext db) : IAti
                 a.Departamentos.Any(d => departamentos.Contains(d.DepartamentoId)));
         }
 
-        var registros = await atividades.Where(a => antesDe == null || a.Id < antesDe)
-            .OrderByDescending(a => a.Id).Take(tamanhoPagina + 1)
+        if (antesDe.HasValue)
+        {
+            var cursorLegado = atividades.Where(a => a.Id == antesDe && a.Legado);
+            atividades = atividades.Where(a => a.Legado && !cursorLegado.Any() ||
+                a.Id < antesDe && (a.Legado || !cursorLegado.Any()));
+        }
+
+        // A criação legada é registrada depois das atividades já existentes no banco.
+        var registros = await atividades.OrderBy(a => a.Legado)
+            .ThenByDescending(a => a.Id).Take(tamanhoPagina + 1)
             .Select(a => new { a.Id, a.AtorId, a.Ator, a.OcorridoEm, a.Acao, a.RevisaoId, a.Versao,
-                a.NumeroPublicacao, a.Metadados })
+                a.NumeroPublicacao, a.Metadados, a.Legado })
             .ToListAsync(ct);
         var itens = registros.Take(tamanhoPagina).Select(a => new ItemAtividade(a.Id, a.AtorId, a.Ator,
             DateTime.SpecifyKind(a.OcorridoEm, DateTimeKind.Utc), a.Acao.ToString(), a.RevisaoId, a.Versao,
-            a.NumeroPublicacao, a.Metadados is null ? null : JsonSerializer.Deserialize<MetadadosAtividade>(a.Metadados)))
+            a.NumeroPublicacao, a.Metadados is null ? null : JsonSerializer.Deserialize<MetadadosAtividade>(a.Metadados),
+            a.Legado))
             .ToArray();
         return new(itens, registros.Count > tamanhoPagina ? itens[^1].Id : null);
     }

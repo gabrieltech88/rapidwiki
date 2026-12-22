@@ -379,6 +379,9 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<bool>("ExigeEdicao")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<bool>("Legado")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<Guid?>("MapaMentalId")
                         .HasColumnType("char(36)");
 
@@ -1726,6 +1729,9 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<Guid>("AutorId")
                         .HasColumnType("char(36)");
 
+                    b.Property<DateTime?>("CapturadoEm")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("Conteudo")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -1751,7 +1757,6 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasColumnType("longtext");
 
                     b.Property<string>("NomePublicador")
-                        .IsRequired()
                         .HasColumnType("longtext");
 
                     b.Property<long>("Numero")
@@ -1760,10 +1765,10 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Property<Guid?>("ProcedimentoId")
                         .HasColumnType("char(36)");
 
-                    b.Property<DateTime>("PublicadoEm")
+                    b.Property<DateTime?>("PublicadoEm")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<Guid>("PublicadorId")
+                    b.Property<Guid?>("PublicadorId")
                         .HasColumnType("char(36)");
 
                     b.Property<Guid?>("RestritoPorId")

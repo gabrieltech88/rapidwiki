@@ -169,7 +169,8 @@ O retorno ao mural recupera a seção, os filtros e a página de origem. O formu
 A aba **Versões** das páginas de procedimento e mapa mental apresenta número,
 data e publicador. Ao abrir uma versão, a tela usa os mesmos leitores estáticos
 da publicação atual. A navegação usa `aba=versoes` e preserva os parâmetros
-de origem da página.
+de origem da página. A interface indica a V1 legada, a data de captura e a
+ausência da data e do responsável pela publicação original.
 
 ### Atividades
 

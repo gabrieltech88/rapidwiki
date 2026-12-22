@@ -9,6 +9,7 @@ export type ContentActivity = {
     ator: string;
     ocorridoEm: string;
     acao: ActivityAction;
+    legado: boolean;
     revisaoId: string | null;
     versao: number;
     numeroPublicacao: number | null;

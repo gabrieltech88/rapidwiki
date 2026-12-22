@@ -58,6 +58,7 @@ export function ContentActivities({ path }: { path: string }) {
                             ? ` · Versão publicada ${activity.numeroPublicacao}`
                             : activity.revisaoId && activity.versao > 0 && ` · Versão do conteúdo ${activity.versao}`}
                     </div>
+                    {activity.legado && <div>Registro legado · Acesso baseado nos departamentos no momento da migração</div>}
                     {detail && <div>{detail}</div>}
                 </li>;
             })}</ol> : <p>Nenhuma atividade disponível.</p>}
