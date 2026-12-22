@@ -10,6 +10,7 @@ public record GmudListItemDto
     public string? Codigo { get; init; }
     required public string Titulo { get; init; }
     required public TipoGmud Tipo { get; init; }
+    public string TipoNome { get; init; } = string.Empty;
     required public PrioridadeGmud Prioridade { get; init; }
     required public StatusGmud Status { get; init; }
     required public NivelRisco Risco { get; init; }
@@ -27,6 +28,8 @@ public record GmudListItemDto
 
 public record GmudDetalheDto
 {
+    public string TipoNome { get; init; } = string.Empty;
+    public IReadOnlyList<GmudDepartamentoDto> DepartamentosImpactados { get; init; } = [];
     required public Guid Id { get; init; }
     public string? Codigo { get; init; }
     required public string Titulo { get; init; }
@@ -39,6 +42,9 @@ public record GmudDetalheDto
     required public string Justificativa { get; init; }
     required public IReadOnlyList<string> ProtocolosIxc { get; init; }
     required public IReadOnlyList<string> AmbientesAfetados { get; init; }
+    public IReadOnlyList<GmudEnvironmentDto> AmbientesSelecionados { get; init; } = [];
+    public Guid? ImpactoOpcaoId { get; init; }
+    public string? ImpactoOpcaoNome { get; init; }
     required public IReadOnlyList<string> Documentacoes { get; init; }
 
     required public bool HaveraIndisponibilidade { get; init; }
@@ -62,6 +68,7 @@ public record GmudDetalheDto
 
     public UsuarioResumoDto? ResponsavelTecnico { get; init; }
     required public IReadOnlyList<UsuarioResumoDto> Executores { get; init; }
+    required public IReadOnlyList<UsuarioResumoDto> GestoresEnvolvidos { get; init; }
     required public string RecursosNecessarios { get; init; }
 
     public UsuarioResumoDto? Aprovador { get; init; }
@@ -110,6 +117,8 @@ public record GmudPassoDto(
     int Ordem,
     string Descricao,
     string Responsavel,
+    Guid? ResponsavelUsuarioId,
+    UsuarioResumoDto? ResponsavelUsuario,
     StatusPassoGmud Status,
     DateTime? ExecutadoEm,
     UsuarioResumoDto? ExecutadoPor);
@@ -136,11 +145,12 @@ public record GmudHistoricoDto(
     DateTime Data,
     UsuarioResumoDto Usuario);
 
-/// <param name="Gestor">Perfil Editor ou Admin: pode ser apontado como validador.</param>
+/// <param name="Gestor">Tem permissão efetiva para validar GMUDs.</param>
+/// <param name="NivelGestor">Possui uma role de nível Gestor e pode acompanhar uma GMUD sem receber direitos operacionais.</param>
 /// <summary>
 /// Usuário ativo oferecido no formulário. E-mail e telefone preenchem o contato da comunicação.
 /// </summary>
-public record UsuarioGmudDto(Guid Id, string Nome, bool Gestor, string Email, string? Telefone);
+public record UsuarioGmudDto(Guid Id, string Nome, bool Gestor, string Email, string? Telefone, bool NivelGestor);
 
 public record GmudReferenciaDto(Guid Id, string? Codigo, string Titulo, StatusGmud Status);
 

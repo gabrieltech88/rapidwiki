@@ -1,0 +1,135 @@
+.trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--rw-space-2);
+    text-align: start;
+
+    > svg {
+        flex: none;
+        color: var(--rw-text-muted);
+    }
+}
+
+.value {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.multipleValue {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--rw-space-1);
+    white-space: normal;
+}
+
+.chip {
+    border-radius: var(--rw-radius-control);
+    padding: .1rem var(--rw-space-2);
+    background: var(--rw-surface-subtle);
+    overflow-wrap: anywhere;
+}
+
+.positioner {
+    z-index: 1010;
+    width: max(var(--anchor-width), 12rem);
+    max-width: var(--available-width);
+}
+
+.popup {
+    overflow: hidden;
+    padding: var(--rw-space-1);
+    border: 1px solid var(--rw-border);
+    border-radius: var(--rw-radius-control);
+    color: var(--rw-text);
+    background: var(--rw-surface);
+    box-shadow: var(--rw-shadow);
+    font-size: var(--rw-font-sm);
+}
+
+.list {
+    max-height: min(19rem, max(0px, calc(var(--available-height) - 1rem)));
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.item {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--rw-space-2);
+    min-height: 2.25rem;
+    padding: var(--rw-space-1) var(--rw-space-2);
+    border-radius: var(--rw-radius-control);
+    cursor: default;
+
+    &[data-highlighted] {
+        background: var(--rw-hover);
+    }
+
+    &[data-disabled] {
+        opacity: .55;
+    }
+}
+
+.option {
+    display: flex;
+    grid-column: 2;
+    gap: var(--rw-space-2);
+    align-items: center;
+    min-width: 0;
+}
+
+.check {
+    grid-column: 1;
+    grid-row: 1;
+    color: var(--rw-link);
+}
+
+.icon {
+    display: inline-flex;
+    flex: none;
+    color: var(--rw-text-muted);
+}
+
+.itemText {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    > small {
+        color: var(--rw-text-muted);
+    }
+}
+
+.empty,
+.groupLabel {
+    margin: 0;
+    padding: var(--rw-space-2);
+    color: var(--rw-text-muted);
+}
+
+.groupLabel {
+    font-weight: 600;
+}
+
+.inputGroup {
+    position: relative;
+}
+
+.comboInput {
+    padding-inline-end: var(--rw-space-10);
+}
+
+.comboTrigger {
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: var(--rw-control);
+    border: 0;
+    background: transparent;
+    color: var(--rw-text-muted);
+}

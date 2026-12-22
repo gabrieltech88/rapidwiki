@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using System.Security.Claims;
 using RapidWiki.Application.Interfaces;
 
@@ -16,6 +17,8 @@ public class CurrentUser : ICurrentUser
         ?? throw new UnauthorizedAccessException(
             "Usuário não autenticado."
         );
+
+    public Guid? IdAutenticado => _httpContextAccessor.HttpContext?.User.Identity?.IsAuthenticated == true ? Id : null;
 
     public Guid Id
     {
@@ -51,8 +54,13 @@ public class CurrentUser : ICurrentUser
         }
     }
 
+    public string? Nivel => User.FindFirstValue(Permissions.LevelClaim);
+
+    public bool HasPermission(string permission) => User.HasClaim(Permissions.Claim, permission);
+
     public bool IsInRole(string role)
     {
-        return User.IsInRole(role);
+        return User.IsInRole(role) ||
+            role == Roles.Editor && User.FindFirstValue(Permissions.LevelClaim) is "editor" or "gestor";
     }
 }

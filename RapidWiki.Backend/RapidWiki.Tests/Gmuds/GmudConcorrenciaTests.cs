@@ -13,6 +13,7 @@ using RapidWiki.Application.RegistrarValidacaoGmud;
 using RapidWiki.Domain.Entities;
 using RapidWiki.Domain.Enums;
 using RapidWiki.Domain.Gmuds;
+using RapidWiki.Infrastructure.Communication;
 using RapidWiki.Infrastructure.Persistence;
 using RapidWiki.Infrastructure.Persistence.Repositories;
 using static RapidWiki.Tests.Gmuds.GmudFixture;
@@ -169,9 +170,12 @@ public sealed class GmudConcorrenciaTests(GmudMySqlFixture banco) : IClassFixtur
         new RegistrarAvaliacaoGmudHandler(new AtorDaSessao(usuario), new GmudRepository(db), new UsuarioRepository(db))
             .Handle(new(id, StatusAvaliacao.SemRessalvas, "Execução avaliada"), CancellationToken.None);
 
-    private static Task<Guid> EnviarAsync(RapidWikiDbContext db, Guid id) =>
-        new EnviarGmudHandler(new AtorDaSessao(Solicitante), new GmudRepository(db))
+    private static Task<Guid> EnviarAsync(RapidWikiDbContext db, Guid id)
+    {
+        var sessao = new AtorDaSessao(Solicitante);
+        return new EnviarGmudHandler(sessao, new GmudRepository(db))
             .Handle(new(id), CancellationToken.None);
+    }
 
     private sealed record AtorDaSessao(Guid Id) : ICurrentUser
     {

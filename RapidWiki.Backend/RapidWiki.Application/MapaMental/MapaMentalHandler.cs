@@ -1,3 +1,7 @@
+using RapidWiki.Application.Atividades;
+using RapidWiki.Application.Avisos;
+using RapidWiki.Domain.Enums;
+using RapidWiki.Application.Versoes;
 using MediatR;
 using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.Interfaces;
@@ -5,7 +9,8 @@ using RapidWiki.Domain.Entities;
 
 namespace RapidWiki.Application.MapasMentais;
 
-public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurrentUser usuario) :
+public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurrentUser usuario, IVersoesPublicadas versoes,
+    IAtividadesConteudo atividades, IAvisoAutomatico avisos) :
     IRequestHandler<CriarMapaMental, MapaMentalEmEdicao>,
     IRequestHandler<ListarMapasMentais, PaginaMapasMentais>,
     IRequestHandler<ConsultarMapaMental, MapaMentalPublicado>,
@@ -17,32 +22,33 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
     IRequestHandler<DescartarRevisaoMapaMental>,
     IRequestHandler<ExcluirMapaMental>
 {
-    private bool Admin => usuario.IsInRole(Roles.Admin);
-    private Guid? UsuarioLimitado => Admin ? null : usuario.Id;
+    private ContentAccess Acesso => ContentAccess.From(usuario);
 
     public async Task<MapaMentalEmEdicao> Handle(CriarMapaMental request, CancellationToken ct)
     {
         ExigirEditor();
         var dados = await ValidarDadosAsync(request.Dados, await EscopoAsync(ct), ct);
         var mapa = new MapaMental(usuario.Id, dados.Titulo, dados.Descricao, dados.Json,
-            dados.Departamentos, DateTime.UtcNow);
+            dados.Departamentos, DateTime.UtcNow) { NivelAutor = Acesso.Nivel };
+        Acesso.AlterarVisibilidade(mapa, request.Dados.NivelMinimo);
         await repositorio.AdicionarAsync(mapa, ct);
+        await atividades.RegistrarAsync(ContextoAtividade.De(mapa, mapa.Rascunho), usuario.Id, AcaoAtividade.Criacao, ct);
         await repositorio.SalvarAsync(ct);
         return await ProjetarEdicaoAsync(mapa, ct);
     }
 
     public Task<PaginaMapasMentais> Handle(ListarMapasMentais request, CancellationToken ct)
     {
-        if (request.Rascunhos) ExigirEditor();
+        if (request.Rascunhos) ExigirConsultaDeRascunho();
         if (request.Page < 1 || request.Page > int.MaxValue / 8 || request.Search?.Length > 200)
             throw MapaMentalException.Invalido("Página ou pesquisa inválida.");
 
-        return repositorio.ListarAsync(request with { Search = request.Search?.Trim() }, UsuarioLimitado, ct);
+        return repositorio.ListarAsync(request with { Search = request.Search?.Trim() }, Acesso, ct);
     }
 
     public async Task<MapaMentalPublicado> Handle(ConsultarMapaMental request, CancellationToken ct)
     {
-        var mapa = await repositorio.ConsultarPublicadoAsync(request.Id, UsuarioLimitado, ct)
+        var mapa = await repositorio.ConsultarPublicadoAsync(request.Id, Acesso, ct)
             ?? throw MapaMentalException.NaoEncontrado();
         return await ProjetarPublicadoAsync(mapa, ct);
     }
@@ -51,6 +57,7 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
     {
         if (request.RevisaoId is { } revisaoId)
         {
+            ExigirConsultaDeRascunho();
             var (editavel, _) = await ObterEditavelAsync(request.Id, ct);
             var revisao = ExigirRevisao(editavel, new VersaoRevisao(revisaoId, request.Versao.GetValueOrDefault()));
             return new(revisao.Titulo, revisao.Descricao, editavel.Autor.Nome,
@@ -58,7 +65,7 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
                 await ProjetarConteudoAsync(revisao.Conteudo, ct));
         }
 
-        var mapa = await repositorio.ConsultarPublicadoAsync(request.Id, UsuarioLimitado, ct)
+        var mapa = await repositorio.ConsultarPublicadoAsync(request.Id, Acesso, ct)
             ?? throw MapaMentalException.NaoEncontrado();
         if (request.Versao is { } versao && mapa.VersaoPublicada != versao)
             throw MapaMentalException.Conflito();
@@ -78,8 +85,12 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
         var (mapa, escopo) = await ObterEditavelAsync(request.Id, ct);
         var alteracao = request.Alteracao;
         var rascunho = ExigirRevisao(mapa, new VersaoRevisao(alteracao.RevisaoId, alteracao.Versao));
-        var dados = await ValidarDadosAsync(alteracao.Dados, escopo, ct, rascunho.Conteudo);
+        var dados = await ValidarDadosAsync(alteracao.Dados, escopo, ct, rascunho);
+        var anteriores = new DadosAntesDaEdicao(rascunho.Titulo, rascunho.Descricao,
+            rascunho.Departamentos.Select(d => d.Id).ToHashSet(), rascunho.Conteudo);
         mapa.AtualizarRascunho(usuario.Id, dados.Titulo, dados.Descricao, dados.Json, dados.Departamentos, DateTime.UtcNow);
+        await anteriores.RegistrarAlteracoesAsync(atividades, ContextoAtividade.De(mapa, rascunho), usuario.Id,
+            dados.Titulo, dados.Descricao, ct, dados.Json);
         await repositorio.SalvarAsync(ct);
         return await ProjetarEdicaoAsync(mapa, ct);
     }
@@ -92,16 +103,27 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
             throw MapaMentalException.Conflito();
 
         mapa.IniciarRevisao(usuario.Id, DateTime.UtcNow);
+        await atividades.RegistrarAsync(ContextoAtividade.De(mapa, mapa.Rascunho), usuario.Id,
+            AcaoAtividade.InicioRevisao, ct);
         await repositorio.SalvarAsync(ct);
         return await ProjetarEdicaoAsync(mapa, ct);
     }
 
     public async Task<MapaMentalEmEdicao> Handle(PublicarMapaMental request, CancellationToken ct)
     {
-        var (mapa, _) = await ObterEditavelAsync(request.Id, ct);
+        var (mapa, escopo) = await ObterEditavelAsync(request.Id, ct);
         var rascunho = ExigirRevisao(mapa, request.Revisao);
-        await ValidarReferenciasAsync(DocumentoMapaMentalJson.Ler(rascunho.Conteudo), ct);
+        var atuais = mapa.VersaoPublicada == 0 ? rascunho.Departamentos : mapa.Departamentos;
+        if (!Acesso.PodeAlterarDepartamentos(escopo, atuais, rascunho.Departamentos.Select(d => d.Id)))
+            throw MapaMentalException.Proibido();
+        var departamentosAnteriores = atuais.Select(d => d.Id).ToHashSet();
+        var jaPublicado = mapa.VersaoPublicada > 0;
         mapa.Publicar(DateTime.UtcNow);
+        var contexto = ContextoAtividade.De(mapa) with { RevisaoId = rascunho.Id };
+        await DadosAntesDaEdicao.RegistrarDepartamentosAsync(atividades, contexto, usuario.Id, departamentosAnteriores, ct);
+        await atividades.RegistrarAsync(contexto, usuario.Id, AcaoAtividade.Publicacao, ct, exigeEdicao: false);
+        await versoes.RegistrarAsync(new(mapa, usuario.Id), ct);
+        await avisos.RegistrarAsync(RecursoAviso.MapaMental, mapa.Id, mapa, Acesso, jaPublicado, ct);
         await repositorio.SalvarAsync(ct);
         return await ProjetarEdicaoAsync(mapa, ct);
     }
@@ -109,11 +131,13 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
     public async Task Handle(DescartarRevisaoMapaMental request, CancellationToken ct)
     {
         var (mapa, _) = await ObterEditavelAsync(request.Id, ct);
-        ExigirRevisao(mapa, request.Revisao);
+        var rascunho = ExigirRevisao(mapa, request.Revisao);
         if (mapa.VersaoPublicada == 0)
             throw MapaMentalException.Conflito();
 
         mapa.DescartarRevisao();
+        await atividades.RegistrarAsync(ContextoAtividade.De(mapa, rascunho), usuario.Id,
+            AcaoAtividade.DescarteRevisao, ct);
         await repositorio.SalvarAsync(ct);
     }
 
@@ -125,35 +149,28 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
         await repositorio.SalvarAsync(ct);
     }
 
+    private void ExigirConsultaDeRascunho()
+    {
+        ExigirEditor();
+        if (!usuario.HasPermission(Permissions.MapasMentais.ConsultarEdicao))
+            throw MapaMentalException.Proibido();
+    }
+
     private void ExigirEditor()
     {
-        if (!Admin && !usuario.IsInRole(Roles.Editor))
+        if (!Acesso.PodeEditar)
             throw MapaMentalException.Proibido();
     }
 
     private async Task<HashSet<Guid>?> EscopoAsync(CancellationToken ct) =>
-        Admin ? null : await repositorio.ObterDepartamentosDoUsuarioAsync(usuario.Id, ct);
+        Acesso.Global ? null : await repositorio.ObterDepartamentosDoUsuarioAsync(usuario.Id, ct);
 
     private async Task<(MapaMental Mapa, HashSet<Guid>? Escopo)> ObterEditavelAsync(Guid id, CancellationToken ct)
     {
         ExigirEditor();
-        var papelAtual = await repositorio.ObterEditorAsync(usuario.Id, ct);
-        if (papelAtual is null || papelAtual.Admin != Admin) throw MapaMentalException.Proibido();
-        var mapa = await repositorio.ConsultarParaEdicaoAsync(id, ct)
+        var mapa = await repositorio.ConsultarParaEdicaoAsync(id, Acesso, rastrear: true, ct)
             ?? throw MapaMentalException.NaoEncontrado();
-        var escopo = await EscopoAsync(ct);
-        if (escopo is null) return (mapa, null);
-
-        // Em publicados, o escopo oficial também protege a existência da revisão.
-        var visiveis = mapa.VersaoPublicada > 0 ? mapa.Departamentos : mapa.Rascunho!.Departamentos;
-        if (!visiveis.Any(departamento => escopo.Contains(departamento.Id)))
-            throw MapaMentalException.NaoEncontrado();
-
-        if (mapa.Departamentos.Any(d => !escopo.Contains(d.Id)) ||
-            mapa.Rascunho?.Departamentos.Any(d => !escopo.Contains(d.Id)) == true)
-            throw MapaMentalException.Proibido();
-
-        return (mapa, escopo);
+        return (mapa, await EscopoAsync(ct));
     }
 
     private static void ExigirVersao(MapaMental mapa, long versao)
@@ -174,7 +191,7 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
     }
 
     private async Task<(string Titulo, string Descricao, string Json, IReadOnlyList<Departamento> Departamentos)>
-        ValidarDadosAsync(DadosMapaMental dados, HashSet<Guid>? escopo, CancellationToken ct, string? anterior = null)
+        ValidarDadosAsync(DadosMapaMental dados, HashSet<Guid>? escopo, CancellationToken ct, MapaMentalRascunho? anterior = null)
     {
         var titulo = dados.Titulo?.Trim();
         var descricao = dados.Descricao?.Trim() ?? string.Empty;
@@ -185,7 +202,7 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
         if (ids is not { Count: >= 1 and <= 32 } || ids.Contains(Guid.Empty) || ids.Distinct().Count() != ids.Count)
             throw MapaMentalException.Invalido("Informe de 1 a 32 departamentos distintos.");
 
-        if (escopo is not null && !escopo.IsSupersetOf(ids))
+        if (!Acesso.PodeAlterarDepartamentos(escopo, anterior?.Departamentos ?? [], ids))
             throw MapaMentalException.Proibido();
 
         var departamentos = await repositorio.ObterDepartamentosAsync(ids, ct);
@@ -196,7 +213,7 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
         await ValidarReferenciasAsync(documento, ct);
 
         if (anterior is not null)
-            documento = await PreservarVinculosOcultosAsync(documento, DocumentoMapaMentalJson.Ler(anterior), ct);
+            documento = await PreservarVinculosOcultosAsync(documento, DocumentoMapaMentalJson.Ler(anterior.Conteudo), ct);
 
         return (titulo, descricao, DocumentoMapaMentalJson.Serializar(documento), departamentos);
     }
@@ -204,8 +221,7 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
     private async Task<DocumentoMapaMental> PreservarVinculosOcultosAsync(DocumentoMapaMental documento,
         DocumentoMapaMental anterior, CancellationToken ct)
     {
-        var acessiveis = await repositorio.ObterProcedimentosPublicadosAcessiveisAsync(
-            UsuarioLimitado, Referencias(anterior), ct);
+        var acessiveis = await ReferenciasAcessiveisAsync(Referencias(anterior), ct);
         var ocultos = anterior.Nos
             .Where(no => no.ProcedimentoId is { } id && !acessiveis.Contains(id))
             .ToDictionary(no => no.Id, no => no.ProcedimentoId);
@@ -221,26 +237,21 @@ public sealed class MapaMentalHandler(IMapaMentalRepository repositorio, ICurren
     private async Task ValidarReferenciasAsync(DocumentoMapaMental documento, CancellationToken ct)
     {
         var ids = Referencias(documento);
-        var acessiveis = await repositorio.ObterProcedimentosPublicadosAcessiveisAsync(UsuarioLimitado, ids, ct);
+        var acessiveis = await ReferenciasAcessiveisAsync(ids, ct);
         if (ids.Length != acessiveis.Count)
             throw MapaMentalException.Invalido("Um ou mais procedimentos vinculados estão indisponíveis.");
     }
 
+    private Task<HashSet<Guid>> ReferenciasAcessiveisAsync(Guid[] ids, CancellationToken ct) =>
+        usuario.HasPermission(Permissions.Procedimentos.Consultar)
+            ? repositorio.ObterProcedimentosPublicadosAcessiveisAsync(Acesso, ids, ct)
+            : Task.FromResult(new HashSet<Guid>());
+
     private static Guid[] Referencias(DocumentoMapaMental documento) => documento.Nos
         .Select(no => no.ProcedimentoId).OfType<Guid>().Distinct().ToArray();
 
-    private async Task<DocumentoMapaMental> ProjetarConteudoAsync(string json, CancellationToken ct)
-    {
-        var documento = DocumentoMapaMentalJson.Ler(json);
-        var ids = Referencias(documento);
-        var acessiveis = await repositorio.ObterProcedimentosPublicadosAcessiveisAsync(UsuarioLimitado, ids, ct);
-        return documento with
-        {
-            Nos = documento.Nos.Select(no => no.ProcedimentoId is { } id && !acessiveis.Contains(id)
-                ? no with { ProcedimentoId = null }
-                : no).ToArray()
-        };
-    }
+    private Task<DocumentoMapaMental> ProjetarConteudoAsync(string json, CancellationToken ct) =>
+        DocumentoMapaMentalJson.FiltrarVinculosAsync(DocumentoMapaMentalJson.Ler(json), repositorio, usuario, ct);
 
     private async Task<MapaMentalPublicado> ProjetarPublicadoAsync(MapaMental mapa, CancellationToken ct) =>
         new(new ItemMapaMental(mapa.Id, mapa.Titulo!, mapa.Descricao!,

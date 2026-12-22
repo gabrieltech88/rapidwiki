@@ -2,10 +2,10 @@
     z-index: 1200;
     width: min(250px, calc(100vw - 24px));
     padding: 12px;
-    border: 1px solid var(--color-border-primary);
-    border-radius: var(--radius-md);
-    background: var(--color-background-secondary);
-    color: var(--color-text-primary);
+    border: 1px solid var(--rw-border-control);
+    border-radius: var(--rw-radius-panel);
+    background: var(--rw-surface);
+    color: var(--rw-text);
     box-shadow: 0 6px 18px #0002;
 }
 
@@ -19,19 +19,16 @@
 }
 
 .options label { display: grid; gap: 4px; font-size: .8125rem; }
-.options select, .formats button {
+.formats button {
     padding: 6px 8px;
-    border: 1px solid var(--color-border-primary);
-    border-radius: var(--radius-sm);
-    background: var(--color-background);
-    color: var(--color-text-primary);
+    border: 1px solid var(--rw-border-control);
+    border-radius: var(--rw-radius-control);
+    background: var(--rw-canvas);
+    color: var(--rw-text);
     min-height: 34px;
 }
-.options :is(button, select):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.options button:focus-visible { outline: 2px solid var(--rw-focus); outline-offset: 2px; }
 .formats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .formats button { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.formats button[aria-pressed="true"] { background: var(--color-primary-soft); border-color: var(--color-primary); }
-.status { margin: 8px 0 0; font-size: .8125rem; color: var(--color-text-secondary); }
-.spinner { animation: spin .8s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+.formats button[aria-pressed="true"] { background: var(--rw-selected); border-color: var(--rw-focus); }
+.status { margin: 8px 0 0; font-size: .8125rem; color: var(--rw-text-secondary); }

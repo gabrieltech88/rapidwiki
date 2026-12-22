@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Collections.Concurrent;
 
 namespace RapidWiki.Api.Collaboration;
@@ -8,7 +9,7 @@ public sealed record PresencaMapa(CursorMapa? Cursor, Guid[] Selecionados, bool 
 public sealed record ParticipanteMapa(string Conexao, string Nome, CursorMapa? Cursor,
     Guid[] Selecionados, bool Pendente, PreviaMapa[] Previa, Guid? Bloqueio);
 
-public sealed record MembroMapa(string Conexao, Guid Usuario, Guid Mapa, Guid Revisao, string Nome, DateTime Ate,
+public sealed record MembroMapa(string Conexao, Guid Usuario, Guid Mapa, Guid Revisao, string Nome, DateTime Ate, ClaimsPrincipal Principal,
     PresencaMapa? Presenca = null, Guid? Bloqueio = null, DateTime? BloqueioAte = null);
 
 public sealed class MindMapRooms

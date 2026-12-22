@@ -8,5 +8,6 @@ public record CreateProcedimentoRequest(
     string Descricao,
     List<Guid> DepartamentosIds,
     string Conteudo,
-    StatusProcedimento Status
+    StatusProcedimento Status,
+    int NivelMinimo = 0
 ) : IRequest<Guid>;

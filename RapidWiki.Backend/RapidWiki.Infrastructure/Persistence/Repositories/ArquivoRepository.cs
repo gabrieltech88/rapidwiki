@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using Microsoft.EntityFrameworkCore;
 using RapidWiki.Application.Common.Dto;
 using RapidWiki.Application.GetArquivos;
@@ -22,7 +23,7 @@ public class ArquivoRepository : IArquivoRepository
         return result.Entity;
     }
 
-    public async Task<GetArquivosResult> GetPagedByUserAsync(Guid usuarioId, bool hasGlobalAccess, int page, string? search, Guid? departamentoId, CancellationToken cancellationToken = default)
+    public async Task<GetArquivosResult> GetPagedByUserAsync(ContentAccess acesso, int page, string? search, Guid? departamentoId, CancellationToken cancellationToken = default)
     {
         const int pageSize = 8;
 
@@ -31,13 +32,13 @@ public class ArquivoRepository : IArquivoRepository
             page = 1;
         }
 
-        var query = _context.Arquivos.AsNoTracking().AsQueryable();
+        var query = _context.Arquivos.AsNoTracking().Visiveis(acesso);
 
         if (departamentoId.HasValue)
         {
             var departamentoSelecionadoId = departamentoId.Value;
 
-            if (hasGlobalAccess)
+            if (acesso.Global)
             {
                 query = query.Where(arquivo => arquivo.Departamentos.Any(departamento => departamento.Id == departamentoSelecionadoId));
             }
@@ -45,15 +46,9 @@ public class ArquivoRepository : IArquivoRepository
             {
                 query = query.Where(arquivo => arquivo.Departamentos
                     .Any(departamento => departamento.Id == departamentoSelecionadoId &&
-                        departamento.Usuarios.Any(usuario => usuario.Id == usuarioId))
+                        departamento.Usuarios.Any(usuario => usuario.Id == acesso.Id))
                 );
             }
-        }
-        else if (!hasGlobalAccess)
-        {
-            query = query.Where(arquivo => arquivo.Departamentos
-                .Any(departamento => departamento.Usuarios.Any(usuario => usuario.Id == usuarioId))
-            );
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -100,6 +95,9 @@ public class ArquivoRepository : IArquivoRepository
         if (arquivo is null)
             return;
 
+        if (await _context.Set<ArquivoDaVersao>().AnyAsync(a => a.ArquivoId == id))
+            throw new RapidWiki.Application.Exceptions.ConflictException("O arquivo é usado por uma versão publicada.");
+
         _context.Arquivos.Remove(arquivo);
     }
 
@@ -120,12 +118,11 @@ public class ArquivoRepository : IArquivoRepository
 
     public async Task<Arquivo?> GetAccessibleByIdAsync(
     Guid arquivoId,
-    Guid usuarioId,
-    bool hasGlobalAccess,
+    ContentAccess acesso,
     CancellationToken cancellationToken = default)
     {
         var query = _context.Arquivos
-            .AsNoTracking()
+            .Visiveis(acesso)
             .Include(arquivo => arquivo.Departamentos)
             .AsQueryable();
 
@@ -134,19 +131,6 @@ public class ArquivoRepository : IArquivoRepository
                 arquivo.Id == arquivoId
         );
 
-        if (!hasGlobalAccess)
-        {
-            query = query.Where(
-                arquivo =>
-                    arquivo.Departamentos.Any(
-                        departamento =>
-                            departamento.Usuarios.Any(
-                                usuario =>
-                                    usuario.Id == usuarioId
-                            )
-                    )
-            );
-        }
 
         return await query
             .FirstOrDefaultAsync(

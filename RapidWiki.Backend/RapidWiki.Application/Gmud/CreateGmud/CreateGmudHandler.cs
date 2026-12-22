@@ -28,10 +28,10 @@ public class CreateGmudHandler : IRequestHandler<CreateGmudRequest, Guid>
             ? await GmudSuporte.CarregarAsync(_gmudRepository, origemId, cancellationToken)
             : null;
 
-        var gmud = new GmudEntity(_currentUser.Id, dados, origem);
+        var departamentos = await _gmudRepository.CarregarDepartamentosImpactadosAsync(request.DepartamentoImpactadoIds, cancellationToken);
+        var gmud = new GmudEntity(_currentUser.Id, dados, origem, departamentos);
 
-        await _gmudRepository.AddAsync(gmud, cancellationToken);
-        await _gmudRepository.SalvarAsync(cancellationToken);
+        await _gmudRepository.CriarComCatalogosAsync(gmud, request.ParaSelecaoCatalogo(), cancellationToken);
 
         return gmud.Id;
     }

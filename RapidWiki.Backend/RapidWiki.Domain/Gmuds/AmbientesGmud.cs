@@ -1,7 +1,7 @@
 namespace RapidWiki.Domain.Gmuds;
 
 /// <summary>
-/// Ambientes que uma GMUD pode afetar. A lista é fixa: incluir um ambiente novo exige alterar este arquivo.
+/// Conjunto original de ambientes usado no seed do catálogo.
 /// </summary>
 public static class AmbientesGmud
 {
@@ -24,6 +24,4 @@ public static class AmbientesGmud
         "SISTEMA - WIKI",
         "SISTEMA - ZABBIX"
     ];
-
-    public static bool Existe(string ambiente) => Todos.Contains(ambiente);
 }

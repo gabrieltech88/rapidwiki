@@ -1,3 +1,5 @@
+using RapidWiki.Application.Common.Authorization;
+using RapidWiki.Application.Interfaces;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -29,6 +31,21 @@ public sealed record VisualMapaMental(string? Direcao = null);
 
 internal static class DocumentoMapaMentalJson
 {
+    internal static async Task<DocumentoMapaMental> FiltrarVinculosAsync(DocumentoMapaMental documento,
+        IMapaMentalRepository repositorio, ICurrentUser usuario, CancellationToken ct)
+    {
+        var ids = documento.Nos.Select(no => no.ProcedimentoId).OfType<Guid>().Distinct().ToArray();
+        var acessiveis = ids.Length > 0 && usuario.HasPermission(Permissions.Procedimentos.Consultar)
+            ? await repositorio.ObterProcedimentosPublicadosAcessiveisAsync(ContentAccess.From(usuario), ids, ct)
+            : [];
+        return documento with
+        {
+            Nos = documento.Nos.Select(no => no.ProcedimentoId is { } id && !acessiveis.Contains(id)
+                ? no with { ProcedimentoId = null }
+                : no).ToArray()
+        };
+    }
+
     private const int MaxBytes = 256 * 1024;
     private static readonly JsonSerializerOptions Opcoes = new(JsonSerializerDefaults.Web)
     {

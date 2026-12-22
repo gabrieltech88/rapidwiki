@@ -11,7 +11,7 @@ namespace RapidWiki.Application.Gmuds;
 /// </summary>
 internal static class GmudSuporte
 {
-    private const string FusoHorarioDaEmpresa = "America/Sao_Paulo";
+    internal const string FusoHorarioDaEmpresa = "America/Sao_Paulo";
 
     public static async Task<GmudEntity> CarregarAsync(IGmudRepository repository, Guid id, CancellationToken cancellationToken) =>
         await repository.GetCompletaAsync(id, cancellationToken) ?? throw new GmudNaoEncontradaException();
@@ -31,8 +31,8 @@ internal static class GmudSuporte
     }
 
     /// <summary>
-    /// Confere se o responsável técnico, os executores e os usuários avisados na comunicação são usuários ativos
-    /// e se os validadores são usuários ativos com perfil Editor ou Admin.
+    /// Confere os participantes como usuários ativos, validadores com permissão efetiva e gestores envolvidos
+    /// com role de nível Gestor. A marca de gerente é consultada separadamente para a aprovação emergencial.
     /// </summary>
     public static async Task ValidarReferenciasAsync(
         DadosGmud dados,
@@ -41,6 +41,7 @@ internal static class GmudSuporte
     {
         var pessoas = dados.ExecutorIds
             .Concat(dados.ResponsavelTecnicoId is { } responsavelId ? [responsavelId] : [])
+            .Concat(dados.PassosExecucao.Select(passo => passo?.ResponsavelUsuarioId).OfType<Guid>())
             .Distinct()
             .ToList();
 
@@ -50,7 +51,7 @@ internal static class GmudSuporte
 
             if (pessoas.Any(id => !ativos.Contains(id)))
             {
-                throw new GmudOperacaoInvalidaException("O responsável técnico e os executores precisam ser usuários ativos da wiki.");
+                throw new GmudOperacaoInvalidaException("O responsável técnico, os executores e os responsáveis cadastrados dos passos precisam ser usuários ativos da wiki.");
             }
         }
 
@@ -79,6 +80,18 @@ internal static class GmudSuporte
             if (validadores.Any(id => !gestores.Contains(id)))
             {
                 throw new GmudOperacaoInvalidaException("Os validadores precisam ser usuários ativos com perfil Editor ou Admin.");
+            }
+        }
+
+        var gestoresEnvolvidos = (dados.GestorIds ?? []).Distinct().ToList();
+
+        if (gestoresEnvolvidos.Count > 0)
+        {
+            var ativos = await usuarioRepository.GetIdsNivelGestorAtivosAsync(gestoresEnvolvidos, cancellationToken);
+
+            if (gestoresEnvolvidos.Any(id => !ativos.Contains(id)))
+            {
+                throw new GmudOperacaoInvalidaException("Os gestores envolvidos precisam ser usuários ativos com role de nível Gestor.");
             }
         }
     }

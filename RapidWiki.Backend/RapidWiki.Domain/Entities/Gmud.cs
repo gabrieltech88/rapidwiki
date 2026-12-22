@@ -45,9 +45,27 @@ public class Gmud
     public List<string> ProtocolosIxc { get; private set; } = [];
 
     /// <summary>
-    /// Ambientes da lista fixa <see cref="AmbientesGmud.Todos"/>.
+    /// Nomes dos ambientes registrados na GMUD.
     /// </summary>
     public List<string> AmbientesAfetados { get; private set; } = [];
+    public ICollection<GmudEnvironmentSelection> AmbientesSelecionados { get; private set; } = [];
+    public Guid? ImpactoOpcaoId { get; private set; }
+    public string? ImpactoOpcaoNome { get; private set; }
+
+    public void RegistrarCatalogos(IReadOnlyList<(Guid Id, string Nome)> ambientes, Guid? impactoId, string? impactoNome)
+    {
+        var ids = ambientes.Select(item => item.Id).ToHashSet();
+        foreach (var removido in AmbientesSelecionados.Where(item => !ids.Contains(item.AmbienteId)).ToArray())
+            AmbientesSelecionados.Remove(removido);
+
+        var mantidos = AmbientesSelecionados.Select(item => item.AmbienteId).ToHashSet();
+        foreach (var item in ambientes.Where(item => !mantidos.Contains(item.Id)))
+            AmbientesSelecionados.Add(new GmudEnvironmentSelection(item.Id, item.Nome));
+
+        AmbientesAfetados = NormalizarAmbientes(ambientes.Select(item => item.Nome));
+        ImpactoOpcaoId = impactoId;
+        ImpactoOpcaoNome = impactoNome;
+    }
 
     /// <summary>
     /// Endereços (http ou https) da documentação da mudança.
@@ -119,8 +137,11 @@ public class Gmud
     public DateTime CriadoEm { get; private set; }
     public DateTime AtualizadoEm { get; private set; }
 
+    public GmudTipoCatalogo? TipoCatalogo { get; private set; }
+    public ICollection<Departamento> DepartamentosImpactados { get; private set; } = [];
     public ICollection<GmudExecutor> Executores { get; private set; } = [];
     public ICollection<GmudValidador> Validadores { get; private set; } = [];
+    public ICollection<GmudGestorEnvolvido> GestoresEnvolvidos { get; private set; } = [];
     public ICollection<GmudPasso> Passos { get; private set; } = [];
     public ICollection<GmudComunicacao> Comunicacoes { get; private set; } = [];
     public ICollection<GmudHistorico> Historico { get; private set; } = [];
@@ -147,7 +168,8 @@ public class Gmud
     }
 
     /// <param name="gmudOrigem">GMUD concluída que esta corrige, quando for uma GMUD de correção.</param>
-    public Gmud(Guid solicitanteId, DadosGmud dados, Gmud? gmudOrigem = null)
+    public Gmud(Guid solicitanteId, DadosGmud dados, Gmud? gmudOrigem = null,
+        IReadOnlyList<Departamento>? departamentosImpactados = null)
     {
         if (gmudOrigem is not null && gmudOrigem.Status != StatusGmud.Concluida)
         {
@@ -161,8 +183,10 @@ public class Gmud
         GmudOrigemId = gmudOrigem?.Id;
 
         AplicarDados(dados);
+        var comentario = gmudOrigem is null ? null : $"GMUD de correção de {gmudOrigem.Codigo}.";
         RegistrarHistorico(solicitanteId, PapelGmud.Solicitante, AcaoGmud.Criada, null,
-            gmudOrigem is null ? null : $"GMUD de correção de {gmudOrigem.Codigo}.");
+            comentario);
+        RegistrarDepartamentosImpactados(solicitanteId, departamentosImpactados, null);
     }
 
     public bool PodeSerEditadaPor(Guid usuarioId) =>
@@ -195,15 +219,21 @@ public class Gmud
     /// Atualiza os dados. Em uma GMUD aprovada, a alteração exige as regras de envio e devolve a GMUD
     /// para a validação.
     /// </summary>
-    public void Atualizar(Guid usuarioId, DadosGmud dados)
+    public void Atualizar(Guid usuarioId, DadosGmud dados,
+        IReadOnlyList<Departamento>? departamentosImpactados = null)
     {
         ExigirUsuario(usuarioId == SolicitanteId, "Somente o solicitante pode editar a GMUD.");
         ExigirStatus("editar", StatusGmud.Rascunho, StatusGmud.Aprovada);
 
         if (Status == StatusGmud.Rascunho)
         {
+            var atribuicoes = ResumoAlteracoesAtribuicoes(dados,
+                GestoresEnvolvidos.Select(gestor => gestor.UsuarioId),
+                PassosExecucao.Select(passo => (passo.Responsavel, passo.ResponsavelUsuarioId)));
             AplicarDados(dados);
             RegistrarHistorico(usuarioId, PapelGmud.Solicitante, AcaoGmud.Editada, Status, null);
+            RegistrarHistoricoAtribuicoes(usuarioId, atribuicoes, Status);
+            RegistrarDepartamentosImpactados(usuarioId, departamentosImpactados, Status);
             return;
         }
 
@@ -212,12 +242,44 @@ public class Gmud
             throw new GmudOperacaoInvalidaException("O tipo de uma GMUD aprovada não pode ser alterado.");
         }
 
+        var comentarioAtribuicoes = ResumoAlteracoesAtribuicoes(dados,
+            GestoresEnvolvidos.Select(gestor => gestor.UsuarioId),
+            PassosExecucao.Select(passo => (passo.Responsavel, passo.ResponsavelUsuarioId)));
         AplicarDados(dados);
         ExigirRegras(GmudRegras.Envio(this));
 
         LimparValidacoes();
+        var statusAnterior = Status;
         MudarStatus(usuarioId, PapelGmud.Solicitante, StatusGmud.EmValidacao, AcaoGmud.AlteradaAposAprovacao,
             "Alterada após a aprovação; os validadores precisam validar de novo.");
+        RegistrarHistoricoAtribuicoes(usuarioId, comentarioAtribuicoes, statusAnterior);
+        RegistrarDepartamentosImpactados(usuarioId, departamentosImpactados, statusAnterior);
+    }
+
+    private void RegistrarDepartamentosImpactados(Guid ator, IReadOnlyList<Departamento>? departamentos, StatusGmud? anterior)
+    {
+        if (departamentos is null)
+            return;
+
+        var removidos = DepartamentosImpactados.ExceptBy(departamentos.Select(item => item.Id), item => item.Id)
+            .OrderBy(item => item.Nome).ToArray();
+        var adicionados = departamentos.ExceptBy(DepartamentosImpactados.Select(item => item.Id), item => item.Id)
+            .OrderBy(item => item.Nome).ToArray();
+        if (removidos.Length == 0 && adicionados.Length == 0)
+            return;
+
+        foreach (var item in removidos)
+            DepartamentosImpactados.Remove(item);
+        foreach (var item in adicionados)
+            DepartamentosImpactados.Add(item);
+
+        var alteracoes = new List<string>();
+        if (adicionados.Length > 0)
+            alteracoes.Add($"Adicionados: {string.Join(", ", adicionados.Select(item => item.Nome))}");
+        if (removidos.Length > 0)
+            alteracoes.Add($"Removidos: {string.Join(", ", removidos.Select(item => item.Nome))}");
+        RegistrarHistorico(ator, PapelGmud.Solicitante, AcaoGmud.DepartamentosImpactadosAlterados, anterior,
+            string.Join("\n", alteracoes));
     }
 
     /// <summary>
@@ -545,6 +607,12 @@ public class Gmud
             Validadores.Add(new GmudValidador(usuarioId));
         }
 
+        GestoresEnvolvidos.Clear();
+        foreach (var usuarioId in (dados.GestorIds ?? []).Distinct())
+        {
+            GestoresEnvolvidos.Add(new GmudGestorEnvolvido(usuarioId));
+        }
+
         Passos.Clear();
         var ordemPasso = 1;
         foreach (var passo in dados.PassosExecucao)
@@ -552,7 +620,8 @@ public class Gmud
             Passos.Add(new GmudPasso(
                 ordemPasso++,
                 Normalizar(passo.Descricao),
-                TextoCurto(passo.Responsavel, "responsável do passo")));
+                TextoCurto(passo.Responsavel, "responsável do passo"),
+                passo.ResponsavelUsuarioId));
         }
 
         Comunicacoes.Clear();
@@ -569,6 +638,55 @@ public class Gmud
         }
 
         MarcarAlteracao();
+    }
+
+    private static string? ResumoAlteracoesAtribuicoes(
+        DadosGmud dados,
+        IEnumerable<Guid> gestoresAnteriores,
+        IEnumerable<(string Responsavel, Guid? ResponsavelUsuarioId)> passosAnteriores)
+    {
+        var alteracoes = new List<string>();
+        var anteriores = gestoresAnteriores.ToHashSet();
+        var atuais = (dados.GestorIds ?? []).ToHashSet();
+        var adicionados = atuais.Except(anteriores).Order().ToArray();
+        var removidos = anteriores.Except(atuais).Order().ToArray();
+
+        if (adicionados.Length > 0)
+            alteracoes.Add($"Gestores envolvidos adicionados: {string.Join(", ", adicionados)}.");
+        if (removidos.Length > 0)
+            alteracoes.Add($"Gestores envolvidos removidos: {string.Join(", ", removidos)}.");
+
+        var passosAntes = passosAnteriores.ToArray();
+        var passosDepois = dados.PassosExecucao ?? [];
+        for (var indice = 0; indice < Math.Max(passosAntes.Length, passosDepois.Count); indice++)
+        {
+            var antes = indice < passosAntes.Length ? passosAntes[indice] : default;
+            var depois = indice < passosDepois.Count
+                ? (Responsavel: Normalizar(passosDepois[indice].Responsavel), passosDepois[indice].ResponsavelUsuarioId)
+                : default;
+
+            if (antes == depois)
+                continue;
+
+            var anterior = indice < passosAntes.Length ? DescreverResponsavel(antes.Responsavel, antes.ResponsavelUsuarioId) : "não definido";
+            var atual = indice < passosDepois.Count ? DescreverResponsavel(depois.Responsavel, depois.ResponsavelUsuarioId) : "removido";
+            alteracoes.Add($"Responsável do passo {indice + 1}: {anterior} → {atual}.");
+        }
+
+        return alteracoes.Count == 0 ? null : string.Join(" ", alteracoes);
+    }
+
+    private static string DescreverResponsavel(string? responsavel, Guid? usuarioId) =>
+        usuarioId is { } id
+            ? $"{Normalizar(responsavel)} (usuário {id})"
+            : string.IsNullOrWhiteSpace(responsavel) ? "não definido" : $"\"{Normalizar(responsavel)}\" (externo)";
+
+    private void RegistrarHistoricoAtribuicoes(Guid usuarioId, string? comentario, StatusGmud? statusAnterior)
+    {
+        if (!string.IsNullOrWhiteSpace(comentario))
+        {
+            RegistrarHistorico(usuarioId, PapelGmud.Solicitante, AcaoGmud.AtribuicoesAlteradas, statusAnterior, comentario);
+        }
     }
 
     private void MarcarAlteracao()
@@ -716,20 +834,11 @@ public class Gmud
         return lista;
     }
 
-    /// <summary>
-    /// Aceita só ambientes da lista fixa e guarda na ordem da lista.
-    /// </summary>
     private static List<string> NormalizarAmbientes(IEnumerable<string>? ambientes)
     {
-        var escolhidos = (ambientes ?? []).Select(Normalizar).Where(a => a.Length > 0).ToHashSet();
-        var invalido = escolhidos.FirstOrDefault(a => !AmbientesGmud.Existe(a));
-
-        if (invalido is not null)
-        {
-            throw new GmudOperacaoInvalidaException($"Ambiente afetado desconhecido: {invalido}.");
-        }
-
-        return AmbientesGmud.Todos.Where(escolhidos.Contains).ToList();
+        var escolhidos = (ambientes ?? []).Select(Normalizar).Where(a => a.Length > 0).ToHashSet(StringComparer.Ordinal);
+        // The original options preserve their presentation order, followed by options added to the catalog.
+        return AmbientesGmud.Todos.Where(escolhidos.Remove).Concat(escolhidos.Order(StringComparer.Ordinal)).ToList();
     }
 
     private static string TextoCurto(string? texto, string campo)

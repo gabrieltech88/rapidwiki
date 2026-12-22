@@ -15,7 +15,7 @@ export interface ChangePasswordInput {
 export async function signIn(
     email: string,
     password: string
-): Promise<User> {
+): Promise<void> {
     await api.post<SignInResponse>(
         "/auth/sign_in",
         {
@@ -24,11 +24,11 @@ export async function signIn(
         }
     );
 
-    return await getCurrentUser();
+
 }
 
-export async function getCurrentUser(): Promise<User> {
-    const { data } = await api.get<unknown>("/auth/me");
+export async function getCurrentUser(signal?: AbortSignal): Promise<User> {
+    const { data } = await api.get<unknown>("/auth/me", { signal });
 
     if (
         typeof data !== "object" ||
@@ -45,6 +45,10 @@ export async function getCurrentUser(): Promise<User> {
         id: data.id,
         name: data.nome,
         role: data.role,
+        nivel: "nivel" in data && typeof data.nivel === "string" ? data.nivel : "",
+        permissoes: "permissoes" in data && Array.isArray(data.permissoes)
+            ? data.permissoes.filter((value): value is string => typeof value === "string")
+            : [],
         mustChangePassword: data.deveAlterarSenha,
     };
 }

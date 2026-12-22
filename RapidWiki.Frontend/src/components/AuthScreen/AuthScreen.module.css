@@ -1,0 +1,58 @@
+.page {
+    display: grid;
+    place-items: center;
+    min-height: 100dvh;
+    padding: var(--rw-space-4);
+}
+
+.card {
+    display: grid;
+    gap: var(--rw-space-5);
+    width: min(100%, 28rem);
+    min-width: 0;
+    padding: clamp(1.25rem, 5vw, 2.25rem);
+    border: 1px solid var(--rw-border);
+    border-radius: var(--rw-radius-panel);
+    background: var(--rw-surface);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: var(--rw-space-2);
+    font: 700 1.125rem / 1.2 var(--rw-font-heading);
+}
+
+.heading h1 {
+    margin: 0;
+    font: 700 clamp(1.65rem, 5vw, 2rem) / var(--rw-line-heading) var(--rw-font-heading);
+    letter-spacing: -.035em;
+}
+
+.heading p {
+    margin: var(--rw-space-2) 0 0;
+    color: var(--rw-text-secondary);
+    font-size: var(--rw-font-sm);
+}
+
+.form {
+    display: grid;
+    gap: var(--rw-space-4);
+}
+
+.password {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--rw-space-1);
+}
+
+.link {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    min-height: 28px;
+    color: var(--rw-link);
+    font-size: var(--rw-font-sm);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}

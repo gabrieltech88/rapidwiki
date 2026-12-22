@@ -1,0 +1,1 @@
+import{T as e}from"./useOpenInteractionType-CC6UaX6Q.js";import{n as t}from"./DialogTitle-Drmzedep.js";var n=e(function(e){return t(`dialog`,e)});export{n as t};

@@ -1,14 +1,15 @@
+import { Select } from "@/design-system/Selectors";
 import {
     Background, BackgroundVariant, ConnectionMode, ControlButton, Controls, ReactFlow, SelectionMode, ViewportPortal, useKeyPress,
     type Connection, type EdgeChange, type NodeChange, type OnConnectEnd, type ReactFlowInstance,
 } from "@xyflow/react";
-import { ArrowUpRight, Focus, GitBranchPlus, Hand, Link2, Minus, MousePointer2, Pencil, Redo2, Shapes, SlidersHorizontal, StickyNote, Trash2, Type, Undo2, Workflow } from "lucide-react";
+import { ArrowUpRight, Focus, GitBranchPlus, Hand, Link2, Minus, MousePointer2, Pencil, Redo2, Shapes, SlidersHorizontal, StickyNote, Trash2, Type, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 
 import type { MapParticipant, MapPreview } from "@/hooks/useMindMapCollaboration";
 import { useToast } from "@/contexts/ToastContext";
 import { useTheme } from "@/contexts/ThemeContext";
-import { addCanvasNode, addMindMapBranch, canvasCoordinate, copyCanvasItems, mindMapLimits, orderCanvasItems,
+import { addCanvasNode, addMindMapBranch, canvasCoordinate, copyCanvasItems, createMindMapId, mindMapLimits, orderCanvasItems,
     mindMapPortPoint, pasteCanvasItems, removeMindMapBranch, shapeNames, updateMindMapNode, type CanvasClipboard } from "@/lib/mind-map-document";
 import type { MindMapLayout } from "@/lib/mind-map-layout";
 import type { CanvasPoint, MindMapConnection, MindMapDocument } from "@/types/MindMap";
@@ -72,9 +73,10 @@ export interface CanvasPresence {
     preview: (nodes: MapPreview[]) => void;
 }
 
-export function MindMapCanvas({ document, editing, presence, onTextPending }: {
+export function MindMapCanvas({ document, editing, presence, onTextPending, onCommitText }: {
     document: MindMapDocument; editing?: CanvasEditing; presence?: CanvasPresence;
     onTextPending?: (pending: boolean) => void;
+    onCommitText?: CanvasEditing["change"];
 }) {
     const { theme } = useTheme();
     const notify = useToast();
@@ -227,7 +229,7 @@ export function MindMapCanvas({ document, editing, presence, onTextPending }: {
 
     function connect(connection: Connection) {
         if (!validConnection(connection)) return;
-        const id = crypto.randomUUID();
+        const id = createMindMapId();
         onChange?.(current => ({
             ...current,
             conexoes: [...current.conexoes, {
@@ -266,7 +268,7 @@ export function MindMapCanvas({ document, editing, presence, onTextPending }: {
         if (text !== undefined && text !== original) {
             const stillCurrent = (latest: MindMapDocument) => latest.nos.find(node => node.id === id)?.texto === original;
             if (remotelyLocked.has(id) || !stillCurrent(current.current.document)) warnGestureConflict();
-            else onChange?.(latest => {
+            else onCommitText?.(latest => {
                 if (!stillCurrent(latest)) return latest;
                 const next = updateMindMapNode(latest, id, { texto: text });
                 return next === latest ? latest : { ...next, schemaVersion: 2 };
@@ -275,14 +277,14 @@ export function MindMapCanvas({ document, editing, presence, onTextPending }: {
         setTextId(current => current === id ? null : current);
         lease?.(null);
         onTextPending?.(false);
-    }, [lease, onChange, onTextPending, remotelyLocked, warnGestureConflict]);
+    }, [lease, onCommitText, onTextPending, remotelyLocked, warnGestureConflict]);
 
     function addBranch() {
         const parent = selectedNode?.tipo === "central" || selectedNode?.tipo === "secundario"
             ? selectedNode : document.nos.find(node => node.id === document.noCentralId);
         if (!parent || connectionLimit || document.nos.length >= mindMapLimits.nodes) return;
-        const id = crypto.randomUUID();
-        const edgeId = crypto.randomUUID();
+        const id = createMindMapId();
+        const edgeId = createMindMapId();
         onChange?.(current => addMindMapBranch(current, parent, id, edgeId));
         focusText(id);
     }
@@ -306,7 +308,7 @@ export function MindMapCanvas({ document, editing, presence, onTextPending }: {
 
     function paste(items: CanvasClipboard) {
         if (!items.nodes.length && !items.edges.length) return;
-        const ids = new Map([...items.nodes, ...items.edges].map(item => [item.id, crypto.randomUUID()]));
+        const ids = new Map([...items.nodes, ...items.edges].map(item => [item.id, createMindMapId()]));
         onChange?.(current => pasteCanvasItems(current, items, ids));
         setSelection({ nodes: new Set(items.nodes.map(item => ids.get(item.id)!)), edges: new Set(items.edges.map(item => ids.get(item.id)!)) });
     }
@@ -356,7 +358,7 @@ export function MindMapCanvas({ document, editing, presence, onTextPending }: {
         if (!tool || !insertStart || !onChange) return;
         const end = flow.current?.screenToFlowPosition({ x: event.clientX, y: event.clientY }) ?? insertStart;
         const start = insertStart;
-        const id = crypto.randomUUID();
+        const id = createMindMapId();
         const dragged = Math.hypot(end.x - start.x, end.y - start.y) * (flow.current?.getZoom() ?? 1) > 7;
         cancelAnimationFrame(insertFrame.current);
         setTool(null);
@@ -402,6 +404,63 @@ export function MindMapCanvas({ document, editing, presence, onTextPending }: {
         <MindMapCanvasActions.Provider value={actions}>
         <section ref={workspace} className={styles.workspace} data-inspector={showInspector} data-inserting={Boolean(tool)}
             data-connecting={Boolean(connectingFrom)} data-pan={panMode} aria-label="Canvas do mapa mental">
+            {canEdit && (
+                <div className={styles.tools} role="group" aria-label="Ferramentas do mapa">
+                    <button className={styles.iconButton} type="button" title="Selecionar" aria-label="Selecionar"
+                        aria-pressed={!panMode && !tool && !linkSource} onClick={() => { setPanMode(false); setTool(null); setLinkSource(null); setShapeMenu(false); }}><MousePointer2 size={17} /></button>
+                    <button className={styles.iconButton} type="button" title="Mover canvas" aria-label="Mover canvas"
+                        aria-pressed={panMode} onClick={() => { setPanMode(true); setSelection(emptySelection()); setLinkSource(null); setTool(null); setShapeMenu(false); }}><Hand size={17} /></button>
+                    <span aria-hidden="true" className={styles.separator} />
+                    <button type="button" className={styles.iconButton} title="Desfazer (Ctrl/⌘+Z)" aria-label="Desfazer"
+                        disabled={!editing?.canUndo} onClick={editing?.undo}><Undo2 size={17} /></button>
+                    <button type="button" className={styles.iconButton} title="Refazer (Ctrl/⌘+Shift+Z)" aria-label="Refazer"
+                        disabled={!editing?.canRedo} onClick={editing?.redo}><Redo2 size={17} /></button>
+                    <button className={styles.iconButton} type="button" title={document.noCentralId ? "Adicionar ramificação" : "Inserir nó central"}
+                        aria-label={document.noCentralId ? "Adicionar ramificação" : "Inserir nó central"}
+                        disabled={panMode || connectionLimit || document.nos.length >= mindMapLimits.nodes}
+                        onClick={() => document.noCentralId ? addBranch() : changeTool("central")}><GitBranchPlus size={18} /></button>
+                    <button type="button" className={styles.iconButton} aria-label="Formas geométricas" title="Formas geométricas"
+                        aria-pressed={Boolean(shapeTool)} aria-expanded={shapeMenu}
+                        onClick={() => setShapeMenu(value => !value)}><Shapes size={17} /></button>
+                    {shapeMenu && <div className={styles.shapeMenu} role="group" aria-label="Escolher forma">
+                        {(Object.keys(shapeNames) as (keyof typeof shapeNames)[]).map(name =>
+                            <button key={name} type="button" className={`${styles.iconButton} ${styles.shapeChoice}`}
+                                title={shapeNames[name]} aria-pressed={tool === name} onClick={() => changeTool(name)}>
+                                <span className={styles.shapeGlyph}><MindMapShape node={{
+                                    id: name, estilo: name, tipo: "forma", texto: "", x: 0, y: 0, largura: 36, altura: 22,
+                                    corBorda: "var(--color-primary)",
+                                }} /></span>
+                                {shapeNames[name]}
+                            </button>
+                        )}
+                    </div>}
+                    {([["texto", "Texto livre", Type], ["nota", "Nota adesiva", StickyNote], ["linha", "Linha livre", Minus],
+                        ["seta", "Seta livre", ArrowUpRight]] as const).map(([name, label, Icon]) =>
+                        <button key={name} type="button" className={styles.iconButton} title={label} aria-label={label}
+                            aria-pressed={tool === name} onClick={() => changeTool(name)}><Icon size={17} /></button>)}
+                    <button className={styles.iconButton} type="button" title="Propriedades da seleção"
+                        aria-label="Propriedades da seleção" aria-pressed={showInspector} disabled={!inspectedId}
+                        onClick={() => setHiddenInspector(showInspector ? inspectedId ?? null : null)}><SlidersHorizontal size={17} /></button>
+                    <button className={styles.iconButton} type="button" title="Editar nó" aria-label="Editar nó"
+                        disabled={!selectedNode || panMode} onClick={() => selectedNode && focusText(selectedNode.id)}><Pencil size={17} /></button>
+                    <button className={styles.iconButton} type="button" title="Criar conexão personalizada" aria-label="Criar conexão personalizada"
+                        disabled={!selectedNode || panMode || connectionLimit} aria-pressed={linkSource !== null}
+                        onClick={() => setLinkSource(linkSource ? null : selectedNode?.id ?? null)}><Link2 size={18} /></button>
+                    <button className={styles.iconButton} type="button" title="Excluir seleção" aria-label="Excluir seleção"
+                        disabled={panMode || !canDelete}
+                        onClick={removeSelection}><Trash2 size={17} /></button>
+                    <Select className={styles.layoutControl} aria-label="Organizar mapa" value=""
+                            disabled={organizing || document.nos.filter(node => node.tipo === "central" || node.tipo === "secundario").length < 2}
+                            onValueChange={choice => {
+                                const mode = layoutModes.find(item => item.key === choice);
+                                if (mode) void organize(mode.key);
+                            }}
+                            options={[
+                                { value: "", label: organizing ? "Organizando…" : "Organizar mapa", disabled: true },
+                                ...layoutModes.map(mode => ({ value: mode.key, label: mode.label })),
+                            ]} />
+                </div>
+            )}
             <div className={styles.surface} onPointerDownCapture={event => { geometry.updateHold(event); beginInsert(event); }} onPointerUpCapture={finishInsert}
                 onPointerMoveCapture={event => {
                     geometry.updateHold(event);
@@ -476,65 +535,6 @@ export function MindMapCanvas({ document, editing, presence, onTextPending }: {
                     {presence && <MindMapRemoteOverlay document={document} participants={presence.participants} self={presence.self} />}
                 </ReactFlow>
 
-                {canEdit && (
-                    <div className={styles.tools} role="group" aria-label="Ferramentas do mapa">
-                        <button className={styles.iconButton} type="button" title="Selecionar" aria-label="Selecionar"
-                            aria-pressed={!panMode && !tool && !linkSource} onClick={() => { setPanMode(false); setTool(null); setLinkSource(null); setShapeMenu(false); }}><MousePointer2 size={17} /></button>
-                        <button className={styles.iconButton} type="button" title="Mover canvas" aria-label="Mover canvas"
-                            aria-pressed={panMode} onClick={() => { setPanMode(true); setSelection(emptySelection()); setLinkSource(null); setTool(null); setShapeMenu(false); }}><Hand size={17} /></button>
-                        <span aria-hidden="true" className={styles.separator} />
-                        <button type="button" className={styles.iconButton} title="Desfazer (Ctrl/⌘+Z)" aria-label="Desfazer"
-                            disabled={!editing?.canUndo} onClick={editing?.undo}><Undo2 size={17} /></button>
-                        <button type="button" className={styles.iconButton} title="Refazer (Ctrl/⌘+Shift+Z)" aria-label="Refazer"
-                            disabled={!editing?.canRedo} onClick={editing?.redo}><Redo2 size={17} /></button>
-                        <button className={styles.iconButton} type="button" title={document.noCentralId ? "Adicionar ramificação" : "Inserir nó central"}
-                            aria-label={document.noCentralId ? "Adicionar ramificação" : "Inserir nó central"}
-                            disabled={panMode || connectionLimit || document.nos.length >= mindMapLimits.nodes}
-                            onClick={() => document.noCentralId ? addBranch() : changeTool("central")}><GitBranchPlus size={18} /></button>
-                        <button type="button" className={styles.iconButton} aria-label="Formas geométricas" title="Formas geométricas"
-                            aria-pressed={Boolean(shapeTool)} aria-expanded={shapeMenu}
-                            onClick={() => setShapeMenu(value => !value)}><Shapes size={17} /></button>
-                        {shapeMenu && <div className={styles.shapeMenu} role="group" aria-label="Escolher forma">
-                            {(Object.keys(shapeNames) as (keyof typeof shapeNames)[]).map(name =>
-                                <button key={name} type="button" className={`${styles.iconButton} ${styles.shapeChoice}`}
-                                    title={shapeNames[name]} aria-pressed={tool === name} onClick={() => changeTool(name)}>
-                                    <span className={styles.shapeGlyph}><MindMapShape node={{
-                                        id: name, estilo: name, tipo: "forma", texto: "", x: 0, y: 0, largura: 36, altura: 22,
-                                        corBorda: "var(--color-primary)",
-                                    }} /></span>
-                                    {shapeNames[name]}
-                                </button>
-                            )}
-                        </div>}
-                        {([["texto", "Texto livre", Type], ["nota", "Nota adesiva", StickyNote], ["linha", "Linha livre", Minus],
-                            ["seta", "Seta livre", ArrowUpRight]] as const).map(([name, label, Icon]) =>
-                            <button key={name} type="button" className={styles.iconButton} title={label} aria-label={label}
-                                aria-pressed={tool === name} onClick={() => changeTool(name)}><Icon size={17} /></button>)}
-                        <button className={styles.iconButton} type="button" title="Propriedades da seleção"
-                            aria-label="Propriedades da seleção" aria-pressed={showInspector} disabled={!inspectedId}
-                            onClick={() => setHiddenInspector(showInspector ? inspectedId ?? null : null)}><SlidersHorizontal size={17} /></button>
-                        <button className={styles.iconButton} type="button" title="Editar nó" aria-label="Editar nó"
-                            disabled={!selectedNode || panMode} onClick={() => selectedNode && focusText(selectedNode.id)}><Pencil size={17} /></button>
-                        <button className={styles.iconButton} type="button" title="Criar conexão personalizada" aria-label="Criar conexão personalizada"
-                            disabled={!selectedNode || panMode || connectionLimit} aria-pressed={linkSource !== null}
-                            onClick={() => setLinkSource(linkSource ? null : selectedNode?.id ?? null)}><Link2 size={18} /></button>
-                        <button className={styles.iconButton} type="button" title="Excluir seleção" aria-label="Excluir seleção"
-                            disabled={panMode || !canDelete}
-                            onClick={removeSelection}><Trash2 size={17} /></button>
-                        <label className={styles.layoutControl} title={organizing ? "Organizando…" : "Organizar mapa"}>
-                            <Workflow size={17} aria-hidden="true" />
-                            <select aria-label="Organizar mapa" value=""
-                                disabled={organizing || document.nos.filter(node => node.tipo === "central" || node.tipo === "secundario").length < 2}
-                                onChange={event => {
-                                    const mode = layoutModes.find(item => item.key === event.target.value);
-                                    if (mode) void organize(mode.key);
-                                }}>
-                                <option value="" disabled>{organizing ? "Organizando…" : "Organizar mapa"}</option>
-                                {layoutModes.map(mode => <option key={mode.key} value={mode.key}>{mode.label}</option>)}
-                            </select>
-                        </label>
-                    </div>
-                )}
                 {tool && <p className={styles.canvasHint} role="status">
                     {shapeTool ? `${shapeNames[shapeTool]}. ` : ""}Clique ou arraste para inserir. Esc cancela.
                 </p>}

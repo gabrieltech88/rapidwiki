@@ -1,8 +1,12 @@
+import { MultiSelect } from "@/design-system/Selectors";
+import { InitialVisibility } from "@/components/ContentVisibility/ContentVisibility";
+import { useTheme } from "@/contexts/ThemeContext";
+import { Badge, Callout } from "@/design-system/Feedback";
+import { Button, ButtonLink, Field } from "@/design-system/Controls";
 import { useToast } from "@/contexts/ToastContext";
 import { getOperationError } from "@/api/operationError";
 import {
     ArrowLeft,
-    Check,
     FileText,
     LoaderCircle,
     Upload,
@@ -16,13 +20,12 @@ import {
 } from "react";
 
 import {
-    Link,
     Navigate,
     useSearchParams,
 } from "react-router";
 
 import {
-    getDepartmentsForProcedure,
+    getDepartments,
 } from "@/services/departmentService";
 
 import {
@@ -82,8 +85,10 @@ function formatFileSize(
 
 export function ArquivoForm() {
     const notify = useToast();
+    const { theme } = useTheme();
+    const [uploadedName, setUploadedName] = useState("");
     const {
-        hasRole,
+        hasRole, can,
     } = useAuth();
 
     const [
@@ -100,6 +105,7 @@ export function ArquivoForm() {
             "departmentId"
         );
 
+    const [nivelMinimo, setNivelMinimo] = useState(0);
     const [
         file,
         setFile,
@@ -144,7 +150,7 @@ export function ArquivoForm() {
         async function loadDepartments() {
             try {
                 const data =
-                    await getDepartmentsForProcedure();
+                    await getDepartments();
 
                 if (ignore) {
                     return;
@@ -208,10 +214,11 @@ export function ArquivoForm() {
     function selectFile(
         selectedFile: File | null
     ) {
-        if (!selectedFile) {
+        if (saving || !selectedFile) {
             return;
         }
 
+        setUploadedName("");
         const message = validateFile(selectedFile);
         if (message) {
             setError(message);
@@ -237,29 +244,6 @@ export function ArquivoForm() {
             event.dataTransfer.files?.[0] ??
                 null
         );
-    }
-
-
-    function handleDepartmentToggle(
-        selectedId: string
-    ) {
-        setSelectedDepartmentIds(
-            (current) =>
-                current.includes(
-                    selectedId
-                )
-                    ? current.filter(
-                          (id) =>
-                              id !==
-                              selectedId
-                      )
-                    : [
-                          ...current,
-                          selectedId,
-                      ]
-        );
-
-        setError("");
     }
 
 
@@ -294,12 +278,15 @@ export function ArquivoForm() {
         try {
             await uploadArquivo(
                 file,
-                selectedDepartmentIds
+                selectedDepartmentIds,
+                nivelMinimo
             );
 
             notify({ type: "success", message: "Arquivo enviado com sucesso." });
 
+            setUploadedName(file.name);
             setFile(null);
+            setNivelMinimo(0);
 
             if (departmentId) {
                 setSelectedDepartmentIds(
@@ -333,7 +320,7 @@ export function ArquivoForm() {
     }
 
 
-    if (!hasRole("Admin")) {
+    if (!can("arquivos.enviar") || !(hasRole("Admin") || hasRole("Editor"))) {
         return (
             <Navigate
                 to="/"
@@ -361,30 +348,24 @@ export function ArquivoForm() {
     }
 
 
-    const backPath =
-        departmentId
-            ? `/departments/${departmentId}/arquivos`
-            : "/";
-
+    const filters = new URLSearchParams();
+    for (const key of ["q", "page"]) {
+        const value = searchParams.get(key);
+        if (value) filters.set(key, value);
+    }
+    const backPath = departmentId
+        ? `/departments/${encodeURIComponent(departmentId)}/arquivos${filters.size ? `?${filters}` : ""}`
+        : "/";
 
     return (
-        <div
-            className={
-                styles.page
-            }
-        >
-            <Link
-                to={backPath}
-                className={
-                    styles.back
-                }
-            >
+        <div className={styles.page} data-rw-theme={theme}>
+            <ButtonLink to={backPath} variant="ghost">
                 <ArrowLeft
                     size={15}
                 />
 
-                Voltar
-            </Link>
+                {departmentId ? "Voltar aos arquivos" : "Voltar ao início"}
+            </ButtonLink>
 
             <header
                 className={
@@ -400,7 +381,12 @@ export function ArquivoForm() {
                 </p>
             </header>
 
+            {uploadedName && <Callout tone="success" title="Arquivo enviado" role="status">
+                <p>{uploadedName}</p>
+                <ButtonLink to={backPath}>{departmentId ? "Ver arquivos" : "Voltar ao início"}</ButtonLink>
+            </Callout>}
             <form
+                aria-busy={saving}
                 className={
                     styles.form
                 }
@@ -436,9 +422,6 @@ export function ArquivoForm() {
                                     ? styles.dropZoneActive
                                     : ""
                             }`}
-                            onClick={() =>
-                                inputRef.current?.click()
-                            }
                             onDragEnter={(
                                 event
                             ) => {
@@ -478,9 +461,7 @@ export function ArquivoForm() {
                                 Arraste um arquivo para cá
                             </strong>
 
-                            <span>
-                                ou clique para selecionar
-                            </span>
+                            <Button disabled={saving} onClick={() => inputRef.current?.click()}>Selecionar arquivo</Button>
 
                             <small>
                                 Tamanho máximo de 50 MB
@@ -518,11 +499,7 @@ export function ArquivoForm() {
                                 </span>
                             </div>
 
-                            <button
-                                type="button"
-                                className={
-                                    styles.removeFile
-                                }
+                            <Button variant="ghost" iconOnly disabled={saving}
                                 onClick={() => {
                                     setFile(
                                         null
@@ -540,7 +517,7 @@ export function ArquivoForm() {
                                 <X
                                     size={17}
                                 />
-                            </button>
+                            </Button>
                         </div>
                     )}
 
@@ -599,11 +576,7 @@ export function ArquivoForm() {
                             </p>
                         </div>
 
-                        <span
-                            className={
-                                styles.selectedCount
-                            }
-                        >
+                        <Badge>
                             {
                                 selectedDepartmentIds.length
                             } selecionado
@@ -611,119 +584,29 @@ export function ArquivoForm() {
                             1
                                 ? "s"
                                 : ""}
-                        </span>
+                        </Badge>
                     </div>
 
-                    <div
-                        className={
-                            styles.departmentGrid
-                        }
-                    >
-                        {departments.map(
-                            (
-                                department
-                            ) => {
-                                const selected =
-                                    selectedDepartmentIds.includes(
-                                        department.id
-                                    );
-
-                                return (
-                                    <button
-                                        key={
-                                            department.id
-                                        }
-                                        type="button"
-                                        className={`${styles.departmentOption} ${
-                                            selected
-                                                ? styles.departmentOptionSelected
-                                                : ""
-                                        }`}
-                                        onClick={() =>
-                                            handleDepartmentToggle(
-                                                department.id
-                                            )
-                                        }
-                                    >
-                                        <span
-                                            className={
-                                                styles.checkbox
-                                            }
-                                        >
-                                            {selected && (
-                                                <Check
-                                                    size={14}
-                                                />
-                                            )}
-                                        </span>
-
-                                        <span>
-                                            {
-                                                department.name
-                                            }
-                                        </span>
-                                    </button>
-                                );
-                            }
-                        )}
-                    </div>
+                    <Field label="Departamentos com acesso">
+                        {props => <MultiSelect {...props} value={selectedDepartmentIds} disabled={saving}
+                            options={departments.map(item => ({ value: item.id, label: item.name }))}
+                            onValueChange={ids => { setSelectedDepartmentIds(ids); setError(""); }} />}
+                    </Field>
                 </section>
 
-                {error && (
-                    <div
-                        className={
-                            styles.error
-                        }
-                    >
-                        {error}
-                    </div>
-                )}
-
-
+                {error && <Callout tone="danger" role="alert" title={error} />}
+                <p role="status" className={styles.uploadStatus}>{saving ? "Enviando arquivo…" : ""}</p>
+                <InitialVisibility value={nivelMinimo} onChange={setNivelMinimo} disabled={saving} />
                 <div
                     className={
                         styles.actions
                     }
                 >
-                    <Link
-                        to={backPath}
-                        className={
-                            styles.cancelButton
-                        }
-                    >
-                        Cancelar
-                    </Link>
-
-                    <button
-                        type="submit"
-                        className={
-                            styles.submitButton
-                        }
-                        disabled={
-                            saving
-                        }
-                    >
-                        {saving ? (
-                            <>
-                                <LoaderCircle
-                                    size={17}
-                                    className={
-                                        styles.spinner
-                                    }
-                                />
-
-                                Enviando...
-                            </>
-                        ) : (
-                            <>
-                                <Upload
-                                    size={17}
-                                />
-
-                                Enviar arquivo
-                            </>
-                        )}
-                    </button>
+                    <ButtonLink to={backPath} inert={saving}>Cancelar</ButtonLink>
+                    <Button type="submit" variant="primary" loading={saving}>
+                        {!saving && <Upload size={17} aria-hidden="true" />}
+                        {saving ? "Enviando arquivo…" : "Enviar arquivo"}
+                    </Button>
                 </div>
             </form>
         </div>

@@ -40,22 +40,6 @@
     font-weight: normal;
   }
 
-  // Selection styles
-  &:not(.readonly):not(.ProseMirror-hideselection) {
-    ::selection {
-      background-color: var(--tt-selection-color);
-    }
-
-    .selection::selection {
-      background: transparent;
-    }
-  }
-
-  .selection {
-    display: inline;
-    background-color: var(--tt-selection-color);
-  }
-
   // Selected node styles
   .ProseMirror-selectednode:not(img):not(pre):not(.react-renderer) {
     border-radius: var(--tt-radius-md);

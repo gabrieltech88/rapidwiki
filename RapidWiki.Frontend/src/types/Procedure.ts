@@ -29,6 +29,12 @@ export interface Procedure {
 
 
 export interface ProcedureDetails extends Procedure {
+    version?: number;
+    approvalOnly?: boolean;
+    hasPublishedVersion?: boolean;
+    canChangeDepartments?: boolean;
+    canEdit?: boolean;
+    canDelete?: boolean;
     departments: Department[];
 
     createdAt: string;

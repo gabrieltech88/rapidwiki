@@ -47,6 +47,12 @@ interface GetProceduresResponse {
 
 
 interface GetProcedureByIdResponse {
+    somenteAprovacao?: boolean;
+    possuiVersaoPublicada?: boolean;
+    podeAlterarDepartamentos?: boolean;
+    podeEditar?: boolean;
+    podeExcluir?: boolean;
+    versao?: number;
     id: string;
 
     titulo: string;
@@ -79,6 +85,7 @@ interface ApiDraft {
     atualizadoEm: string;
 
     possuiVersaoPublicada: boolean;
+    podeDescartar: boolean;
 }
 
 
@@ -92,6 +99,7 @@ interface GetDraftsResponse {
 
 
 interface CreateProcedureRequest {
+    nivelMinimo: number;
     titulo: string;
     descricao: string;
 
@@ -104,6 +112,7 @@ interface CreateProcedureRequest {
 
 
 interface UpdateProcedureRequest {
+    versao?: number;
     id: string;
 
     titulo: string;
@@ -148,6 +157,7 @@ export interface DraftProcedure {
     lastUpdate: string;
 
     hasPublishedVersion: boolean;
+    canDiscard: boolean;
 }
 
 
@@ -229,6 +239,12 @@ function mapProcedureDetails(
 
     return {
         id: procedure.id,
+        version: procedure.versao,
+        approvalOnly: procedure.somenteAprovacao,
+        hasPublishedVersion: procedure.possuiVersaoPublicada,
+        canChangeDepartments: procedure.podeAlterarDepartamentos,
+        canEdit: procedure.podeEditar,
+        canDelete: procedure.podeExcluir,
 
         title:
             procedure.titulo,
@@ -298,6 +314,7 @@ function mapDraft(
 
         hasPublishedVersion:
             draft.possuiVersaoPublicada,
+        canDiscard: draft.podeDescartar,
     };
 }
 
@@ -576,7 +593,8 @@ export async function getProcedureForEdit(
 
 
 export async function createProcedure(
-    input: ProcedureInput
+    input: ProcedureInput,
+    nivelMinimo = 0
 ): Promise<SaveProcedureResult> {
     if (
         input.departmentIds.length ===
@@ -590,6 +608,7 @@ export async function createProcedure(
 
     const request: CreateProcedureRequest =
         {
+            nivelMinimo,
             titulo:
                 input.title,
 
@@ -623,7 +642,8 @@ export async function createProcedure(
 
 export async function updateProcedure(
     procedureId: string,
-    input: ProcedureInput
+    input: ProcedureInput,
+    versao: number
 ): Promise<SaveProcedureResult> {
     if (
         input.departmentIds.length ===
@@ -637,6 +657,7 @@ export async function updateProcedure(
 
     const request: UpdateProcedureRequest =
         {
+            versao,
             id:
                 procedureId,
 

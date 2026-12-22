@@ -4,6 +4,7 @@ using RapidWiki.Domain.Entities;
 
 public interface IUsuarioRepository : IRepository<Usuario>
 {
+    Task<Usuario?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken);
     Task<(IReadOnlyCollection<Usuario> Items, int TotalItems)> GetPagedAsync(int page,string? search,int pageSize, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -20,4 +21,9 @@ public interface IUsuarioRepository : IRepository<Usuario>
     /// Dos IDs informados, devolve os de usuários com login ativo e perfil Editor ou Admin.
     /// </summary>
     Task<IReadOnlyCollection<Guid>> GetIdsGestoresAtivosAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Dos IDs informados, devolve os de usuários ativos cuja role tem nível Gestor.
+    /// </summary>
+    Task<IReadOnlyCollection<Guid>> GetIdsNivelGestorAtivosAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
 }

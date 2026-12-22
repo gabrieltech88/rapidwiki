@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using RapidWiki.Domain.Entities;
+using RapidWiki.Infrastructure.Services;
 
 namespace RapidWiki.Infrastructure.Persistence;
 
@@ -9,13 +10,13 @@ public class DatabaseSeeder
 {
     private readonly RapidWikiDbContext _context;
     private readonly UserManager<IdentityUser<Guid>> _userManager;
-    private readonly RoleManager<IdentityRole<Guid>> _roleManager;
+    private readonly RoleService _roleManager;
     private readonly IConfiguration _configuration;
 
     public DatabaseSeeder(
         RapidWikiDbContext context,
         UserManager<IdentityUser<Guid>> userManager,
-        RoleManager<IdentityRole<Guid>> roleManager,
+        RoleService roleManager,
         IConfiguration configuration)
     {
         _context = context;
@@ -26,37 +27,8 @@ public class DatabaseSeeder
 
     public async Task SeedAsync()
     {
-        await SeedRolesAsync();
+        await _roleManager.SeedAsync();
         await SeedAdminAsync();
-    }
-
-    private async Task SeedRolesAsync()
-    {
-        string[] roles =
-        [
-            "Admin",
-            "Editor",
-            "User"
-        ];
-
-        foreach (var role in roles)
-        {
-            if (await _roleManager.RoleExistsAsync(role))
-            {
-                continue;
-            }
-
-            var result = await _roleManager.CreateAsync(
-                new IdentityRole<Guid>(role)
-            );
-
-            if (!result.Succeeded)
-            {
-                throw new InvalidOperationException(
-                    $"Não foi possível criar a role {role}: {GetErrors(result)}"
-                );
-            }
-        }
     }
 
     private async Task SeedAdminAsync()
@@ -160,21 +132,6 @@ public class DatabaseSeeder
             await _context.SaveChangesAsync();
         }
 
-        if (!await _userManager.IsInRoleAsync(identityUser, "Admin"))
-        {
-            var roleResult =
-                await _userManager.AddToRoleAsync(
-                    identityUser,
-                    "Admin"
-                );
-
-            if (!roleResult.Succeeded)
-            {
-                throw new InvalidOperationException(
-                    $"Não foi possível atribuir a role Admin: {GetErrors(roleResult)}"
-                );
-            }
-        }
     }
 
     private static string GetErrors(IdentityResult result)

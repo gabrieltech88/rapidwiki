@@ -1,27 +1,14 @@
 import { createBrowserRouter } from "react-router";
 
 import { AppLayout } from "@/components/AppLayout/AppLayout";
+import { LoadingScreen } from "@/components/LoadingScreen/LoadingScreen";
 import { ProtectedRoute } from "@/components/ProtectedRoute/ProtectedRoute";
 
-import { Admin } from "@/pages/Admin/Admin";
-import { ArquivoForm } from "@/pages/ArquivoForm/ArquivoForm";
-import { Arquivos } from "@/pages/Arquivos/Arquivos";
 import { ChangePassword } from "@/pages/ChangePassword/ChangePassword";
-import { Department } from "@/pages/Department/Department";
-import { Departments } from "@/pages/Departments/Departments";
-import { DocumentationStandard } from "@/pages/DocumentationStandard/DocumentationStandard";
-import { Drafts } from "@/pages/Drafts/Drafts";
-import { GmudDetail } from "@/pages/Gmud/GmudDetail";
-import { GmudForm } from "@/pages/Gmud/GmudForm";
-import { GmudList } from "@/pages/Gmud/GmudList";
 import { Home } from "@/pages/Home/Home";
 import { Login } from "@/pages/Login/Login";
-import { MindMapCatalog } from "@/pages/MindMaps/MindMapCatalog";
 import { NotFound } from "@/pages/NotFound/NotFound";
-import { MindMapCreate } from "@/pages/MindMaps/MindMapCreate";
 import { ForgotPassword, ResetPassword } from "@/pages/PasswordRecovery/PasswordRecovery";
-import { Procedure } from "@/pages/Procedure/Procedure";
-import { ProcedureForm } from "@/pages/ProcedureForm/ProcedureForm";
 
 export const router = createBrowserRouter([
     {
@@ -39,6 +26,7 @@ export const router = createBrowserRouter([
 
     {
         element: <ProtectedRoute />,
+        HydrateFallback: LoadingScreen,
 
         children: [
             {
@@ -53,41 +41,54 @@ export const router = createBrowserRouter([
 
                     {
                         path: "admin",
-                        element: <Admin />,
+                        lazy: async () => ({ Component: (await import("@/pages/Admin/Admin")).Admin }),
                     },
 
                     {
+                        path: "admin/saude-api",
+                        lazy: async () => ({ Component: (await import("@/pages/Admin/ApiHealth")).ApiHealth }),
+                    },
+
+                    {
+                        path: "admin/gmud",
+                        lazy: async () => ({ Component: (await import("@/pages/Admin/GmudCatalogAdmin")).GmudCatalogAdmin }),
+                    },
+
+                    { path: "notifications", lazy: async () => ({ Component: (await import("@/pages/Notifications/Notifications")).Notifications }) },
+                    { path: "avisos", lazy: async () => ({ Component: (await import("@/pages/Avisos/Avisos")).Avisos }) },
+                    { path: "avisos/novo", lazy: async () => ({ Component: (await import("@/pages/Avisos/AvisoForm")).AvisoForm }) },
+                    { path: "avisos/:id", lazy: async () => ({ Component: (await import("@/pages/Avisos/Avisos")).Aviso }) },
+                    { path: "avisos/:id/indicadores", lazy: async () => ({ Component: (await import("@/pages/Avisos/AvisoIndicadores")).AvisoIndicadores }) },
+                    { path: "avisos/:id/editar", lazy: async () => ({ Component: (await import("@/pages/Avisos/AvisoForm")).AvisoForm }) },
+
+                    {
                         path: "drafts",
-                        element: <Drafts />,
+                        lazy: async () => ({ Component: (await import("@/pages/Drafts/Drafts")).Drafts }),
                     },
 
                     {
                         path: "procedures/drafts",
-                        element: <Drafts />,
+                        lazy: async () => ({ Component: (await import("@/pages/Drafts/Drafts")).Drafts }),
                     },
 
                     {
                         path: "departments",
-                        element: <Departments />,
+                        lazy: async () => ({ Component: (await import("@/pages/Departments/Departments")).Departments }),
                     },
 
                     {
                         path: "departments/:departmentId",
-                        element: (
-                            <Department section="procedures" />
-                        ),
+                        lazy: async () => ({ Component: (await import("@/pages/Department/Department")).Department }),
                     },
 
                     {
                         path: "departments/:departmentId/procedures",
-                        element: (
-                            <Department section="procedures" />
-                        ),
+                        lazy: async () => ({ Component: (await import("@/pages/Department/Department")).Department }),
                     },
 
-                    { path: "departments/:departmentId/mind-maps", element: <MindMapCatalog /> },
-                    { path: "drafts/mind-maps", element: <MindMapCatalog draftsOnly /> },
-                    { path: "mind-maps/new", element: <MindMapCreate /> },
+                    { path: "departments/:departmentId/mind-maps", lazy: async () => ({ Component: (await import("@/pages/MindMaps/MindMapCatalog")).MindMapCatalog }) },
+                    { path: "drafts/mind-maps", lazy: async () => ({ Component: (await import("@/pages/MindMaps/MindMapCatalog")).DraftMindMapCatalog }) },
+                    { path: "mind-maps/new", lazy: async () => ({ Component: (await import("@/pages/MindMaps/MindMapCreate")).MindMapCreate }) },
                     {
                         path: "mind-maps/:mindMapId",
                         lazy: async () => ({ Component: (await import("@/pages/MindMaps/MindMapView")).MindMapView }),
@@ -99,52 +100,52 @@ export const router = createBrowserRouter([
 
                     {
                         path: "departments/:departmentId/arquivos",
-                        element: <Arquivos />,
+                        lazy: async () => ({ Component: (await import("@/pages/Arquivos/Arquivos")).Arquivos }),
                     },
 
                     {
                         path: "arquivos/novo",
-                        element: <ArquivoForm />,
+                        lazy: async () => ({ Component: (await import("@/pages/ArquivoForm/ArquivoForm")).ArquivoForm }),
                     },
 
                     {
                         path: "procedures/new",
-                        element: <ProcedureForm />,
+                        lazy: async () => ({ Component: (await import("@/pages/ProcedureForm/ProcedureForm")).ProcedureForm }),
                     },
 
                     {
                         path: "documentation-standard",
-                        element: <DocumentationStandard />,
+                        lazy: async () => ({ Component: (await import("@/pages/DocumentationStandard/DocumentationStandard")).DocumentationStandard }),
                     },
 
                     {
                         path: "procedures/:procedureId",
-                        element: <Procedure />,
+                        lazy: async () => ({ Component: (await import("@/pages/Procedure/Procedure")).Procedure }),
                     },
 
                     {
                         path: "procedures/:procedureId/edit",
-                        element: <ProcedureForm />,
+                        lazy: async () => ({ Component: (await import("@/pages/ProcedureForm/ProcedureForm")).ProcedureForm }),
                     },
 
                     {
                         path: "gmuds",
-                        element: <GmudList />,
+                        lazy: async () => ({ Component: (await import("@/pages/Gmud/GmudList")).GmudList }),
                     },
 
                     {
                         path: "gmuds/nova",
-                        element: <GmudForm />,
+                        lazy: async () => ({ Component: (await import("@/pages/Gmud/GmudForm")).GmudForm }),
                     },
 
                     {
                         path: "gmuds/:gmudId",
-                        element: <GmudDetail />,
+                        lazy: async () => ({ Component: (await import("@/pages/Gmud/GmudDetail")).GmudDetail }),
                     },
 
                     {
                         path: "gmuds/:gmudId/editar",
-                        element: <GmudForm />,
+                        lazy: async () => ({ Component: (await import("@/pages/Gmud/GmudForm")).GmudForm }),
                     },
                 ],
             },

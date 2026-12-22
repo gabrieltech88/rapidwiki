@@ -1,6 +1,7 @@
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { createMindMapId } from "@/lib/mind-map-document";
 import { diffMapData, applyProjection, rebaseMapData, type MapOperation, type MapProjection } from "@/lib/mind-map-operations";
 import type { CanvasPoint, MindMapData } from "@/types/MindMap";
 
@@ -20,6 +21,7 @@ interface Snapshot { versao: number; dados: MindMapData }
 interface Pulse extends Pick<Snapshot, "versao"> {
     participantes: MapParticipant[];
     self: string;
+    salaPendente: boolean;
     vinculosVisiveis: string[];
 }
 interface Pending { operation: MapOperation; target: MindMapData }
@@ -30,6 +32,7 @@ interface Input {
     saved: MindMapData | null;
     version: number;
     group?: string;
+    textPending: boolean;
     kind: MapOperation["tipo"];
     generation: number;
     confirm: (snapshot: Snapshot, local: MindMapData) => void;
@@ -41,10 +44,13 @@ interface Channel {
     lease: (id: string | null) => void;
     schedule: () => void;
     expectClose: (value: boolean) => void;
+    recheckRoom: () => void;
 }
 
-const initialPresence = { participantes: [] as MapParticipant[], self: "" };
-const disconnected: Channel = { flush: async () => null, lease: () => {}, schedule: () => {}, expectClose: () => {} };
+const initialPresence = { participantes: [] as MapParticipant[], self: "", versao: 0, salaPendente: null as boolean | null };
+const disconnected: Channel = {
+    flush: async () => null, lease: () => {}, schedule: () => {}, expectClose: () => {}, recheckRoom: () => {},
+};
 const hubUrl = `${String(import.meta.env.VITE_API_URL ?? "/app/v1").replace(/\/$/, "")}/hubs/mind-maps`;
 
 function readyToSave(dados: MindMapData) {
@@ -54,6 +60,7 @@ function readyToSave(dados: MindMapData) {
 
 function commandError(error: unknown) {
     const message = error instanceof Error ? error.message : "";
+    if (message.endsWith("because user is unauthorized")) return "acesso";
     return ["conflito", "acesso", "sessao", "invalido", "bloqueado", "limite"].find(code => message.endsWith(code));
 }
 
@@ -63,7 +70,11 @@ export function useMindMapCollaboration(input: Input) {
     const channel = useRef<Channel>(disconnected);
     const presenceOut = useRef({ cursor: null as CanvasPoint | null, selecionados: [] as string[], previa: [] as MapPreview[] });
     const lease = useCallback((id: string | null) => channel.current.lease(id), []);
-    const preview = useCallback((nodes: MapPreview[]) => { presenceOut.current.previa = nodes; }, []);
+    const [previewPending, setPreviewPending] = useState(false);
+    const preview = useCallback((nodes: MapPreview[]) => {
+        presenceOut.current.previa = nodes;
+        setPreviewPending(nodes.length > 0);
+    }, []);
     const select = useCallback((ids: string[]) => { presenceOut.current.selecionados = ids; }, []);
     const [presence, setPresence] = useState(initialPresence);
     const [state, setState] = useState<LinkState>("connecting");
@@ -81,7 +92,9 @@ export function useMindMapCollaboration(input: Input) {
         let ready = false;
         let stopped = false;
         let pulseBusy = false;
+        let roomCheck = 0;
         let ownClosure = false;
+        let closureMessage: string | undefined;
         let base: Snapshot = { dados: initial.saved, versao: initial.version };
         let optimistic = initial.local;
         let pending: Pending | null = null;
@@ -104,6 +117,17 @@ export function useMindMapCollaboration(input: Input) {
             void name.stop();
         }
 
+        function close(message: string) {
+            if (!live || stopped) return;
+            if (!ownClosure) {
+                fail(message, "closed");
+                return;
+            }
+            closureMessage = message;
+            ready = false;
+            setState("closed");
+        }
+
         function sync(snapshot: Snapshot, from: MindMapData, desired: MindMapData) {
             const result = rebaseMapData(snapshot.dados, diffMapData(from, desired));
             if (!result) {
@@ -121,6 +145,7 @@ export function useMindMapCollaboration(input: Input) {
             if (!ready || event.versao <= base.versao) return;
             if (inFlight || event.versaoAnterior !== base.versao) {
                 deferred.push(event);
+                setPresence(current => ({ ...current, versao: Math.max(current.versao, event.versao) }));
                 return;
             }
             const next = { dados: applyProjection(base.dados, event), versao: event.versao };
@@ -128,8 +153,9 @@ export function useMindMapCollaboration(input: Input) {
         }
 
         async function recover() {
+            const previous = base;
             const fresh = await name.invoke<Snapshot>("Snapshot");
-            if (!live || stopped) return;
+            if (!live || !ready || stopped || inFlight || base !== previous) return;
             if (sync(fresh, base.dados, optimistic)) deferred = [];
         }
 
@@ -141,7 +167,7 @@ export function useMindMapCollaboration(input: Input) {
                 const changes = diffMapData(base.dados, optimistic);
                 if (!changes.length) return base.versao;
                 setUnconfirmed(true);
-                pending = { operation: { id: crypto.randomUUID(), versaoEsperada: base.versao,
+                pending = { operation: { id: createMindMapId(), versaoEsperada: base.versao,
                     tipo: latest.current.kind, alteracoes: changes }, target: optimistic };
             }
             const request = pending;
@@ -198,7 +224,7 @@ export function useMindMapCollaboration(input: Input) {
 
         function schedule() {
             window.clearTimeout(debounce);
-            if (!live || !ready || stopped || inFlight || latest.current.group === "drag" || latest.current.group === "resize")
+            if (!live || !ready || stopped || inFlight || ["drag", "resize", "metadata"].includes(latest.current.group ?? ""))
                 return;
             if (pending || (readyToSave(optimistic) && diffMapData(base.dados, optimistic).length))
                 debounce = window.setTimeout(() => { void flushOne(); }, latest.current.group ? 650 : 220);
@@ -206,6 +232,8 @@ export function useMindMapCollaboration(input: Input) {
 
         async function join() {
             if (!live || stopped || name.state !== HubConnectionState.Connected) return;
+            roomCheck++;
+            setPresence(initialPresence);
             try {
                 const fresh = await name.invoke<Snapshot>("Join", mapId, revision);
                 if (!live || stopped) return;
@@ -222,7 +250,7 @@ export function useMindMapCollaboration(input: Input) {
             } catch (error) {
                 const problem = commandError(error);
                 if (problem === "acesso" || problem === "conflito") {
-                    fail(problem === "acesso" ? "Você não tem mais acesso a esta revisão." : "A revisão foi encerrada.", "closed");
+                    close(problem === "acesso" ? "Você não tem mais acesso a esta revisão." : "A revisão foi encerrada.");
                 } else if (live && !stopped) {
                     setState("offline");
                     retry = window.setTimeout(() => void join(), 4000);
@@ -260,17 +288,25 @@ export function useMindMapCollaboration(input: Input) {
             } catch { /* Pulse revalidates the current connection. */ }
         }
 
+        function recheckRoom() {
+            // A pulse already in flight can describe the room before the HTTP conflict.
+            roomCheck++;
+            setPresence(current => ({ ...current, salaPendente: null }));
+        }
+
         async function pulse() {
             if (!ready || stopped || pulseBusy || name.state !== HubConnectionState.Connected) return;
             pulseBusy = true;
+            const check = roomCheck;
             try {
                 const outgoing = presenceOut.current;
                 const status = await name.invoke<Pulse>("Pulse", {
-                    ...outgoing, pendente: Boolean(outgoing.previa.length || pending || diffMapData(base.dados, optimistic).length),
+                    ...outgoing, pendente: Boolean(latest.current.textPending || outgoing.previa.length ||
+                        pending || diffMapData(base.dados, optimistic).length),
                     previa: outgoing.previa.slice(0, 300),
                 });
-                if (!live || stopped) return;
-                setPresence(status);
+                if (!live || !ready || stopped || check !== roomCheck) return;
+                setPresence(current => ({ ...status, versao: Math.max(current.versao, status.versao) }));
                 if (held && Date.now() - renewedAt > 4000) void lease(held);
                 const visible = new Set(status.vinculosVisiveis);
                 const prior = base.dados.conteudo.nos.filter(node => node.procedimentoId).map(node => node.id);
@@ -278,26 +314,28 @@ export function useMindMapCollaboration(input: Input) {
                 if (!pending && !inFlight && (deferred.length || status.versao > base.versao || visibilityChanged)) await recover();
             } catch (error) {
                 const problem = commandError(error);
-                if (problem === "acesso" || problem === "conflito") fail("A revisão foi encerrada ou seu acesso foi revogado.", "closed");
+                if (problem === "acesso" || problem === "conflito") close("A revisão foi encerrada ou seu acesso foi revogado.");
                 else if (problem === "sessao" && live && !stopped) {
                     ready = false;
                     setState("reconnecting");
                     void join();
-                }
+                } else if (live && !stopped && check === roomCheck) recheckRoom();
             } finally {
                 pulseBusy = false;
             }
         }
 
         channel.current = {
-            flush, lease: id => { void lease(id); }, expectClose: value => { ownClosure = value; },
+            flush, lease: id => { void lease(id); },
+            expectClose: value => {
+                ownClosure = value;
+                if (!value && closureMessage) fail(closureMessage, "closed");
+            },
             schedule: () => { optimistic = latest.current.local ?? optimistic; schedule(); },
+            recheckRoom,
         };
         name.on("Applied", receive);
-        name.on("Closed", () => {
-            if (!ownClosure) fail("A revisão foi encerrada ou seu acesso mudou. Alterações pendentes não foram publicadas.", "closed");
-            else ready = false;
-        });
+        name.on("Closed", () => close("A revisão foi encerrada ou seu acesso mudou. Alterações pendentes não foram publicadas."));
         name.onreconnecting(() => {
             if (!live || stopped) return;
             ready = false;
@@ -326,12 +364,18 @@ export function useMindMapCollaboration(input: Input) {
     }, [mapId, revisionId, generation]);
 
     useEffect(() => { channel.current.schedule(); }, [local, group]);
+    const collaboratorPending = presence.salaPendente && presence.participantes.some(participant =>
+        participant.conexao !== presence.self && (participant.pendente || participant.previa.length > 0));
+    const publicationWait = collaboratorPending ? "Operações colaborativas pendentes"
+        : presence.salaPendente !== false || presence.versao > input.version ? "Aguardando estabilidade da sala" : null;
     return {
         state: revisionId ? state : "idle" as const, sending, unconfirmed: Boolean(revisionId && unconfirmed),
+        previewPending, publicationWait,
         participants: revisionId ? presence.participantes : [],
         self: presence.self,
         flush: () => channel.current.flush(),
         expectClose: (value: boolean) => channel.current.expectClose(value),
+        recheckRoom: () => channel.current.recheckRoom(),
         lease, preview, select,
         cursor: (cursor: CanvasPoint | null) => {
             presenceOut.current.cursor = cursor && Math.abs(cursor.x) <= 200000 && Math.abs(cursor.y) <= 200000 ? cursor : null;

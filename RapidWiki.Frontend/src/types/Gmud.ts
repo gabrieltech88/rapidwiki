@@ -36,18 +36,21 @@ export type AcaoGmud =
     | "ExecucaoIniciada"
     | "ExecucaoEncerrada"
     | "AvaliacaoRegistrada"
-    | "Concluida";
+    | "Concluida"
+    | "AtribuicoesAlteradas"
+    | "DepartamentosImpactadosAlterados";
 
 export interface UsuarioResumo {
     id: string;
     nome: string;
 }
 
-/** Usuário ativo para os seletores do formulário. `gestor`: Editor ou Admin, pode ser validador. */
+/** Usuário ativo para seletores. `gestor` indica permissão efetiva de validação; `nivelGestor` é o nível da role. */
 export interface UsuarioGmud extends UsuarioResumo {
     gestor: boolean;
     email: string;
     telefone: string | null;
+    nivelGestor: boolean;
 }
 
 export interface DepartamentoResumo {
@@ -68,6 +71,7 @@ export interface GmudListItem {
     codigo: string | null;
     titulo: string;
     tipo: TipoGmud;
+    tipoNome: string;
     prioridade: PrioridadeGmud;
     status: StatusGmud;
     risco: NivelRisco;
@@ -97,6 +101,7 @@ export interface GmudFiltros {
     status?: StatusGmud;
     tipo?: TipoGmud;
     ambiente?: string;
+    departamentoImpactadoId?: string;
     de?: string;
     ate?: string;
 }
@@ -117,6 +122,8 @@ export interface GmudPasso {
     ordem: number;
     descricao: string;
     responsavel: string;
+    responsavelUsuarioId: string | null;
+    responsavelUsuario: UsuarioResumo | null;
     status: StatusPassoGmud;
     executadoEm: string | null;
     executadoPor: UsuarioResumo | null;
@@ -180,6 +187,8 @@ export interface GmudAcoes {
 }
 
 export interface GmudDetalhe {
+    tipoNome: string;
+    departamentosImpactados: DepartamentoResumo[];
     id: string;
     codigo: string | null;
     titulo: string;
@@ -191,6 +200,9 @@ export interface GmudDetalhe {
     justificativa: string;
     protocolosIxc: string[];
     ambientesAfetados: string[];
+    ambientesSelecionados: { id: string; nome: string }[];
+    impactoOpcaoId: string | null;
+    impactoOpcaoNome: string | null;
     documentacoes: string[];
     haveraIndisponibilidade: boolean;
     duracaoIndisponibilidadeMinutos: number | null;
@@ -225,6 +237,7 @@ export interface GmudDetalhe {
     criadoEm: string;
     atualizadoEm: string;
     validadores: GmudValidador[];
+    gestoresEnvolvidos: UsuarioResumo[];
     passosExecucao: GmudPasso[];
     comunicacoes: GmudComunicacao[];
     historico: GmudHistorico[];
@@ -239,6 +252,7 @@ export interface GmudDetalhe {
 export interface DadosPasso {
     descricao: string;
     responsavel: string;
+    responsavelUsuarioId: string | null;
 }
 
 export interface DadosComunicacao {
@@ -258,6 +272,9 @@ export interface GmudFormulario {
     justificativa: string;
     protocolosIxc: string[];
     ambientesAfetados: string[];
+    ambienteIds?: string[];
+    departamentoImpactadoIds?: string[];
+    impactoOpcaoId?: string | null;
     documentacoes: string[];
     haveraIndisponibilidade: boolean;
     duracaoIndisponibilidadeMinutos: number | null;
@@ -277,6 +294,7 @@ export interface GmudFormulario {
     responsavelTecnicoId: string | null;
     executorIds: string[];
     validadorIds: string[];
+    gestorIds: string[];
     recursosNecessarios: string;
     passosExecucao: DadosPasso[];
     comunicacoes: DadosComunicacao[];

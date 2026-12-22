@@ -106,7 +106,9 @@ export function toggleBlockquote(editor: Editor | null): boolean {
         "codeBlock",
       ]) && blocks.length === 1
 
-    // No selection, find the the cursor position
+    const hadTextSelection = state.selection instanceof TextSelection && !state.selection.empty
+
+    // Find the selected block before conversion.
     if (
       (state.selection.empty || state.selection instanceof TextSelection) &&
       isPossibleToTurnInto
@@ -153,7 +155,7 @@ export function toggleBlockquote(editor: Editor | null): boolean {
 
     toggle.run()
 
-    editor.chain().focus().selectTextblockEnd().run()
+    if (!hadTextSelection) editor.chain().focus().selectTextblockEnd().run()
 
     return true
   } catch {

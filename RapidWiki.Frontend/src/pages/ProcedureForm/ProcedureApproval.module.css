@@ -1,0 +1,16 @@
+.panel {
+    display: grid;
+    gap: var(--rw-space-3);
+    padding: var(--rw-space-4);
+    margin-block: var(--rw-space-4);
+    border: 1px solid var(--rw-border);
+    border-radius: var(--rw-radius-panel);
+    background: var(--rw-surface);
+}
+.panel h2 { margin: 0; font: 650 var(--rw-font-section) var(--rw-font-heading); }
+.panel p { margin: 0; }
+.panel > button { justify-self: start; }
+.departments { list-style: none; margin: 0; padding: 0; }
+.departments li, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rw-space-3); }
+.departments li { justify-content: space-between; padding-block: var(--rw-space-2); border-bottom: 1px solid var(--rw-border); }
+.parecer { white-space: pre-wrap; overflow-wrap: anywhere; }

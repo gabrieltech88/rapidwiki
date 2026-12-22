@@ -86,6 +86,7 @@ export function getGmuds(filtros: GmudFiltros, signal?: AbortSignal): Promise<Gm
                 status: filtros.status,
                 tipo: filtros.tipo,
                 ambiente: filtros.ambiente,
+                departamentoImpactadoId: filtros.departamentoImpactadoId,
                 de: filtros.de,
                 ate: filtros.ate,
             },
@@ -110,9 +111,9 @@ export function getUsuariosGmud(signal?: AbortSignal): Promise<UsuarioGmud[]> {
     }, "Não foi possível carregar os usuários.");
 }
 
-export function getAmbientesGmud(signal?: AbortSignal): Promise<string[]> {
+export function getAmbientesGmud(signal?: AbortSignal, historico = false): Promise<string[]> {
     return executar(async () => {
-        const { data } = await api.get<string[]>(`${BASE}/get_ambientes`, { signal });
+        const { data } = await api.get<string[]>(`${BASE}/get_ambientes`, { signal, params: { historico } });
         return data;
     }, "Não foi possível carregar os ambientes.");
 }

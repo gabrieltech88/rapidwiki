@@ -78,6 +78,17 @@ public class UsuarioRepository : IUsuarioRepository
             );
     }
 
+    public async Task<Usuario?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken)
+    {
+        // Serializa as alterações de vínculos antes da leitura da coleção.
+        var rows = await _context.Usuarios.FromSqlInterpolated(
+            $"SELECT * FROM Usuarios WHERE Id = {id} FOR UPDATE").ToListAsync(cancellationToken);
+        var usuario = rows.SingleOrDefault();
+        if (usuario is not null)
+            await _context.Entry(usuario).Collection(item => item.Departamentos).LoadAsync(cancellationToken);
+        return usuario;
+    }
+
     public Task UpdateAsync(Usuario entity)
     {
         throw new NotImplementedException();
@@ -86,6 +97,7 @@ public class UsuarioRepository : IUsuarioRepository
     public async Task<IReadOnlyList<UsuarioGmudDto>> GetAtivosGmudAsync(CancellationToken cancellationToken = default)
     {
         var gestores = IdsGestores();
+        var nivelGestor = IdsNivelGestor();
 
         return await UsuariosAtivos()
             .Join(_context.Users, usuario => usuario.Id, conta => conta.Id, (usuario, conta) => new { usuario, conta })
@@ -95,7 +107,8 @@ public class UsuarioRepository : IUsuarioRepository
                 item.usuario.Nome,
                 gestores.Contains(item.usuario.Id),
                 item.conta.Email ?? string.Empty,
-                item.conta.PhoneNumber))
+                item.conta.PhoneNumber,
+                nivelGestor.Contains(item.usuario.Id)))
             .ToListAsync(cancellationToken);
     }
 
@@ -109,6 +122,16 @@ public class UsuarioRepository : IUsuarioRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<Guid>> GetIdsNivelGestorAtivosAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        var nivelGestor = IdsNivelGestor();
+
+        return await UsuariosAtivos()
+            .Where(usuario => ids.Contains(usuario.Id) && nivelGestor.Contains(usuario.Id))
+            .Select(usuario => usuario.Id)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyCollection<Guid>> GetIdsAtivosAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
     {
         return await UsuariosAtivos()
@@ -117,11 +140,22 @@ public class UsuarioRepository : IUsuarioRepository
             .ToListAsync(cancellationToken);
     }
 
-    // Contas com perfil Editor ou Admin.
+    // Elegibilidade para validar GMUD. A marca Gerente é consultada separadamente.
     private IQueryable<Guid> IdsGestores() =>
         from vinculo in _context.UserRoles
         join perfil in _context.Roles on vinculo.RoleId equals perfil.Id
-        where perfil.Name == Roles.Admin || perfil.Name == Roles.Editor
+        join nivel in _context.RoleClaims on perfil.Id equals nivel.RoleId
+        where nivel.ClaimType == Permissions.LevelClaim &&
+              (perfil.NormalizedName == "ADMIN" || nivel.ClaimValue == "editor" || nivel.ClaimValue == "gestor") &&
+              _context.RoleClaims.Any(permissao => permissao.RoleId == perfil.Id &&
+                  permissao.ClaimType == Permissions.Claim && permissao.ClaimValue == Permissions.Gmuds.RegistrarValidacao)
+        select vinculo.UserId;
+
+    private IQueryable<Guid> IdsNivelGestor() =>
+        from vinculo in _context.UserRoles
+        join perfil in _context.Roles on vinculo.RoleId equals perfil.Id
+        join nivel in _context.RoleClaims on perfil.Id equals nivel.RoleId
+        where nivel.ClaimType == Permissions.LevelClaim && nivel.ClaimValue == "gestor"
         select vinculo.UserId;
 
     // O login ativo é representado por EmailConfirmed na conta Identity, como em AuthenticationService.

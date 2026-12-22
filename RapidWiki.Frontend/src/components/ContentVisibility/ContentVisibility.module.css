@@ -1,0 +1,19 @@
+.details { max-width: 100%; }
+.details summary {
+    width: fit-content;
+    padding: var(--rw-space-2) var(--rw-space-3);
+    min-height: var(--rw-control);
+    border: 1px solid var(--rw-border-control);
+    border-radius: var(--rw-radius-control);
+    background: var(--rw-surface);
+    color: var(--rw-text);
+    font-size: var(--rw-font-sm);
+    cursor: pointer;
+}
+.settings {
+    display: grid;
+    gap: var(--rw-space-2);
+    margin-block: var(--rw-space-2);
+}
+.settings button { justify-self: start; }
+.settings small { color: var(--rw-text-muted); }

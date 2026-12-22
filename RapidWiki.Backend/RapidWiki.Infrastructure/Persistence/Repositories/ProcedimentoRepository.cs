@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using Microsoft.EntityFrameworkCore;
 using RapidWiki.Application.Common.Dto;
 using RapidWiki.Application.GetProcedimentosRequest;
@@ -22,7 +23,7 @@ public class ProcedimentoRepository : IProcedimentoRepository
         return result.Entity;
     }
 
-    public async Task<GetProcedimentosResult> GetPagedByUserAsync(Guid usuarioId, bool hasGlobalAccess, int page, string? search, Guid? departamentoId, StatusProcedimento? status, CancellationToken cancellationToken = default)
+    public async Task<GetProcedimentosResult> GetPagedByUserAsync(ContentAccess acesso, int page, string? search, Guid? departamentoId, StatusProcedimento? status, CancellationToken cancellationToken = default)
     {
         const int pageSize = 8;
 
@@ -31,7 +32,10 @@ public class ProcedimentoRepository : IProcedimentoRepository
             page = 1;
         }
 
-        var query = _context.Procedimentos.AsNoTracking().AsQueryable();
+        var query = _context.Procedimentos.AsNoTracking().Visiveis(acesso);
+        if (!acesso.Global)
+            query = query.Where(p => p.Status == StatusProcedimento.Publicado ||
+                acesso.PodeEditar);
 
         if (status.HasValue)
         {
@@ -42,18 +46,14 @@ public class ProcedimentoRepository : IProcedimentoRepository
         {
             var departamentoSelecionadoId = departamentoId.Value;
 
-            if (hasGlobalAccess)
+            if (acesso.Global)
             {
                 query = query.Where(p => p.Departamentos.Any(d => d.Id == departamentoSelecionadoId));
             }
             else
             {
-                query = query.Where(p => p.Departamentos.Any(d => d.Id == departamentoSelecionadoId && d.Usuarios.Any(u => u.Id == usuarioId)));
+                query = query.Where(p => p.Departamentos.Any(d => d.Id == departamentoSelecionadoId && d.Usuarios.Any(u => u.Id == acesso.Id)));
             }
-        }
-        else if (!hasGlobalAccess)
-        {
-            query = query.Where(p => p.Departamentos.Any(d => d.Usuarios.Any(u => u.Id == usuarioId)));
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -93,16 +93,13 @@ public class ProcedimentoRepository : IProcedimentoRepository
         };
     }
 
-    public async Task<Procedimento?> GetByIdForUpdateAsync(Guid procedimentoId, Guid usuarioId, bool hasGlobalAccess, CancellationToken cancellationToken = default)
+    public async Task<Procedimento?> GetByIdForUpdateAsync(Guid procedimentoId, ContentAccess acesso, CancellationToken cancellationToken = default)
     {
-        var query = _context.Procedimentos
+        var query = _context.Procedimentos.Editaveis(acesso)
             .Include(p => p.Departamentos)
+            .Include(p => p.Rascunho!).ThenInclude(r => r.Departamentos)
             .Where(p => p.Id == procedimentoId);
 
-        if (!hasGlobalAccess)
-        {
-            query = query.Where(p => p.Departamentos.Any(d => d.Usuarios.Any(u => u.Id == usuarioId)));
-        }
 
         return await query.FirstOrDefaultAsync(cancellationToken);
     }
@@ -127,18 +124,14 @@ public class ProcedimentoRepository : IProcedimentoRepository
     }
 
     public async Task<Procedimento?> GetByIdByUserAsync(
-        Guid procedimentoId, Guid usuarioId, bool hasGlobalAccess, CancellationToken cancellationToken = default)
+        Guid procedimentoId, ContentAccess acesso, CancellationToken cancellationToken = default)
     {
         var query = _context.Procedimentos
-            .AsNoTracking()
+            .AsNoTracking().Visiveis(acesso)
             .Include(p => p.Autor)
             .Include(p => p.Departamentos)
             .Where(p => p.Id == procedimentoId);
 
-        if (!hasGlobalAccess)
-        {
-            query = query.Where(p => p.Departamentos.Any(d => d.Usuarios.Any(u => u.Id == usuarioId)));
-        }
 
         return await query.FirstOrDefaultAsync(cancellationToken);
     }

@@ -1,237 +1,60 @@
-import {
-    useEffect,
-    useState,
-    type FormEvent,
-} from "react";
-
-import {
-    BookOpen,
-    Eye,
-    EyeOff,
-} from "lucide-react";
-
-import { Link, useNavigate } from "react-router";
-
+import { isAxiosError } from "axios";
+import { useState, type FormEvent } from "react";
+import { Link, Navigate, useLocation } from "react-router";
+import { AuthScreen, PasswordInput, SessionUnavailable } from "@/components/AuthScreen/AuthScreen";
+import styles from "@/components/AuthScreen/AuthScreen.module.css";
+import { LoadingScreen } from "@/components/LoadingScreen/LoadingScreen";
+import { Button, Field, Input } from "@/design-system/Controls";
+import { Callout } from "@/design-system/Feedback";
 import { useAuth } from "@/hooks/useAuth";
-
-import styles from "./Login.module.css";
-
+import { getLoginDestination } from "@/routes/loginDestination";
 
 export function Login() {
-    const navigate = useNavigate();
+    const { state } = useLocation();
+    const destination = getLoginDestination(state);
+    const { login, user, isLoading, sessionUnavailable } = useAuth();
+    const [pending, setPending] = useState(false);
+    const [error, setError] = useState("");
 
-    const {
-        login,
-        isAuthenticated,
-        isLoading,
-    } = useAuth();
+    if (isLoading && !pending) return <LoadingScreen />;
+    if (sessionUnavailable) return <SessionUnavailable />;
+    if (user?.mustChangePassword) return <Navigate to="/change-password" replace state={{ destination }} />;
+    if (user) return <Navigate to={destination} replace />;
 
-
-    const [email, setEmail] =
-        useState("");
-
-    const [password, setPassword] =
-        useState("");
-
-    const [showPassword, setShowPassword] =
-        useState(false);
-
-    const [loading, setLoading] =
-        useState(false);
-
-    const [error, setError] =
-        useState("");
-
-
-    useEffect(() => {
-        if (
-            !isLoading &&
-            isAuthenticated
-        ) {
-            navigate("/", {
-                replace: true,
-            });
-        }
-    }, [
-        isAuthenticated,
-        isLoading,
-        navigate,
-    ]);
-
-
-    async function handleSubmit(
-        event: FormEvent<HTMLFormElement>
-    ) {
+    async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-
+        if (pending || isLoading) return;
+        const data = new FormData(event.currentTarget);
+        setPending(true);
         setError("");
-
-        const normalizedEmail =
-            email.trim();
-
-        if (
-            !normalizedEmail ||
-            !password
-        ) {
-            setError(
-                "Preencha o e-mail e a senha."
-            );
-
-            return;
-        }
-
-        setLoading(true);
-
         try {
-            await login(
-                normalizedEmail,
-                password
-            );
-
-            navigate("/", {
-                replace: true,
-            });
-        } catch {
-            setError(
-                "E-mail ou senha inválidos."
-            );
+            const outcome = await login(String(data.get("email")).trim(), String(data.get("password")));
+            if (outcome === "not-established") {
+                setError("A sessão não foi estabelecida. Entre novamente.");
+            }
+        } catch (problem) {
+            const status = isAxiosError(problem) ? problem.response?.status : undefined;
+            setError(status === 403 || status === 401 || status === 400
+                ? "E-mail ou senha inválidos."
+                : "Não foi possível entrar agora. Tente novamente.");
         } finally {
-            setLoading(false);
+            setPending(false);
         }
     }
 
-
     return (
-        <main className={styles.page}>
-            <div className={styles.container}>
-                <header className={styles.header}>
-                    <div className={styles.brand}>
-                        <BookOpen size={20} />
-
-                        <span>
-                            RapidWiki
-                        </span>
-                    </div>
-
-                    <div
-                        className={
-                            styles.introduction
-                        }
-                    >
-                        <h1>
-                            Acesse sua conta
-                        </h1>
-
-                        <p>
-                            Entre para acessar a base
-                            de conhecimento.
-                        </p>
-                    </div>
-                </header>
-
-                <form
-                    className={styles.form}
-                    onSubmit={handleSubmit}
-                >
-                    <div className={styles.field}>
-                        <label htmlFor="email">
-                            E-mail
-                        </label>
-
-                        <input
-                            id="email"
-                            type="email"
-                            value={email}
-                            onChange={(event) =>
-                                setEmail(
-                                    event.target.value
-                                )
-                            }
-                            placeholder="nome@empresa.com"
-                            autoComplete="email"
-                            autoFocus
-                            disabled={loading}
-                        />
-                    </div>
-
-                    <div className={styles.field}>
-                        <label htmlFor="password">
-                            Senha
-                        </label>
-
-                        <div
-                            className={
-                                styles.passwordInput
-                            }
-                        >
-                            <input
-                                id="password"
-                                type={
-                                    showPassword
-                                        ? "text"
-                                        : "password"
-                                }
-                                value={password}
-                                onChange={(event) =>
-                                    setPassword(
-                                        event.target.value
-                                    )
-                                }
-                                placeholder="Sua senha"
-                                autoComplete="current-password"
-                                disabled={loading}
-                            />
-
-                            <button
-                                type="button"
-                                className={
-                                    styles.passwordButton
-                                }
-                                onClick={() =>
-                                    setShowPassword(
-                                        (current) =>
-                                            !current
-                                    )
-                                }
-                                aria-label={
-                                    showPassword
-                                        ? "Ocultar senha"
-                                        : "Mostrar senha"
-                                }
-                                disabled={loading}
-                            >
-                                {showPassword ? (
-                                    <EyeOff size={16} />
-                                ) : (
-                                    <Eye size={16} />
-                                )}
-                            </button>
-                        </div>
-                        <Link className={styles.forgotPasswordLink} to="/forgot-password">Esqueci minha senha</Link>
-                    </div>
-
-                    {error && (
-                        <p className={styles.error}>
-                            {error}
-                        </p>
-                    )}
-
-                    <button
-                        type="submit"
-                        className={
-                            styles.submitButton
-                        }
-                        disabled={
-                            loading ||
-                            isLoading
-                        }
-                    >
-                        {loading
-                            ? "Entrando..."
-                            : "Entrar"}
-                    </button>
-                </form>
-            </div>
-        </main>
+        <AuthScreen title="Acesse sua conta" description="Entre para acessar a base de conhecimento da RapidWiki.">
+            <form className={styles.form} onSubmit={submit} aria-busy={pending}>
+                <Field id="email" label="E-mail" required>
+                    {props => <Input {...props} name="email" type="email" autoComplete="username" disabled={pending} />}
+                </Field>
+                <Field id="password" label="Senha" required>
+                    {props => <PasswordInput {...props} name="password" label="senha" autoComplete="current-password" disabled={pending} />}
+                </Field>
+                <Link className={styles.link} to="/forgot-password" state={{ destination }}>Esqueci minha senha</Link>
+                <div aria-live="polite">{error && <Callout tone="danger" title={error} />}</div>
+                <Button type="submit" variant="primary" loading={pending} disabled={isLoading}>{pending ? "Entrando…" : "Entrar"}</Button>
+            </form>
+        </AuthScreen>
     );
 }

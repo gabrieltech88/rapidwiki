@@ -11,6 +11,7 @@ public class ProcedimentoProfile : Profile
     public ProcedimentoProfile()
     {
         CreateMap<CreateProcedimentoRequest, Procedimento>()
+            .ForMember(dest => dest.NivelMinimo, opt => opt.Ignore())
             .ForMember(
                 dest => dest.Id,
                 opt => opt.Ignore()

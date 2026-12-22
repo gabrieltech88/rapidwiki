@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.Common;
 using RapidWiki.Application.Common.Dto;
@@ -14,19 +15,22 @@ public class GetProcedimentoByIdHandler
     private readonly IProcedimentoRepository
         _procedimentoRepository;
 
+    private readonly IProcedimentoRascunhoRepository _rascunhos;
+
     private readonly ICurrentUser
         _currentUser;
 
 
     public GetProcedimentoByIdHandler(
         IProcedimentoRepository procedimentoRepository,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser, IProcedimentoRascunhoRepository rascunhos)
     {
         _procedimentoRepository =
             procedimentoRepository;
 
         _currentUser =
             currentUser;
+        _rascunhos = rascunhos;
     }
 
 
@@ -34,30 +38,13 @@ public class GetProcedimentoByIdHandler
         GetProcedimentoByIdRequest request,
         CancellationToken cancellationToken)
     {
-        var usuarioId =
-            _currentUser.Id;
-
-        var isAdmin =
-            _currentUser.IsInRole(
-                "Admin"
-            );
-
-        var isEditor =
-            _currentUser.IsInRole(
-                "Editor"
-            );
-
-        var canViewDrafts =
-            isAdmin ||
-            isEditor;
-
+        var acesso = ContentAccess.From(_currentUser);
 
         var procedimento =
             await _procedimentoRepository
                 .GetByIdByUserAsync(
                     request.Id,
-                    usuarioId,
-                    isAdmin,
+                    acesso,
                     cancellationToken
                 );
 
@@ -79,7 +66,8 @@ public class GetProcedimentoByIdHandler
             procedimento.Status ==
                 StatusProcedimento.Rascunho
             &&
-            !canViewDrafts
+            (!acesso.PodeEditarProcedimento(procedimento) ||
+             !_currentUser.HasPermission(Permissions.Procedimentos.ListarRascunhos))
         )
         {
             throw new UnauthorizedAccessException(
@@ -88,8 +76,22 @@ public class GetProcedimentoByIdHandler
         }
 
 
+        var podeEditar = acesso.PodeEditarProcedimento(procedimento) &&
+            _currentUser.HasPermission(Permissions.Procedimentos.ConsultarEdicao) &&
+            _currentUser.HasPermission(Permissions.Procedimentos.Atualizar);
+        var podeExcluir = acesso.PodeEditarConteudo(procedimento) &&
+            _currentUser.HasPermission(Permissions.Procedimentos.Excluir);
+        if ((podeEditar || podeExcluir) && await _rascunhos.GetByProcedimentoIdAsync(request.Id, cancellationToken) is not null &&
+            await _rascunhos.GetByProcedimentoIdByUserAsync(request.Id, acesso, cancellationToken) is null)
+        {
+            podeEditar = false;
+            podeExcluir = false;
+        }
+
         return new GetProcedimentoByIdResult
         {
+            PodeEditar = podeEditar,
+            PodeExcluir = podeExcluir,
             Id =
                 procedimento.Id,
 

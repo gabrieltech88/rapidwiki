@@ -1,7 +1,13 @@
 namespace RapidWiki.Domain.Entities;
 
-public class Arquivo
+public class Arquivo : IConteudoDepartamental
 {
+    public int NivelAutor { get; set; }
+    public int NivelMinimo { get; set; }
+    public int NivelRestricao { get; set; }
+    public Guid? RestritoPorId { get; set; }
+
+    public Guid AutorId { get; set; }
     public Guid Id { get; set; }
     public string Nome { get; set; }
     public string Tipo { get; set; }

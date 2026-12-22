@@ -1,309 +1,72 @@
-import { useToast } from "@/contexts/ToastContext";
+import { useState, type FormEvent } from "react";
+import { Navigate, useLocation } from "react-router";
 import { getOperationError } from "@/api/operationError";
-import {
-    useState,
-    type FormEvent,
-} from "react";
-
-import {
-    Eye,
-    EyeOff,
-    KeyRound,
-} from "lucide-react";
-
-import {
-    Navigate,
-} from "react-router";
-
+import { AuthScreen, PasswordInput, SessionUnavailable } from "@/components/AuthScreen/AuthScreen";
+import styles from "@/components/AuthScreen/AuthScreen.module.css";
 import { LoadingScreen } from "@/components/LoadingScreen/LoadingScreen";
-
+import { useToast } from "@/contexts/ToastContext";
+import { Button, Field } from "@/design-system/Controls";
+import { Callout } from "@/design-system/Feedback";
 import { useAuth } from "@/hooks/useAuth";
-
-import {
-    changePassword,
-} from "@/services/authService";
-
-import styles from "./ChangePassword.module.css";
+import { getLoginDestination } from "@/routes/loginDestination";
+import { changePassword } from "@/services/authService";
 
 export function ChangePassword() {
+    const { state } = useLocation();
+    const destination = getLoginDestination(state);
+    const { user, isLoading, sessionUnavailable, refreshUser } = useAuth();
     const notify = useToast();
-    const {
-        user,
-        isAuthenticated,
-        isLoading,
-        refreshUser,
-    } = useAuth();
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
 
-    const [currentPassword, setCurrentPassword] =
-        useState("");
+    if (isLoading) return <LoadingScreen />;
+    if (sessionUnavailable) return <SessionUnavailable />;
+    if (!user) return <Navigate to="/login" replace state={{ destination }} />;
+    if (!user.mustChangePassword) return <Navigate to={destination} replace />;
 
-    const [newPassword, setNewPassword] =
-        useState("");
-
-    const [confirmPassword, setConfirmPassword] =
-        useState("");
-
-    const [showCurrentPassword, setShowCurrentPassword] =
-        useState(false);
-
-    const [showNewPassword, setShowNewPassword] =
-        useState(false);
-
-    const [showConfirmPassword, setShowConfirmPassword] =
-        useState(false);
-
-    const [error, setError] =
-        useState("");
-
-    const [saving, setSaving] =
-        useState(false);
-
-    if (isLoading) {
-        return <LoadingScreen />;
-    }
-
-    if (!isAuthenticated) {
-        return (
-            <Navigate
-                to="/login"
-                replace
-            />
-        );
-    }
-
-    if (!user?.mustChangePassword) {
-        return (
-            <Navigate
-                to="/"
-                replace
-            />
-        );
-    }
-
-    async function handleSubmit(
-        event: FormEvent<HTMLFormElement>
-    ) {
+    async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (saving) return;
-
-        if (
-            !currentPassword ||
-            !newPassword ||
-            !confirmPassword
-        ) {
-            setError(
-                "Preencha todos os campos."
-            );
-
+        const data = new FormData(event.currentTarget);
+        const currentPassword = String(data.get("current"));
+        const newPassword = String(data.get("next"));
+        if (newPassword !== data.get("confirmation")) {
+            setError("As novas senhas não coincidem.");
             return;
         }
-
-        if (
-            newPassword !==
-            confirmPassword
-        ) {
-            setError(
-                "As novas senhas não coincidem."
-            );
-
+        if (newPassword === currentPassword) {
+            setError("A nova senha deve ser diferente da senha atual.");
             return;
         }
-
-        if (
-            currentPassword ===
-            newPassword
-        ) {
-            setError(
-                "A nova senha deve ser diferente da senha atual."
-            );
-
-            return;
-        }
-
         setSaving(true);
         setError("");
-
         try {
-            await changePassword({
-                currentPassword,
-                newPassword,
-            });
-
+            await changePassword({ currentPassword, newPassword });
             notify({ type: "success", message: "Senha alterada com sucesso." });
             await refreshUser();
-        } catch (error) {
-            const message = getOperationError(
-                error,
-                "Não foi possível alterar a senha.",
-                "Verifique a senha atual e os requisitos da nova senha.",
-            );
-            if (message) {
-                setError(message);
-                notify({ type: "error", message });
-            }
+        } catch (problem) {
+            setError(getOperationError(problem, "Não foi possível alterar a senha.",
+                "Verifique a senha atual e os requisitos da nova senha.") ?? "");
         } finally {
             setSaving(false);
         }
     }
 
     return (
-        <main className={styles.page}>
-            <section className={styles.card}>
-                <div className={styles.icon}>
-                    <KeyRound size={22} />
-                </div>
-
-                <div className={styles.header}>
-                    <h1>
-                        Altere sua senha
-                    </h1>
-
-                    <p>
-                        Por segurança, você precisa criar uma nova senha antes de continuar no RapidWiki.
-                    </p>
-                </div>
-
-                <form
-                    className={styles.form}
-                    onSubmit={handleSubmit}
-                >
-                    <label>
-                        Senha atual
-
-                        <div className={styles.passwordField}>
-                            <input
-                                type={
-                                    showCurrentPassword
-                                        ? "text"
-                                        : "password"
-                                }
-                                value={currentPassword}
-                                onChange={(event) =>
-                                    setCurrentPassword(
-                                        event.target.value
-                                    )
-                                }
-                                autoComplete="current-password"
-                                placeholder="Digite sua senha provisória"
-                                disabled={saving}
-                            />
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setShowCurrentPassword(
-                                        (current) =>
-                                            !current
-                                    )
-                                }
-                                tabIndex={-1}
-                            >
-                                {showCurrentPassword ? (
-                                    <EyeOff size={17} />
-                                ) : (
-                                    <Eye size={17} />
-                                )}
-                            </button>
-                        </div>
-                    </label>
-
-                    <label>
-                        Nova senha
-
-                        <div className={styles.passwordField}>
-                            <input
-                                type={
-                                    showNewPassword
-                                        ? "text"
-                                        : "password"
-                                }
-                                value={newPassword}
-                                onChange={(event) =>
-                                    setNewPassword(
-                                        event.target.value
-                                    )
-                                }
-                                autoComplete="new-password"
-                                placeholder="Digite sua nova senha"
-                                disabled={saving}
-                            />
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setShowNewPassword(
-                                        (current) =>
-                                            !current
-                                    )
-                                }
-                                tabIndex={-1}
-                            >
-                                {showNewPassword ? (
-                                    <EyeOff size={17} />
-                                ) : (
-                                    <Eye size={17} />
-                                )}
-                            </button>
-                        </div>
-                    </label>
-
-                    <label>
-                        Confirmar nova senha
-
-                        <div className={styles.passwordField}>
-                            <input
-                                type={
-                                    showConfirmPassword
-                                        ? "text"
-                                        : "password"
-                                }
-                                value={confirmPassword}
-                                onChange={(event) =>
-                                    setConfirmPassword(
-                                        event.target.value
-                                    )
-                                }
-                                autoComplete="new-password"
-                                placeholder="Digite novamente a nova senha"
-                                disabled={saving}
-                            />
-
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setShowConfirmPassword(
-                                        (current) =>
-                                            !current
-                                    )
-                                }
-                                tabIndex={-1}
-                            >
-                                {showConfirmPassword ? (
-                                    <EyeOff size={17} />
-                                ) : (
-                                    <Eye size={17} />
-                                )}
-                            </button>
-                        </div>
-                    </label>
-
-                    {error && (
-                        <div className={styles.error}>
-                            {error}
-                        </div>
-                    )}
-
-                    <button
-                        type="submit"
-                        className={styles.submitButton}
-                        disabled={saving}
-                    >
-                        {saving
-                            ? "Alterando..."
-                            : "Alterar senha"}
-                    </button>
-                </form>
-            </section>
-        </main>
+        <AuthScreen title="Altere sua senha" description="Crie uma nova senha para continuar na RapidWiki.">
+            <form className={styles.form} onSubmit={submit} aria-busy={saving}>
+                <Field id="current" label="Senha atual" required>
+                    {props => <PasswordInput {...props} name="current" label="senha atual" autoComplete="current-password" disabled={saving} />}
+                </Field>
+                <Field id="next" label="Nova senha" required>
+                    {props => <PasswordInput {...props} name="next" label="nova senha" autoComplete="new-password" disabled={saving} />}
+                </Field>
+                <Field id="confirmation" label="Confirme a nova senha" required>
+                    {props => <PasswordInput {...props} name="confirmation" label="confirmação" autoComplete="new-password" disabled={saving} />}
+                </Field>
+                <div aria-live="polite">{error && <Callout tone="danger" title={error} />}</div>
+                <Button variant="primary" type="submit" loading={saving}>{saving ? "Alterando…" : "Alterar senha"}</Button>
+            </form>
+        </AuthScreen>
     );
 }

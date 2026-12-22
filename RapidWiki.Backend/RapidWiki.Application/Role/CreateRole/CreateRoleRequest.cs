@@ -4,5 +4,6 @@ namespace RapidWiki.Application.CreateRole;
 
 public class CreateRoleRequest : IRequest<Guid>
 {
-    required public string RoleName { get; set; } 
+    public string Nivel { get; set; } = "leitor";
+    public required string RoleName { get; set; }
 }

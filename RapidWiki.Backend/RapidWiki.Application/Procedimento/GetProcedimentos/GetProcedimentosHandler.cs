@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.GetProcedimentosRequest;
 using RapidWiki.Application.Interfaces;
@@ -17,13 +18,12 @@ public class GetProcedimentosHandler : IRequestHandler<GetProcedimentosRequest, 
 
     public async Task<GetProcedimentosResult> Handle(GetProcedimentosRequest request, CancellationToken cancellationToken)
     {
-        var userId = _currentUser.Id;
-        var isAdmin = _currentUser.IsInRole("Admin");
-        var isEditor = _currentUser.IsInRole("Editor");
+        var acesso = ContentAccess.From(_currentUser);
+        var canViewDrafts = acesso.PodeEditar && _currentUser.HasPermission(Permissions.Procedimentos.ListarRascunhos);
 
         StatusProcedimento? status = request.Status;
 
-        if (!isAdmin && !isEditor)
+        if (!canViewDrafts)
         {
             if (status == StatusProcedimento.Rascunho)
             {
@@ -37,8 +37,7 @@ public class GetProcedimentosHandler : IRequestHandler<GetProcedimentosRequest, 
 
         return await _procedimentoRepository
             .GetPagedByUserAsync(
-                userId,
-                isAdmin,
+                acesso,
                 request.Page,
                 request.Search,
                 request.DepartamentoId,

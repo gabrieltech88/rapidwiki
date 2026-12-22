@@ -1,0 +1,1 @@
+function e(e,t){if(e.pathname!==t.pathname||e.hash!==t.hash)return!1;let n=new URLSearchParams(e.search),r=new URLSearchParams(t.search),i=n.get(`aba`)===`atividades`!=(r.get(`aba`)===`atividades`);return n.delete(`aba`),r.delete(`aba`),i&&n.toString()===r.toString()}export{e as t};

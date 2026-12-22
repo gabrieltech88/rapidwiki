@@ -1,35 +1,17 @@
-import { useToast } from "@/contexts/ToastContext";
-import { getOperationError } from "@/api/operationError";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import clsx from "clsx";
 import {
-    Building2,
-    ChevronDown,
-    ChevronsUpDown,
-    ClipboardList,
-    Files,
-    FileText,
-    Home,
-    LogOut,
-    Moon,
-    Network,
-    PanelLeftClose,
-    PanelLeftOpen,
-    Plus,
-    PlusSquare,
-    Settings,
-    Sun,
-    UserRound,
-    X,
+    Building2, ChevronDown, ClipboardList, Files, FileText, Home, Megaphone, Network,
+    PanelLeftClose, PanelLeftOpen, Plus, Settings, Star, X, type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactElement } from "react";
-import { Link, NavLink, useMatch, useSearchParams } from "react-router";
+import { useState, type MouseEvent } from "react";
+import { Link, useMatch, useSearchParams } from "react-router";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tiptap-ui-primitive/tooltip";
+import { Button } from "@/design-system/Controls";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useDepartmentFavorites } from "@/hooks/useDepartmentFavorites";
-
+import { permissoesAviso } from "@/types/Aviso";
 import styles from "./Sidebar.module.css";
 
 interface SidebarProps {
@@ -39,345 +21,186 @@ interface SidebarProps {
     menuContainer?: HTMLElement | null;
 }
 
-function SidebarTooltip({ label, enabled, children }: {
-    label: string;
-    enabled: boolean;
-    children: ReactElement;
-}) {
-    return (
-        <Tooltip placement="right" delay={250} open={enabled ? undefined : false}>
-            <TooltipTrigger asChild>{children}</TooltipTrigger>
-            <TooltipContent>{label}</TooltipContent>
-        </Tooltip>
-    );
-}
-
-function SidebarLink({ to, label, icon, collapsed, onClick, legacyActive }: {
+interface Destination {
     to: string;
     label: string;
-    icon: ReactElement;
-    collapsed: boolean;
-    onClick?: () => void;
-    legacyActive?: boolean;
-}) {
-    return (
-        <SidebarTooltip label={label} enabled={collapsed}>
-            <NavLink
-                to={to}
-                end
-                aria-current={legacyActive ? "page" : undefined}
-                onClick={onClick}
-                className={({ isActive }) => clsx(styles.navItem, (isActive || legacyActive) && styles.active)}
-            >
-                {icon}
-                <span className={styles.itemLabel}>{label}</span>
-            </NavLink>
-        </SidebarTooltip>
-    );
+    icon: LucideIcon;
+    current?: boolean;
+    within?: boolean;
 }
 
-function AccountMenu({ collapsed, onClose }: { collapsed: boolean; onClose?: () => void }) {
-    const { user, isLoading, logout } = useAuth();
-    const notify = useToast();
-    const { theme, toggleTheme } = useTheme();
+function NavigationLink({ to, label, icon: Icon, current, within, onClose }: Destination & { onClose?: () => void }) {
+    const exact = useMatch({ path: to, end: true });
+    const isCurrent = current || Boolean(exact);
 
-    if (isLoading || !user) {
-        return null;
-    }
-
-    const name = user.name.trim();
-    const initials = name.split(/\s+/).slice(0, 2).map(([initial]) => initial).join("").toUpperCase();
-    const accountLabel = name ? `Menu da conta de ${name}` : "Menu da conta";
-
-    async function handleLogout() {
-        onClose?.();
-        try {
-            await logout();
-        } catch (error) {
-            const message = getOperationError(error, "Não foi possível encerrar a sessão no servidor.");
-            if (message) notify({ type: "error", message });
-        }
+    function closeOnNavigation(event: MouseEvent<HTMLAnchorElement>) {
+        if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onClose?.();
     }
 
     return (
-        <footer className={styles.account}>
-            <DropdownMenu.Root>
-                <SidebarTooltip label="Menu da conta" enabled={collapsed}>
-                    <DropdownMenu.Trigger className={styles.accountTrigger} aria-label={accountLabel}>
-                        <span className={styles.avatar} aria-hidden="true">
-                            {initials || <UserRound size={16} />}
-                        </span>
-                        <span className={styles.accountIdentity}>
-                            {name && <strong>{name}</strong>}
-                            <span>{user.role}</span>
-                        </span>
-                        <ChevronsUpDown className={styles.accountChevron} size={15} aria-hidden="true" />
-                    </DropdownMenu.Trigger>
-                </SidebarTooltip>
-
-                <DropdownMenu.Content
-                    className={styles.accountMenu}
-                    side={collapsed ? "right" : "top"}
-                    align={collapsed ? "end" : "start"}
-                    sideOffset={8}
-                    collisionPadding={8}
-                >
-                    <DropdownMenu.Label className={styles.menuIdentity}>
-                        {name && <strong>{name}</strong>}
-                        <span>{user.role}</span>
-                    </DropdownMenu.Label>
-                    <DropdownMenu.Separator className={styles.menuSeparator} />
-                    <DropdownMenu.Item className={styles.menuItem} onSelect={toggleTheme}>
-                        {theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
-                        {theme === "dark" ? "Usar tema claro" : "Usar tema escuro"}
-                    </DropdownMenu.Item>
-                    <DropdownMenu.Item className={styles.menuItem} onSelect={() => void handleLogout()}>
-                        <LogOut size={16} aria-hidden="true" /> Sair
-                    </DropdownMenu.Item>
-                </DropdownMenu.Content>
-            </DropdownMenu.Root>
-        </footer>
+        <Link to={to} title={label} aria-current={isCurrent ? "page" : undefined}
+            data-active={isCurrent || within || undefined} className={styles.navItem} onClick={closeOnNavigation}>
+            <Icon size={18} aria-hidden="true" />
+            <span className={styles.itemLabel}>{label}</span>
+        </Link>
     );
 }
 
 export function Sidebar({ collapsed = false, onToggleCollapsed, onClose, menuContainer }: SidebarProps) {
-    const { hasRole } = useAuth();
+    const { theme } = useTheme();
+    const { can, hasRole } = useAuth();
     const { favorites, reloadFavorites } = useDepartmentFavorites();
     const [favoritesOpen, setFavoritesOpen] = useState(true);
     const [selection, setSelection] = useState<{ routeId?: string; departmentId?: string }>();
     const activeDepartmentId = useMatch("/departments/:departmentId/*")?.params.departmentId;
-    const legacyProcedures = useMatch("/departments/:departmentId");
-    const gmudRoute = useMatch("/gmuds/:gmudId/*");
-    const viewingGmud = Boolean(gmudRoute && gmudRoute.params.gmudId !== "nova");
-    const expandedDepartmentId = selection && selection.routeId === activeDepartmentId
-        ? selection.departmentId
-        : activeDepartmentId;
-    const departments = favorites.status === "ready" ? favorites.departments : [];
-    const showFavorites = !collapsed && favoritesOpen;
-    const canUpload = hasRole("Admin");
-    const canWrite = canUpload || hasRole("Editor");
+    const legacyDepartment = useMatch("/departments/:departmentId")?.params.departmentId;
+    const departmentSection = useMatch("/departments/:departmentId/:section")?.params.section;
+    const gmudRoute = useMatch("/gmuds/*");
+    const newsRoute = useMatch("/avisos/*");
+    const adminRoute = useMatch("/admin/*");
+    const draftsRoute = useMatch("/drafts/*");
+    const legacyDrafts = useMatch("/procedures/drafts");
     const mapRoute = useMatch("/mind-maps/:mapId/*");
     const [search] = useSearchParams();
     const department = activeDepartmentId ?? (mapRoute ? search.get("department") : null);
-    const createSearch = department ? `?${new URLSearchParams({ department })}` : "";
-    const uploadSearch = department ? `?${new URLSearchParams({ departmentId: department })}` : "";
+
+    const canEdit = hasRole("Admin") || hasRole("Editor");
+    const canProcedureDrafts = canEdit && can("procedimentos.listar-rascunhos");
+    const canMapDrafts = canEdit && can("mapas-mentais.consultar-edicao");
+    const canListDepartments = can("departamentos.listar");
+    const mapDraftOrigin = Boolean(mapRoute && search.get("from") === "drafts");
+    const favoriteContext = activeDepartmentId ?? (mapDraftOrigin ? undefined : department ?? undefined);
+    const expandedDepartment = selection?.routeId === favoriteContext && selection ? selection.departmentId : favoriteContext;
+    const visibleFavorites = !collapsed && favoritesOpen;
+    const departmentLinks = [
+        { allowed: can("procedimentos.listar"), segment: "procedures", label: "Procedimentos", icon: FileText },
+        { allowed: can("mapas-mentais.listar"), segment: "mind-maps", label: "Mapas mentais", icon: Network },
+        { allowed: can("arquivos.listar"), segment: "arquivos", label: "Arquivos", icon: Files },
+    ].filter(item => item.allowed);
+    const canSeeFavorites = canListDepartments && can("departamentos.listar-favoritos") && departmentLinks.length > 0;
+
+    const createSearch = department ? "?" + new URLSearchParams({ department }) : "";
+    const uploadSearch = department ? "?" + new URLSearchParams({ departmentId: department }) : "";
+    const createItems = [
+        { allowed: canEdit && can("procedimentos.criar"), to: "/procedures/new" + createSearch, label: "Novo procedimento", icon: FileText },
+        { allowed: canEdit && can("mapas-mentais.criar"), to: "/mind-maps/new" + createSearch, label: "Novo mapa mental", icon: Network },
+        { allowed: hasRole("Admin") && can("arquivos.enviar"), to: "/arquivos/novo" + uploadSearch, label: "Enviar arquivo", icon: Files },
+        { allowed: canEdit && can("gmuds.criar"), to: "/gmuds/nova", label: "Nova GMUD", icon: ClipboardList },
+        { allowed: canEdit && can(permissoesAviso.consultar) && can(permissoesAviso.criar), to: "/avisos/novo", label: "Novo aviso", icon: Megaphone },
+    ].filter(item => item.allowed);
+
+    const modules = [
+        { allowed: true, to: "/", label: "Início", icon: Home },
+        { allowed: canListDepartments, to: "/departments", label: "Departamentos", icon: Building2, within: Boolean(activeDepartmentId || (mapRoute && !mapDraftOrigin && department)) },
+        { allowed: can(permissoesAviso.consultar), to: "/avisos", label: "Mural de avisos", icon: Megaphone, within: Boolean(newsRoute) },
+        { allowed: can("gmuds.listar"), to: "/gmuds", label: "GMUDs", icon: ClipboardList, within: Boolean(gmudRoute) },
+        {
+            allowed: canProcedureDrafts || canMapDrafts, to: canProcedureDrafts ? "/drafts" : "/drafts/mind-maps",
+            label: "Rascunhos", icon: FileText, within: Boolean(draftsRoute || legacyDrafts || mapDraftOrigin), current: Boolean(legacyDrafts),
+        },
+    ];
     const collapseLabel = collapsed ? "Expandir barra lateral" : "Recolher barra lateral";
 
-    function toggleFavorites() {
-        if (collapsed) {
-            setFavoritesOpen(true);
-            onToggleCollapsed?.();
-        } else {
-            setFavoritesOpen((value) => !value);
-        }
-    }
-
     return (
-        <aside className={clsx(styles.sidebar, collapsed && styles.collapsed, onClose && styles.mobile)}>
-            <header className={styles.header}>
+        <aside data-rw-theme={theme} className={clsx(styles.sidebar, collapsed && styles.collapsed, onClose && styles.mobile)}>
+            <div className={styles.brandRow}>
                 <div className={styles.brand}>
-                    <img src="/favicon.png" alt="" width={24} height={24} />
+                    <img src="/favicon.png" alt="" width={26} height={26} />
                     <span>RapidWiki</span>
                 </div>
-
-                {onToggleCollapsed && (
-                    <SidebarTooltip label={collapseLabel} enabled>
-                        <button
-                            className={styles.iconButton}
-                            type="button"
-                            aria-label={collapseLabel}
-                            aria-expanded={!collapsed}
-                            aria-controls="sidebar-navigation"
-                            onClick={onToggleCollapsed}
-                        >
-                            {collapsed
-                                ? <PanelLeftOpen size={18} aria-hidden="true" />
-                                : <PanelLeftClose size={18} aria-hidden="true" />}
-                        </button>
-                    </SidebarTooltip>
+                {onClose ? (
+                    <Button variant="ghost" iconOnly aria-label="Fechar menu" onClick={onClose}>
+                        <X size={19} aria-hidden="true" />
+                    </Button>
+                ) : (
+                    <Button variant="ghost" iconOnly aria-label={collapseLabel} title={collapseLabel}
+                        aria-expanded={!collapsed} aria-controls="sidebar-navigation" onClick={onToggleCollapsed}>
+                        {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
+                    </Button>
                 )}
-
-                {onClose && (
-                    <button className={styles.iconButton} type="button" aria-label="Fechar menu" onClick={onClose}>
-                        <X size={18} aria-hidden="true" />
-                    </button>
-                )}
-            </header>
-
+            </div>
             <nav className={styles.navigation} id="sidebar-navigation" aria-label="Navegação principal">
-                <div className={styles.section} role="group" aria-label="Acesso rápido">
-                    <h2 className={styles.sectionTitle}>Acesso rápido</h2>
-                    <SidebarLink
-                        to="/"
-                        label="Início"
-                        icon={<Home size={17} aria-hidden="true" />}
-                        collapsed={collapsed}
-                        onClick={onClose}
-                    />
-                    <SidebarLink
-                        to="/departments"
-                        label="Departamentos"
-                        icon={<Building2 size={17} aria-hidden="true" />}
-                        collapsed={collapsed}
-                        onClick={onClose}
-                    />
-                    {canWrite && (
-                        <>
-                            <DropdownMenu.Root modal={false}>
-                                <DropdownMenu.Trigger className={styles.createTrigger} aria-label="Criar">
-                                    <Plus size={17} aria-hidden="true" />
-                                    <span className={styles.itemLabel}>Criar</span>
-                                    {!collapsed && <ChevronDown size={14} aria-hidden="true" />}
-                                </DropdownMenu.Trigger>
-                                <DropdownMenu.Portal container={menuContainer}>
-                                    <DropdownMenu.Content className={clsx(styles.accountMenu, styles.createMenu)}
-                                        side={collapsed ? "right" : "bottom"} align="start" sideOffset={6}>
-                                        {([
-                                            [`/procedures/new${createSearch}`, "Novo procedimento", FileText],
-                                            [`/mind-maps/new${createSearch}`, "Novo mapa mental", Network],
-                                            ...(canUpload ? [[`/arquivos/novo${uploadSearch}`, "Enviar arquivo", Files] as const] : []),
-                                        ] as const).map(([path, label, Icon]) =>
-                                            <DropdownMenu.Item key={label} className={styles.menuItem} asChild onSelect={onClose}>
-                                                <Link to={path}><Icon size={16} aria-hidden="true" />{label}</Link>
-                                            </DropdownMenu.Item>
-                                        )}
-                                    </DropdownMenu.Content>
-                                </DropdownMenu.Portal>
-                            </DropdownMenu.Root>
-                            <SidebarLink
-                                to="/drafts"
-                                label="Rascunhos"
-                                icon={<FileText size={17} aria-hidden="true" />}
-                                collapsed={collapsed}
-                                onClick={onClose}
-                            />
-                        </>
-                    )}
+                {createItems.length > 0 && (
+                    <DropdownMenu.Root modal={false}>
+                        <DropdownMenu.Trigger asChild>
+                            <Button variant="primary" className={styles.create} iconOnly={collapsed} aria-label="Criar" title={collapsed ? "Criar" : undefined}>
+                                <Plus size={18} aria-hidden="true" />
+                                <span className={styles.itemLabel}>Criar</span>
+                                {!collapsed && <ChevronDown size={15} aria-hidden="true" />}
+                            </Button>
+                        </DropdownMenu.Trigger>
+                        <DropdownMenu.Portal container={menuContainer ?? undefined}>
+                            <DropdownMenu.Content data-rw-theme={theme} className={styles.createMenu}
+                                side={collapsed ? "right" : "bottom"} align="start" sideOffset={6} collisionPadding={12}>
+                                {createItems.map(({ to, label, icon: Icon }) => (
+                                    <DropdownMenu.Item key={to} className={styles.menuItem} asChild onSelect={onClose}>
+                                        <Link to={to}><Icon size={17} aria-hidden="true" />{label}</Link>
+                                    </DropdownMenu.Item>
+                                ))}
+                            </DropdownMenu.Content>
+                        </DropdownMenu.Portal>
+                    </DropdownMenu.Root>
+                )}
+                <div className={styles.section} role="group" aria-label="Módulos">
+                    <h2 className={styles.sectionTitle}>Módulos</h2>
+                    {modules.filter(item => item.allowed).map(item => (
+                        <NavigationLink key={item.to} {...item} onClose={onClose} />
+                    ))}
                 </div>
-
-                <div className={styles.section} role="group" aria-label="GMUD">
-                    <h2 className={styles.sectionTitle}>GMUD</h2>
-                    {canWrite && (
-                        <SidebarLink
-                            to="/gmuds/nova"
-                            label="Nova GMUD"
-                            icon={<PlusSquare size={17} aria-hidden="true" />}
-                            collapsed={collapsed}
-                            onClick={onClose}
-                        />
-                    )}
-                    <SidebarLink
-                        to="/gmuds"
-                        label="GMUDs"
-                        icon={<ClipboardList size={17} aria-hidden="true" />}
-                        collapsed={collapsed}
-                        onClick={onClose}
-                        legacyActive={viewingGmud}
-                    />
-                </div>
-
-                <div className={styles.favorites}>
-                    <h2 className={styles.favoritesTitle}>
-                        <SidebarTooltip label="Favoritos" enabled={collapsed}>
-                            <button
-                                className={styles.favoriteToggle}
-                                type="button"
-                                aria-expanded={showFavorites}
-                                aria-controls="sidebar-favorites"
-                                onClick={toggleFavorites}
-                            >
-                                <span className={styles.itemLabel}>Favoritos</span>
-                                <ChevronDown className={styles.disclosure} size={14} aria-hidden="true" />
-                            </button>
-                        </SidebarTooltip>
-                    </h2>
-                    <div
-                        className={clsx(styles.favoritesList, departments.length > 0 && styles.hasFavorites)}
-                        id="sidebar-favorites"
-                        hidden={!showFavorites}
-                    >
-                        {favorites.status === "loading" && <p className={styles.hint}>Carregando…</p>}
-                        {favorites.status === "error" && (
-                            <>
-                                <p className={styles.hint}>Favoritos indisponíveis.</p>
-                                <button type="button" className={styles.retry} onClick={reloadFavorites}>
-                                    Tentar novamente
-                                </button>
-                            </>
-                        )}
-                        {favorites.status === "ready" && departments.length === 0 && (
-                            <p className={styles.hint}>Nenhum departamento favorito.</p>
-                        )}
-                        {showFavorites && departments.map(({ id, name }) => {
-                            const expanded = id === expandedDepartmentId;
-                            const path = `/departments/${id}`;
-
-                            return (
-                                <div key={id}>
-                                    <button
-                                        className={clsx(styles.navItem, styles.departmentToggle)}
-                                        type="button"
-                                        title={name}
-                                        aria-expanded={expanded}
-                                        aria-controls={`favorite-${id}`}
-                                        onClick={() => setSelection({
-                                            routeId: activeDepartmentId,
-                                            departmentId: expanded ? undefined : id,
-                                        })}
-                                    >
-                                        <span className={styles.itemLabel}>{name}</span>
-                                        <ChevronDown className={styles.disclosure} size={14} aria-hidden="true" />
-                                    </button>
-
-                                    <div className={styles.departmentLinks} id={`favorite-${id}`} hidden={!expanded}>
-                                        {expanded && (
-                                            <>
-                                                <SidebarLink
-                                                    to={`${path}/procedures`}
-                                                    label="Procedimentos"
-                                                    icon={<FileText size={15} aria-hidden="true" />}
-                                                    collapsed={false}
-                                                    onClick={onClose}
-                                                    legacyActive={legacyProcedures?.params.departmentId === id}
-                                                />
-                                                <SidebarLink
-                                                    to={`${path}/mind-maps`}
-                                                    label="Mapas mentais"
-                                                    icon={<Network size={15} aria-hidden="true" />}
-                                                    collapsed={false}
-                                                    onClick={onClose}
-                                                />
-                                                <SidebarLink
-                                                    to={`${path}/arquivos`}
-                                                    label="Arquivos"
-                                                    icon={<Files size={15} aria-hidden="true" />}
-                                                    collapsed={false}
-                                                    onClick={onClose}
-                                                />
-                                            </>
-                                        )}
-                                    </div>
+                {canSeeFavorites && (
+                    <div className={styles.section} role="group" aria-label="Departamentos favoritos">
+                        <button className={styles.favoriteToggle} type="button" title={collapsed ? "Favoritos" : undefined}
+                            aria-expanded={visibleFavorites} aria-controls="sidebar-favorites"
+                            onClick={() => {
+                                setFavoritesOpen(collapsed || !favoritesOpen);
+                                if (collapsed) onToggleCollapsed?.();
+                            }}>
+                            {collapsed && <Star size={18} aria-hidden="true" />}
+                            <span className={styles.itemLabel}>Favoritos</span>
+                            {!collapsed && <ChevronDown className={styles.disclosure} size={15} aria-hidden="true" />}
+                        </button>
+                        <div id="sidebar-favorites" hidden={!visibleFavorites}>
+                            {favorites.status === "loading" && <p className={styles.hint} role="status">Carregando favoritos…</p>}
+                            {favorites.status === "error" && (
+                                <div className={styles.favoriteError}>
+                                    <p className={styles.hint} role="alert">Favoritos indisponíveis.</p>
+                                    <Button variant="ghost" onClick={reloadFavorites}>Tentar novamente</Button>
                                 </div>
-                            );
-                        })}
+                            )}
+                            {favorites.status === "ready" && favorites.departments.length === 0 && (
+                                <p className={styles.hint}>Nenhum departamento favorito.</p>
+                            )}
+                            {favorites.status === "ready" && favorites.departments.map(({ id, name }) => {
+                                const expanded = expandedDepartment === id;
+                                return (
+                                    <div key={id}>
+                                        <button type="button" className={styles.navItem} title={name} aria-expanded={expanded}
+                                            aria-controls={"favorite-" + id}
+                                            onClick={() => setSelection({ routeId: favoriteContext, departmentId: expanded ? undefined : id })}>
+                                            <span className={styles.itemLabel}>{name}</span>
+                                            <ChevronDown className={styles.disclosure} size={15} aria-hidden="true" />
+                                        </button>
+                                        <div className={styles.departmentLinks} id={"favorite-" + id} hidden={!expanded}>
+                                            {departmentLinks.map(({ segment, label, icon }) => (
+                                                <NavigationLink key={segment} to={"/departments/" + encodeURIComponent(id) + "/" + segment}
+                                                    label={label} icon={icon} onClose={onClose}
+                                                    current={segment === "procedures" && legacyDepartment === id}
+                                                    within={favoriteContext === id && (departmentSection === segment || (Boolean(mapRoute) && segment === "mind-maps"))} />
+                                            ))}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
                     </div>
-                </div>
-
-                {hasRole("Admin") && (
+                )}
+                {can("administracao.listar-usuarios") && (
                     <div className={styles.section} role="group" aria-label="Gerenciamento">
                         <h2 className={styles.sectionTitle}>Gerenciamento</h2>
-                        <SidebarLink
-                            to="/admin"
-                            label="Administração"
-                            icon={<Settings size={17} aria-hidden="true" />}
-                            collapsed={collapsed}
-                            onClick={onClose}
-                        />
+                        <NavigationLink to="/admin" label="Administração" icon={Settings} within={Boolean(adminRoute)} onClose={onClose} />
                     </div>
                 )}
             </nav>
-
-            <AccountMenu collapsed={collapsed} onClose={onClose} />
         </aside>
     );
 }

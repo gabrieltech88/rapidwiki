@@ -2,14 +2,21 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using RapidWiki.Application.Interfaces;
 using RapidWiki.Domain.Entities;
+using RapidWiki.Infrastructure.Communication;
+using RapidWiki.Infrastructure.Avisos;
+using RapidWiki.Infrastructure.Services;
 
 namespace RapidWiki.Infrastructure.Persistence;
 
-public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, IdentityRole<Guid>, Guid>
+public partial class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, IdentityRole<Guid>, Guid>
 {
-    public RapidWikiDbContext(DbContextOptions<RapidWikiDbContext> options) : base(options)
+    private readonly ICurrentUser? _currentUser;
+
+    public RapidWikiDbContext(DbContextOptions<RapidWikiDbContext> options, ICurrentUser? currentUser = null) : base(options)
     {
+        _currentUser = currentUser;
     }
 
     public DbSet<Departamento> Departamentos { get; set; }
@@ -19,6 +26,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
     public DbSet<ProcedimentoRascunho> ProcedimentosRascunhos { get; set; }
     public DbSet<Arquivo> Arquivos { get; set; }
     public DbSet<Gmud> Gmuds { get; set; }
+    public DbSet<CategoriaAviso> CategoriasAvisos { get; set; }
 
     public DbSet<MapaMental> MapasMentais { get; set; }
     public DbSet<MapaMentalRascunho> MapasMentaisRascunhos { get; set; }
@@ -28,6 +36,36 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        MapearVersoes(modelBuilder);
+        MapearAtividades(modelBuilder);
+
+        modelBuilder.MapCommunication();
+        modelBuilder.MapAvisos();
+        modelBuilder.MapGmudCatalog();
+        modelBuilder.Entity<RegistroAuditoriaAdministrativa>(RegistroAuditoriaAdministrativa.Configurar);
+
+        foreach (var tipo in new[] { typeof(Departamento), typeof(CategoriaAviso), typeof(GmudCatalogOption) })
+            modelBuilder.Entity(tipo).Property<Guid?>(VersaoAdministrativa).IsConcurrencyToken();
+        modelBuilder.Entity<RevokedNotificationSession>(entity =>
+        {
+            entity.ToTable("NotificationSessionRevocations");
+            entity.HasIndex(session => session.ExpiresAt);
+        });
+        foreach (var tipo in new[] { typeof(Procedimento), typeof(MapaMental), typeof(Arquivo) })
+        {
+            modelBuilder.Entity(tipo).Property<int>(nameof(IConteudoDepartamental.NivelMinimo)).IsConcurrencyToken();
+            modelBuilder.Entity(tipo).Property<int>(nameof(IConteudoDepartamental.NivelRestricao)).IsConcurrencyToken();
+            modelBuilder.Entity(tipo).Property<Guid?>(nameof(IConteudoDepartamental.RestritoPorId)).IsConcurrencyToken();
+        }
+
+        modelBuilder.Entity<ImagemProcedimento>(imagem =>
+        {
+            imagem.HasKey(m => m.Nome);
+            imagem.Property(m => m.Nome).HasMaxLength(40);
+            imagem.Property(m => m.ProcedimentoId).IsConcurrencyToken();
+        });
+
+        modelBuilder.ApplyConfiguration(new RoleConfiguration());
         modelBuilder.ApplyConfiguration(new MapaMentalConfiguration());
         modelBuilder.ApplyConfiguration(new MapaMentalRascunhoConfiguration());
         modelBuilder.Entity<MapaMentalOperacao>(operacao =>
@@ -61,7 +99,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
         modelBuilder.Entity<Usuario>()
             .HasMany(u => u.Departamentos)
             .WithMany(d => d.Usuarios)
-            .UsingEntity(j => j.ToTable("UsuarioDepartamentos"));
+            .UsingEntity<Dictionary<string, object>>(EntidadeVinculoDepartamento, j => j.ToTable("UsuarioDepartamentos"));
 
 
         // Procedimento <-> Departamento
@@ -70,6 +108,23 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
             .WithMany(d => d.Procedimentos)
             .UsingEntity(j => j.ToTable("ProcedimentoDepartamentos"));
 
+
+        modelBuilder.Entity<Procedimento>().Property(p => p.Versao).IsConcurrencyToken();
+
+        modelBuilder.Entity<ProcedimentoAprovacao>(aprovacao =>
+        {
+            aprovacao.HasIndex(a => new { a.ProcedimentoId, a.Versao }).IsUnique();
+            aprovacao.Property(a => a.Parecer).HasMaxLength(2000);
+            aprovacao.HasOne<Procedimento>().WithMany().HasForeignKey(a => a.ProcedimentoId)
+                .OnDelete(DeleteBehavior.Cascade);
+            aprovacao.HasMany(a => a.Aprovacoes).WithOne().HasForeignKey("ProcedimentoAprovacaoId").IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ProcedimentoAprovacaoDepartamento>(decisao =>
+        {
+            decisao.Property(d => d.Id).ValueGeneratedNever();
+            decisao.Property(d => d.Selo).HasMaxLength(256);
+        });
 
         // Procedimento -> Autor (Usuario)
         modelBuilder.Entity<Procedimento>()
@@ -83,6 +138,15 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
             .HasMany(a => a.Departamentos)
             .WithMany(d => d.Arquivos)
             .UsingEntity(j => j.ToTable("ArquivosDepartamentos"));
+
+        modelBuilder.Entity<CategoriaAviso>(categoria =>
+        {
+            categoria.Property(c => c.Id).ValueGeneratedNever();
+            categoria.Property(c => c.Nome).HasMaxLength(CategoriaAviso.TamanhoMaximoNome)
+                .UseCollation("utf8mb4_unicode_ci").IsConcurrencyToken();
+            categoria.Property(c => c.Ativa).IsConcurrencyToken();
+            categoria.HasIndex(c => c.Nome).IsUnique();
+        });
 
         ConfigurarGmud(modelBuilder);
     }
@@ -111,6 +175,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
 
             gmud.HasMany(g => g.Executores).WithOne().HasForeignKey(e => e.GmudId).OnDelete(DeleteBehavior.Cascade);
             gmud.HasMany(g => g.Validadores).WithOne().HasForeignKey(v => v.GmudId).OnDelete(DeleteBehavior.Cascade);
+            gmud.HasMany(g => g.GestoresEnvolvidos).WithOne().HasForeignKey(g => g.GmudId).OnDelete(DeleteBehavior.Cascade);
             gmud.HasMany(g => g.Passos).WithOne().HasForeignKey(p => p.GmudId).OnDelete(DeleteBehavior.Cascade);
             gmud.HasMany(g => g.Comunicacoes).WithOne().HasForeignKey(c => c.GmudId).OnDelete(DeleteBehavior.Cascade);
             gmud.HasMany(g => g.Historico).WithOne().HasForeignKey(h => h.GmudId).OnDelete(DeleteBehavior.Cascade);
@@ -141,12 +206,21 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
             validador.HasIndex(v => new { v.GmudId, v.UsuarioId }).IsUnique();
         });
 
+        modelBuilder.Entity<GmudGestorEnvolvido>(gestor =>
+        {
+            gestor.ToTable("GmudGestoresEnvolvidos");
+            gestor.Property(g => g.Id).ValueGeneratedNever();
+            gestor.HasOne(g => g.Usuario).WithMany().HasForeignKey(g => g.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+            gestor.HasIndex(g => new { g.GmudId, g.UsuarioId }).IsUnique();
+        });
+
         modelBuilder.Entity<GmudPasso>(passo =>
         {
             passo.ToTable("GmudPassos");
             passo.Property(p => p.Id).ValueGeneratedNever();
             passo.Property(p => p.Responsavel).HasMaxLength(Gmud.TextoCurtoTamanhoMaximo);
             passo.HasOne(p => p.ExecutadoPor).WithMany().HasForeignKey(p => p.ExecutadoPorId).OnDelete(DeleteBehavior.Restrict);
+            passo.HasOne(p => p.ResponsavelUsuario).WithMany().HasForeignKey(p => p.ResponsavelUsuarioId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<GmudComunicacao>(comunicacao =>
@@ -185,7 +259,7 @@ public class RapidWikiDbContext : IdentityDbContext<IdentityUser<Guid>, Identity
             valor => valor.HasValue && valor.Value.Kind == DateTimeKind.Local ? valor.Value.ToUniversalTime() : valor,
             valor => valor.HasValue ? DateTime.SpecifyKind(valor.Value, DateTimeKind.Utc) : valor);
 
-        Type[] entidadesGmud = [typeof(Gmud), typeof(GmudExecutor), typeof(GmudValidador), typeof(GmudPasso), typeof(GmudComunicacao), typeof(GmudHistorico), typeof(GmudOcorrencia)];
+        Type[] entidadesGmud = [typeof(Gmud), typeof(GmudExecutor), typeof(GmudValidador), typeof(GmudGestorEnvolvido), typeof(GmudPasso), typeof(GmudComunicacao), typeof(GmudHistorico), typeof(GmudOcorrencia)];
 
         foreach (var tipo in entidadesGmud)
         {

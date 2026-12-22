@@ -24,29 +24,49 @@ sequenceDiagram
     F-->>U: Abre o destino conforme a sessão
 ```
 
-`AuthProvider` também consulta `me` ao iniciar a SPA. Sem sessão, o layout protegido redireciona para `/login`. Se `DeveAlterarSenha` estiver ativo, `ProtectedRoute` redireciona para `/change-password`. O backend valida a troca via Identity, limpa a marca no domínio e salva em transação. A tela confirma a troca com uma notificação, consulta novamente `GET /auth/me` e redireciona pelo roteador conforme o perfil atualizado. A exigência de troca está na guarda da SPA. Os endpoints não usam uma política global para essa marca. O logout chama `POST /auth/sign_out` e o frontend limpa o usuário em memória.
+`AuthProvider` também consulta `me` ao iniciar a SPA. Sem sessão, o layout protegido redireciona para `/login`. Se `DeveAlterarSenha` estiver ativo, `ProtectedRoute` redireciona para `/change-password`. O backend valida a troca via Identity, limpa a marca no domínio e salva em transação. A tela confirma a troca com uma notificação e consulta novamente `GET /auth/me`. Após login e eventual troca obrigatória, a SPA retorna ao destino interno com os parâmetros e a âncora, mantendo a autorização da rota e da API. A exigência de troca está na guarda da SPA. Os endpoints não usam uma política global para essa marca. O logout chama `POST /auth/sign_out` e o frontend limpa o usuário em memória.
 
-No login e na restauração da sessão, o serviço valida os campos de `GET /auth/me` antes de repassar o perfil ao contexto. O mapeamento usa `nome` como `name` e `deveAlterarSenha` como `mustChangePassword`. Durante a restauração, a guarda exibe a tela de carregamento. Se a consulta falhar ou o corpo vier fora do contrato, o contexto fica sem usuário.
+No login e na restauração da sessão, o serviço valida os campos de `GET /auth/me` antes de repassar o perfil ao contexto. O mapeamento usa `nome` como `name` e `deveAlterarSenha` como `mustChangePassword`. Durante a restauração, a guarda exibe a tela de carregamento. Uma resposta 401 direciona ao login quando a rota exige sessão. Falhas de rede, respostas temporárias e corpos inválidos permitem tentar verificar a sessão novamente na mesma rota.
 
-## Acesso a mapas mentais
+A partir da v1.3.0, o ticket recebe um marcador de versão no login. A API rejeita tickets anteriores, e as contas voltam a entrar com as credenciais existentes. O Security Stamp permanece associado à conta e às aprovações vigentes de revisão. O marcador é fixo durante a versão, inclusive após reinicializações. [Migração v1.3.0](migration-v1.3.0.md)
 
-A edição exige acesso a todos os departamentos oficiais e da revisão, com acesso global para Admin. A leitura publicada exige ao menos um departamento em comum. Veja [autorização do módulo](mind-maps.md#autorização-e-revisão).
+A central de notificações associa um identificador à sessão do cookie. O logout revoga esse identificador no banco. Antes de enviar um sinal, o hub verifica a validade do ticket e a revogação, além da conta, do selo de segurança, das permissões vigentes e do acesso ao recurso. Tickets válidos sem identificador de notificação recebem um na próxima validação. As consultas e reconexões automáticas da central preservam a expiração do ticket. [Central de notificações](permissions.md#central-de-notificações)
+
+## Acesso a conteúdos
+
+Procedimentos, arquivos e mapas mentais combinam a permissão efetiva da operação, o vínculo com pelo menos um departamento associado e a visibilidade do conteúdo. Admin tem acesso global. O controle vale para consultas, buscas, URLs diretas, downloads, revisões, exportações e colaboração.
+
+| Nível | Níveis que pode restringir | Níveis de autoria para operações que dependem da autoria |
+| --- | --- | --- |
+| Leitor | Nenhum | Nenhum |
+| Editor | Leitor | Editor |
+| Gestor | Leitor e Editor | Editor e Gestor |
+| Admin | Leitor, Editor e Gestor | Todos |
+
+O nível de autoria é registrado ao criar o conteúdo. Em procedimentos, Admin pode editar em qualquer departamento. Editor e Gestor podem editar procedimentos que conseguem visualizar, com a permissão efetiva de edição, inclusive quando outra pessoa criou o procedimento. Leitor permanece limitado à leitura. Mapas mentais e arquivos mantêm a hierarquia de autoria. Em procedimentos, as operações de visibilidade, alteração de departamentos, exclusão e descarte preservam as verificações de autoria e nível. O autor pode manter acesso individual com as permissões e o vínculo atuais, inclusive após reduzir de nível, quando a restrição foi definida pelo próprio autor. A edição ainda exige nível editorial e permissão efetiva. O nível que definiu a visibilidade controla quem pode modificá-la. A alteração vale imediatamente para a publicação e os rascunhos.
+
+Nos conteúdos publicados que têm revisão, a edição exige ao menos um vínculo com a publicação e ao menos um com os departamentos da revisão. Adicionar ou remover vínculos exige acesso aos departamentos alterados. [Permissões por operação](permissions.md) · [Revisões de mapas mentais](mind-maps.md#autorização-e-revisão)
 
 ## Perfis e escopo de acesso
 
-| Perfil | Acesso observado |
-| --- | --- |
-| `Admin` | Gerencia contas, roles e departamentos. Tem acesso global nas consultas de procedimentos e arquivos e pode gerenciar procedimentos, rascunhos e exclusão de arquivos. |
-| `Editor` | Cria e gerencia procedimentos e rascunhos. Consultas e seleção do procedimento a editar aplicam os vínculos de departamento para quem não é Admin. |
-| `User` | Consulta procedimentos publicados e arquivos acessíveis pelos departamentos associados. |
+| Nível | Role nativa | Concessões iniciais |
+| --- | --- | --- |
+| Leitor | `User` | Permissões legadas de sessão. O identificador `User` preserva a compatibilidade com os vínculos existentes. |
+| Editor | `Editor` | Leitor mais as permissões legadas de edição. |
+| Gestor | `Gestor` | Editor mais a permissão de aprovação de procedimentos. |
+| Admin | `Admin` | Gestor mais as operações privativas de administração. |
 
-A API aplica atributos `Authorize` e restrições de role nos controllers. Handlers e repositórios complementam o controle usando o usuário atual, o status e os vínculos de departamento. O endpoint de seleção de departamentos para procedimentos retorna todos os departamentos para `Admin` e `Editor`. A lista de departamentos da navegação retorna os vínculos do usuário sem acesso global.
+Cada conta tem uma única role. Em **Administração → Identidade e acesso**, o Admin cria roles personalizadas de nível Leitor, Editor ou Gestor, consulta e edita permissões, e atribui roles pelo cadastro de usuários. A criação copia as permissões padrão do código para a nova role. As edições seguintes afetam somente a role selecionada. As permissões de consulta de sessão, troca de senha e logout permanecem disponíveis para todas as roles. A role Admin e suas permissões são protegidas. O último Admin ativo não pode ter a role alterada nem ser desativado.
 
-Na GMUD, `Admin` e `Editor` criam, editam as próprias GMUDs e criam GMUDs de correção. Não há aprovação de gestor na GMUD normal: quem valida o plano e comenta a execução são os validadores apontados na GMUD, `Admin` ou `Editor`, exceto o solicitante, o responsável técnico e os executores. O responsável técnico e os executores, que podem ter qualquer perfil, operam a execução (iniciar, registrar passos e comunicações e encerrar). Qualquer usuário autenticado consulta todas as GMUDs e registra ocorrências até 10 dias após a conclusão. As rotas de validação e execução exigem só a sessão; o domínio confere perfil e vínculo com a GMUD, e o histórico registra o papel de quem agiu. Veja [GMUD](gmud.md#papéis).
+A claim `rapidwiki:role-level` em `AspNetRoleClaims` guarda um valor por role entre `leitor`, `editor`, `gestor` e `admin`. As permissões efetivas são claims `rapidwiki:permission`. O servidor consulta a concessão atual e o estado da conta ao autorizar operações. A troca de role e a alteração do status invalidam o selo de segurança da sessão. O hub de mapas mentais verifica a permissão no uso da conexão e antes de entregar alterações.
+
+Após autorizar a operação, a API aplica os filtros de departamento, status, vínculo com o recurso e, nas operações que dependem da autoria, o nível do autor. As verificações de perfil editorial incluem Editor e Gestor. O acesso global continua privativo do Admin. Na GMUD, a permissão da operação e o papel exercido na mudança determinam as ações disponíveis. [Matriz de permissões](permissions.md) · [Papéis da GMUD](gmud.md#papéis)
 
 A marca **Gerente** do cadastro de usuário (`Usuarios.Gerente`, editada por `Admin` na Administração) é independente do perfil e serve só à GMUD: apenas usuários marcados aprovam a GMUD emergencial depois da execução. Ela é lida do banco a cada requisição da GMUD, então vale sem novo login.
 
-A tela de envio de arquivos é restrita a `Admin`, mas o endpoint de upload exige somente autenticação. Upload e leitura de imagens também exigem autenticação no controller e usam armazenamento por nome. Os filtros por departamento de listagem e download de arquivos são aplicados separadamente dos endpoints de imagem. Veja [API](api.md) para a permissão de cada rota.
+Os envios de arquivos exigem a permissão de upload e acesso aos departamentos selecionados. Imagens recém-enviadas ficam disponíveis para quem enviou. Ao salvar o procedimento, a leitura passa a exigir acesso a uma versão que use a imagem. [Contrato das rotas](api.md#arquivos-e-imagens)
+
+A gestão de categorias de avisos usa a permissão `administracao.gerenciar-categorias-avisos`. O mecanismo de autorização verifica no banco a conta ativa, o vínculo atual com a role nativa Admin, o selo de segurança da sessão e a permissão da role. A promoção da permissão inclui uma migration para o Admin existente. Novas instalações recebem a permissão pelo catálogo padrão da role Admin no seed.
 
 ## Referências no código
 
@@ -63,3 +83,11 @@ O worker só emite link para contas com perfil existente e `EmailConfirmed` ativ
 O Identity verifica a conta, o token e a política de senha. A redefinição substitui a senha e o Security Stamp, invalidando a reutilização do token. A atualização da senha e a limpeza de `DeveAlterarSenha` são atômicas. O navegador que conclui a operação volta ao login sem sessão. Em outros navegadores, o ticket antigo é revogado na revalidação do Security Stamp, feita por padrão a cada 30 minutos em requisições autenticadas. A notificação de segurança por e-mail é enfileirada depois da confirmação no banco.
 
 Por padrão, a solicitação aceita um pedido por conta por minuto e cinco por hora. Por IP, há janelas de 15 minutos com 40 pedidos de link e 60 de redefinição em contadores separados. A API devolve 429 no limite por IP e mantém a resposta genérica 202 no limite por conta. Os contadores são por processo e não alteram o bloqueio da conta.
+
+## Mural de avisos
+
+As permissões de comunicação do mural seguem a hierarquia de cargos e podem ser ajustadas no catálogo de permissões. Contas com acesso de consulta veem avisos publicados endereçados a elas. Editores e gestores podem criar avisos direcionados a qualquer departamento, cargo ou pessoa e gerenciam os próprios avisos. Um gestor também gerencia avisos criados por editores quando compartilha um departamento atual com o autor. Esse escopo de gestão é independente do público do aviso.
+
+Gestores fixam avisos departamentais publicados quando todos os departamentos selecionados pertencem ao seu escopo e os destinatários com conta cadastrada fora dele são administradores. Administradores gerenciam todos os avisos e são os únicos que podem criar e fixar avisos gerais. O link de um recurso relacionado exige a autorização atual do leitor para esse recurso.
+
+As ações de visualização e ciência exigem um destinatário da lista definitiva e uma conta ativa. Ser autor, administrador ou gestor não torna a conta destinatária. A confirmação também exige a permissão `comunicacao.confirmar-ciencia`. O autor pode consultar versões, indicadores e histórico individual. Para os demais, a API exige escopo de gestão do aviso e as permissões de atualização, de consulta de indicadores e de consulta de versões. O retorno de acompanhamento mostra nomes e horários, com IP e User-Agent restritos ao banco.

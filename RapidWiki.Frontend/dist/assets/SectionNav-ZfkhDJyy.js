@@ -1,0 +1,1 @@
+import{t as e,v as t}from"./chunk-BV7QT456-B1pZR0QC.js";var n={nav:`_nav_1mapf_1`},r=t();function i({label:t,sections:i,state:a}){return(0,r.jsx)(`nav`,{className:n.nav,"aria-label":t,children:i.map(({to:t,label:n,current:i,icon:o})=>(0,r.jsxs)(e,{to:t,state:a,"aria-current":i?`page`:void 0,children:[o,n]},t))})}export{i as t};

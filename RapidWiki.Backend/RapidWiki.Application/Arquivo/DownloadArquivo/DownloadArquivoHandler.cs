@@ -1,3 +1,4 @@
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using RapidWiki.Application.Interfaces;
 
@@ -26,18 +27,12 @@ public class DownloadArquivoHandler
         DownloadArquivoRequest request,
         CancellationToken cancellationToken)
     {
-        var usuarioId =
-            _currentUser.Id;
-
-        var isAdmin =
-            _currentUser.IsInRole("Admin");
-
+        var acesso = ContentAccess.From(_currentUser);
         var arquivo =
             await _arquivoRepository
                 .GetAccessibleByIdAsync(
                     request.ArquivoId,
-                    usuarioId,
-                    isAdmin,
+                    acesso,
                     cancellationToken
                 );
 

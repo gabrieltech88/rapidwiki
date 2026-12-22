@@ -242,28 +242,46 @@ body,
 
 
 
-    height:
+    min-width: 0;
+    height: clamp(28rem, 65dvh, 38rem);
+    border-radius: inherit;
 
-        600px;
+    .tiptap-toolbar[data-variant="fixed"] {
+        position: static;
+        flex: none;
+        height: auto;
+        flex-wrap: wrap;
+        padding: var(--rw-space-2);
+        overflow: visible;
+        border: 0;
+        border-bottom: 1px solid var(--rw-border);
+        border-radius: inherit;
+        background: var(--rw-surface-subtle);
+    }
 
+    .tiptap-toolbar-group {
+        flex-wrap: wrap;
+        max-width: 100%;
+    }
 
+    .tiptap-toolbar .tiptap-button:not(:disabled) {
+        color: var(--rw-text-secondary);
 
-    min-height:
+        &:hover { background: var(--rw-hover); }
+        &[data-active-state="on"], &[data-state="open"] {
+            background: var(--rw-selected);
+            color: var(--rw-link);
+            box-shadow: inset 0 -2px var(--rw-focus);
+        }
+    }
 
-        500px;
+    .tiptap-toolbar button:focus-visible,
+    .tiptap-toolbar button[data-focus-visible="true"] {
+        outline: 2px solid var(--rw-focus);
+        outline-offset: -2px;
+    }
 
-
-
-    overflow:
-
-        hidden;
-
-
-
-    background-color:
-
-        var(--color-background);
-
+    background-color: var(--rw-surface, var(--color-background));
 }
 
 
@@ -304,57 +322,12 @@ body,
 
 
 
-.simple-editor-wrapper select[title="Tamanho da fonte"] {
-
-    width:
-
-        72px !important;
-
-
-
-    min-width:
-
-        72px !important;
-
-
-
-    height:
-
-        27px !important;
-
-
-
-    min-height:
-
-        27px !important;
-
-
-
-    padding:
-
-        0 4px !important;
-
-
-
-    border-radius:
-
-        5px !important;
-
-
-
-    font-size:
-
-        11px !important;
-
-
-
-    line-height:
-
-        27px !important;
-
+.simple-editor-wrapper .simple-font-size {
+    width: 5rem;
+    min-height: 1.9rem;
+    padding: 0 .375rem;
+    font-size: var(--rw-font-xs);
 }
-
-
 
 /* =========================================================
 
@@ -430,9 +403,8 @@ body,
 
 
 
-    color:
-
-        var(--color-text-primary);
+    color: var(--rw-text);
+    overflow-wrap: anywhere;
 
 }
 
@@ -487,6 +459,56 @@ body,
 }
 
 
+
+.simple-editor-wrapper .tiptap.ProseMirror:focus-visible {
+    outline: 2px solid var(--rw-focus);
+    outline-offset: -2px;
+}
+
+.simple-editor-wrapper .tiptap.ProseMirror:not(.ProseMirror-hideselection)::selection,
+.simple-editor-wrapper .tiptap.ProseMirror:not(.ProseMirror-hideselection) *::selection {
+    background-color: var(--color-reader-selection-background);
+    color: var(--color-reader-selection-text);
+}
+
+.simple-editor-wrapper .tiptap.ProseMirror .selection {
+    background-color: var(--color-reader-selection-background);
+
+    &, & * {
+        color: var(--color-reader-selection-text) !important;
+    }
+}
+
+.simple-text-color-icon {
+    font-weight: 700;
+    border-bottom: 2px solid currentColor;
+}
+
+.simple-text-colors.tiptap-popover {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--rw-space-1);
+    padding: var(--rw-space-2);
+    border: 1px solid var(--rw-border);
+    border-radius: var(--rw-radius-control);
+    background: var(--rw-surface);
+    color: var(--rw-text);
+    box-shadow: var(--rw-shadow);
+
+    button {
+        color: var(--rw-text);
+        border: 1px solid var(--rw-border);
+
+        &[aria-pressed="true"] { border-color: var(--rw-focus); }
+        &:focus-visible { outline: 2px solid var(--rw-focus); outline-offset: -2px; }
+    }
+}
+
+.simple-color-swatch {
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+}
 
 /* =========================================================
 
@@ -1524,21 +1546,7 @@ body,
 
 @media screen and (max-width: 480px) {
 
-    .simple-editor-wrapper {
-
-        height:
-
-            70dvh;
-
-
-
-        min-height:
-
-            420px;
-
-    }
-
-
+    .simple-editor-wrapper .tiptap-toolbar .tiptap-separator { display: none; }
 
     .simple-editor-search-and-replace {
 
@@ -1590,7 +1598,7 @@ body,
 
         padding:
 
-            1rem 1.5rem 30vh;
+            1rem;
 
     }
 

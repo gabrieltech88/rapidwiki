@@ -67,6 +67,21 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("UsuarioDepartamentos", (string)null);
                 });
 
+            modelBuilder.Entity("GmudDepartamentosImpactados", b =>
+                {
+                    b.Property<Guid>("GmudId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("DepartamentoId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("GmudId", "DepartamentoId");
+
+                    b.HasIndex("DepartamentoId");
+
+                    b.ToTable("GmudDepartamentosImpactados");
+                });
+
             modelBuilder.Entity("MapaMentalDepartamentos", b =>
                 {
                     b.Property<Guid>("DepartamentoId")
@@ -270,6 +285,9 @@ namespace RapidWiki.Infrastructure.Migrations
 
                     b.HasIndex("RoleId");
 
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
                     b.ToTable("AspNetUserRoles", (string)null);
                 });
 
@@ -298,12 +316,30 @@ namespace RapidWiki.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<Guid>("AutorId")
+                        .HasColumnType("char(36)");
+
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<int>("NivelAutor")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NivelMinimo")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<int>("NivelRestricao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
 
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasColumnType("longtext");
+
+                    b.Property<Guid?>("RestritoPorId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)");
 
                     b.Property<long>("TamanhoBytes")
                         .HasColumnType("bigint");
@@ -317,6 +353,228 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("Arquivos");
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.AtividadeConteudo", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Acao")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("Ator")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<Guid>("AtorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AutorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("ExigeEdicao")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("Legado")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<Guid?>("MapaMentalId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Metadados")
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("NivelAutor")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NivelMinimo")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("NumeroPublicacao")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("OcorridoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("ProcedimentoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("RestritoPorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("RevisaoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<long>("Versao")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MapaMentalId", "Id");
+
+                    b.HasIndex("ProcedimentoId", "Id");
+
+                    b.ToTable("AtividadesConteudo", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.Aviso", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("AgendadoPara")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("Automatico")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<Guid>("AutorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CategoriaId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("CategoriaPublicada")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<bool>("CienciaManual")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("FalhaAgendamento")
+                        .HasMaxLength(250)
+                        .HasColumnType("varchar(250)");
+
+                    b.Property<string>("FiltrosPublico")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<bool>("Fixado")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("Geral")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("NivelAutor")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Prioridade")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PublicadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("RecursoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int?>("RecursoTipo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<int>("VersaoAtual")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AgendadoPara");
+
+                    b.HasIndex("AutorId");
+
+                    b.HasIndex("CategoriaId");
+
+                    b.HasIndex("PublicadoEm");
+
+                    b.ToTable("Avisos", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.CategoriaAviso", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("Ativa")
+                        .IsConcurrencyToken()
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Nome")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .UseCollation("utf8mb4_unicode_ci");
+
+                    b.Property<Guid?>("VersaoAdministrativa")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Nome")
+                        .IsUnique();
+
+                    b.ToTable("CategoriasAvisos");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.CienciaAviso", b =>
+                {
+                    b.Property<Guid>("AvisoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Versao")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ConfirmacaoIp")
+                        .HasMaxLength(45)
+                        .HasColumnType("varchar(45)");
+
+                    b.Property<string>("ConfirmacaoUserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("varchar(512)");
+
+                    b.Property<DateTime?>("ConfirmadaEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("VisualizacaoIp")
+                        .HasMaxLength(45)
+                        .HasColumnType("varchar(45)");
+
+                    b.Property<string>("VisualizacaoUserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("varchar(512)");
+
+                    b.Property<DateTime?>("VisualizadaEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("AvisoId", "Versao", "UsuarioId");
+
+                    b.HasIndex("ConfirmadaEm");
+
+                    b.HasIndex("VisualizadaEm");
+
+                    b.HasIndex("AvisoId", "UsuarioId");
+
+                    b.ToTable("AvisoCiencias", (string)null);
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.Departamento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -328,6 +586,10 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasColumnType("varchar(255)");
 
                     b.Property<Guid?>("ProcedimentoRascunhoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("VersaoAdministrativa")
+                        .IsConcurrencyToken()
                         .HasColumnType("char(36)");
 
                     b.HasKey("Id");
@@ -356,6 +618,21 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasIndex("DepartamentoId");
 
                     b.ToTable("DepartamentosFavoritos");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.DestinatarioAviso", b =>
+                {
+                    b.Property<Guid>("AvisoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("AvisoId", "UsuarioId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("AvisoDestinatarios", (string)null);
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.Gmud", b =>
@@ -421,6 +698,13 @@ namespace RapidWiki.Infrastructure.Migrations
 
                     b.Property<bool>("ImpactaClientes")
                         .HasColumnType("tinyint(1)");
+
+                    b.Property<Guid?>("ImpactoOpcaoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ImpactoOpcaoNome")
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
 
                     b.Property<DateTime?>("InicioPrevisto")
                         .HasColumnType("datetime(6)");
@@ -508,6 +792,8 @@ namespace RapidWiki.Infrastructure.Migrations
 
                     b.HasIndex("GmudOrigemId");
 
+                    b.HasIndex("ImpactoOpcaoId");
+
                     b.HasIndex("InicioPrevisto");
 
                     b.HasIndex("ResponsavelTecnicoId");
@@ -516,7 +802,226 @@ namespace RapidWiki.Infrastructure.Migrations
 
                     b.HasIndex("Status");
 
+                    b.HasIndex("Tipo");
+
                     b.ToTable("Gmuds");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudCatalogOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("Ativa")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("HaveraIndisponibilidade")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("ImpactaClientes")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("VersaoAdministrativa")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Tipo", "Nome")
+                        .IsUnique();
+
+                    b.ToTable("GmudCatalogOptions", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000001"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "COMERCIAL - PAGAMENTOS",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000002"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "INFRAESTRUTURA - BACKBONE",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000003"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "INFRAESTRUTURA - CLIENTES",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000004"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "INFRAESTRUTURA - POP",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000005"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "NOC - ATENDIMENTO",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000006"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "REDE INTERNA - BASE",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000007"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "REDE INTERNA - POP",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000008"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "RESIDENCIAL - CLIENTES",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000009"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SERVIDORES",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000010"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SISTEMA - IXC",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000011"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SISTEMA - WEBCHAT",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000012"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SISTEMA - TIQUETAQUE",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000013"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SISTEMA - POWERBI",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000014"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SISTEMA - TRELLO",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000015"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SISTEMA - WIKI",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b922-000000000016"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "SISTEMA - ZABBIX",
+                            Tipo = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b923-000000000001"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = false,
+                            Nome = "Sem impacto",
+                            Tipo = 2
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b923-000000000002"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = true,
+                            ImpactaClientes = false,
+                            Nome = "Indisponibilidade",
+                            Tipo = 2
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b923-000000000003"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = false,
+                            ImpactaClientes = true,
+                            Nome = "Impacto aos clientes",
+                            Tipo = 2
+                        },
+                        new
+                        {
+                            Id = new Guid("4c39b6f6-5420-4e6d-b923-000000000004"),
+                            Ativa = true,
+                            HaveraIndisponibilidade = true,
+                            ImpactaClientes = true,
+                            Nome = "Indisponibilidade e impacto aos clientes",
+                            Tipo = 2
+                        });
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudComunicacao", b =>
@@ -569,6 +1074,26 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("GmudComunicacoes", (string)null);
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudEnvironmentSelection", b =>
+                {
+                    b.Property<Guid>("GmudId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AmbienteId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.HasKey("GmudId", "AmbienteId");
+
+                    b.HasIndex("AmbienteId");
+
+                    b.ToTable("GmudEnvironmentSelections", (string)null);
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudExecutor", b =>
                 {
                     b.Property<Guid>("Id")
@@ -588,6 +1113,27 @@ namespace RapidWiki.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("GmudExecutores", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudGestorEnvolvido", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("GmudId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("GmudId", "UsuarioId")
+                        .IsUnique();
+
+                    b.ToTable("GmudGestoresEnvolvidos", (string)null);
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudHistorico", b =>
@@ -689,6 +1235,9 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("varchar(200)");
 
+                    b.Property<Guid?>("ResponsavelUsuarioId")
+                        .HasColumnType("char(36)");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
@@ -698,7 +1247,51 @@ namespace RapidWiki.Infrastructure.Migrations
 
                     b.HasIndex("GmudId");
 
+                    b.HasIndex("ResponsavelUsuarioId");
+
                     b.ToTable("GmudPassos", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudTipoCatalogo", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Ativa")
+                        .IsConcurrencyToken()
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Descricao")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Nome")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("GmudTiposCatalogo", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 0,
+                            Ativa = true,
+                            Descricao = "Mudança planejada com validação prévia.",
+                            Nome = "Normal"
+                        },
+                        new
+                        {
+                            Id = 1,
+                            Ativa = true,
+                            Descricao = "Mudança urgente com aprovação posterior.",
+                            Nome = "Emergencial"
+                        });
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudValidador", b =>
@@ -740,6 +1333,24 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("GmudValidadores", (string)null);
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.ImagemProcedimento", b =>
+                {
+                    b.Property<string>("Nome")
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<Guid>("EnviadoPorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("ProcedimentoId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Nome");
+
+                    b.ToTable("ImagemProcedimento");
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.MapaMental", b =>
                 {
                     b.Property<Guid>("Id")
@@ -759,8 +1370,23 @@ namespace RapidWiki.Infrastructure.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");
 
+                    b.Property<int>("NivelAutor")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NivelMinimo")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<int>("NivelRestricao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("PublicadoEm")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("RestritoPorId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("Titulo")
                         .HasMaxLength(200)
@@ -884,12 +1510,34 @@ namespace RapidWiki.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<int>("NivelAutor")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NivelMinimo")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<int>("NivelRestricao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<long>("NumeroPublicacao")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("RestritoPorId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("char(36)");
+
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
                     b.Property<string>("Titulo")
                         .IsRequired()
                         .HasColumnType("longtext");
+
+                    b.Property<long>("Versao")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
 
                     b.HasKey("Id");
 
@@ -898,6 +1546,83 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasIndex("AutorId");
 
                     b.ToTable("Procedimentos");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.ProcedimentoAprovacao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Parecer")
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<Guid>("ProcedimentoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("PublicadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("ReprovadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("ReprovadoPorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("SolicitadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("SolicitanteId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("SomenteAdmin")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<long>("Versao")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcedimentoId", "Versao")
+                        .IsUnique();
+
+                    b.ToTable("ProcedimentoAprovacao");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.ProcedimentoAprovacaoDepartamento", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("Automatica")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("DecididoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("DepartamentoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("GestorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ProcedimentoAprovacaoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Selo")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("varchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcedimentoAprovacaoId");
+
+                    b.ToTable("ProcedimentoAprovacaoDepartamento");
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.ProcedimentoRascunho", b =>
@@ -961,6 +1686,223 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.ToTable("Usuarios");
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.VersaoAviso", b =>
+                {
+                    b.Property<Guid>("AvisoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("CriadaEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("EditorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Prioridade")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("RequerCiencia")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("AvisoId", "Numero");
+
+                    b.ToTable("AvisoVersoes", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.VersaoPublicada", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AutorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("CapturadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("DadosAprovacao")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<Guid?>("MapaMentalId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("NivelMinimo")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NivelRestricao")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NomeAutor")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("NomePublicador")
+                        .HasColumnType("longtext");
+
+                    b.Property<long>("Numero")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("ProcedimentoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("PublicadoEm")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("PublicadorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("RestritoPorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MapaMentalId", "Numero")
+                        .IsUnique();
+
+                    b.HasIndex("ProcedimentoId", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("VersoesPublicadas", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Communication.CommunicationDelivery", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Channel")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("EventId", "UserId", "Channel");
+
+                    b.HasIndex("Status", "NextAttemptAt");
+
+                    b.HasIndex("UserId", "Channel", "Status", "ReadAt");
+
+                    b.ToTable("CommunicationDeliveries", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Communication.CommunicationTarget", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("EventId", "UserId");
+
+                    b.ToTable("CommunicationTargets", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Communication.OutboxEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("AvailableAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("Cancelled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("Email")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("Expanded")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("ExplicitAudience")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("Internal")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ResourceKind")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<Guid?>("RoleId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("RoleLevel")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("varchar(250)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResourceKind", "ResourceId");
+
+                    b.HasIndex("Expanded", "Cancelled", "AvailableAt");
+
+                    b.ToTable("CommunicationOutbox", (string)null);
+                });
+
             modelBuilder.Entity("RapidWiki.Infrastructure.Persistence.GmudSequencia", b =>
                 {
                     b.Property<int>("Ano")
@@ -972,6 +1914,79 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasKey("Ano");
 
                     b.ToTable("GmudSequencias", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Persistence.RegistroAuditoriaAdministrativa", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Antes")
+                        .HasColumnType("json");
+
+                    b.Property<Guid>("AtorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("DataUtc")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Depois")
+                        .HasColumnType("json");
+
+                    b.Property<string>("Operacao")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("varchar(12)");
+
+                    b.Property<Guid>("OperacaoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Recurso")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<Guid>("RecursoId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OperacaoId");
+
+                    b.HasIndex("Recurso", "RecursoId", "DataUtc");
+
+                    b.ToTable("AuditoriaAdministrativa", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Persistence.Repositories.ArquivoDaVersao", b =>
+                {
+                    b.Property<Guid>("VersaoId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ArquivoId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("VersaoId", "ArquivoId");
+
+                    b.HasIndex("ArquivoId");
+
+                    b.ToTable("VersoesPublicadasArquivos", (string)null);
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Services.RevokedNotificationSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("NotificationSessionRevocations", (string)null);
                 });
 
             modelBuilder.Entity("ArquivoDepartamento", b =>
@@ -1015,6 +2030,21 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasOne("RapidWiki.Domain.Entities.Usuario", null)
                         .WithMany()
                         .HasForeignKey("UsuariosId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GmudDepartamentosImpactados", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Departamento", null)
+                        .WithMany()
+                        .HasForeignKey("DepartamentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RapidWiki.Domain.Entities.Gmud", null)
+                        .WithMany()
+                        .HasForeignKey("GmudId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -1100,6 +2130,54 @@ namespace RapidWiki.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.AtividadeConteudo", b =>
+                {
+                    b.OwnsMany("RapidWiki.Domain.Entities.DepartamentoDaAtividade", "Departamentos", b1 =>
+                        {
+                            b1.Property<long>("AtividadeId")
+                                .HasColumnType("bigint");
+
+                            b1.Property<Guid>("DepartamentoId")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("char(36)");
+
+                            b1.HasKey("AtividadeId", "DepartamentoId");
+
+                            b1.ToTable("AtividadesConteudoDepartamentos", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("AtividadeId");
+                        });
+
+                    b.Navigation("Departamentos");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.Aviso", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.CategoriaAviso", "Categoria")
+                        .WithMany()
+                        .HasForeignKey("CategoriaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Categoria");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.CienciaAviso", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.DestinatarioAviso", null)
+                        .WithMany()
+                        .HasForeignKey("AvisoId", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RapidWiki.Domain.Entities.VersaoAviso", null)
+                        .WithMany()
+                        .HasForeignKey("AvisoId", "Versao")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.Departamento", b =>
                 {
                     b.HasOne("RapidWiki.Domain.Entities.ProcedimentoRascunho", null)
@@ -1122,6 +2200,15 @@ namespace RapidWiki.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.DestinatarioAviso", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Aviso", null)
+                        .WithMany("Destinatarios")
+                        .HasForeignKey("AvisoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.Gmud", b =>
                 {
                     b.HasOne("RapidWiki.Domain.Entities.Usuario", "Aprovador")
@@ -1132,6 +2219,11 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.HasOne("RapidWiki.Domain.Entities.Gmud", "GmudOrigem")
                         .WithMany("Correcoes")
                         .HasForeignKey("GmudOrigemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("RapidWiki.Domain.Entities.GmudCatalogOption", null)
+                        .WithMany()
+                        .HasForeignKey("ImpactoOpcaoId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("RapidWiki.Domain.Entities.Usuario", "ResponsavelTecnico")
@@ -1145,6 +2237,12 @@ namespace RapidWiki.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("RapidWiki.Domain.Entities.GmudTipoCatalogo", "TipoCatalogo")
+                        .WithMany()
+                        .HasForeignKey("Tipo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Aprovador");
 
                     b.Navigation("GmudOrigem");
@@ -1152,6 +2250,8 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Navigation("ResponsavelTecnico");
 
                     b.Navigation("Solicitante");
+
+                    b.Navigation("TipoCatalogo");
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudComunicacao", b =>
@@ -1177,10 +2277,42 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudEnvironmentSelection", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.GmudCatalogOption", null)
+                        .WithMany()
+                        .HasForeignKey("AmbienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RapidWiki.Domain.Entities.Gmud", null)
+                        .WithMany("AmbientesSelecionados")
+                        .HasForeignKey("GmudId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudExecutor", b =>
                 {
                     b.HasOne("RapidWiki.Domain.Entities.Gmud", null)
                         .WithMany("Executores")
+                        .HasForeignKey("GmudId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RapidWiki.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.GmudGestorEnvolvido", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Gmud", null)
+                        .WithMany("GestoresEnvolvidos")
                         .HasForeignKey("GmudId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1248,7 +2380,14 @@ namespace RapidWiki.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("RapidWiki.Domain.Entities.Usuario", "ResponsavelUsuario")
+                        .WithMany()
+                        .HasForeignKey("ResponsavelUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("ExecutadoPor");
+
+                    b.Navigation("ResponsavelUsuario");
                 });
 
             modelBuilder.Entity("RapidWiki.Domain.Entities.GmudValidador", b =>
@@ -1320,6 +2459,24 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Navigation("Autor");
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.ProcedimentoAprovacao", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Procedimento", null)
+                        .WithMany()
+                        .HasForeignKey("ProcedimentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.ProcedimentoAprovacaoDepartamento", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.ProcedimentoAprovacao", null)
+                        .WithMany("Aprovacoes")
+                        .HasForeignKey("ProcedimentoAprovacaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.ProcedimentoRascunho", b =>
                 {
                     b.HasOne("RapidWiki.Domain.Entities.Usuario", "Editor")
@@ -1339,13 +2496,102 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Navigation("Procedimento");
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.VersaoAviso", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Aviso", null)
+                        .WithMany("Versoes")
+                        .HasForeignKey("AvisoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.VersaoPublicada", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.MapaMental", null)
+                        .WithMany()
+                        .HasForeignKey("MapaMentalId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("RapidWiki.Domain.Entities.Procedimento", null)
+                        .WithMany()
+                        .HasForeignKey("ProcedimentoId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.OwnsMany("RapidWiki.Domain.Entities.DepartamentoDaVersao", "Departamentos", b1 =>
+                        {
+                            b1.Property<Guid>("VersaoId")
+                                .HasColumnType("char(36)");
+
+                            b1.Property<Guid>("DepartamentoId")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("char(36)");
+
+                            b1.Property<string>("Nome")
+                                .IsRequired()
+                                .HasColumnType("longtext");
+
+                            b1.HasKey("VersaoId", "DepartamentoId");
+
+                            b1.ToTable("VersoesPublicadasDepartamentos", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("VersaoId");
+                        });
+
+                    b.Navigation("Departamentos");
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Communication.CommunicationDelivery", b =>
+                {
+                    b.HasOne("RapidWiki.Infrastructure.Communication.OutboxEvent", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Communication.CommunicationTarget", b =>
+                {
+                    b.HasOne("RapidWiki.Infrastructure.Communication.OutboxEvent", null)
+                        .WithMany("Targets")
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Persistence.Repositories.ArquivoDaVersao", b =>
+                {
+                    b.HasOne("RapidWiki.Domain.Entities.Arquivo", null)
+                        .WithMany()
+                        .HasForeignKey("ArquivoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RapidWiki.Domain.Entities.VersaoPublicada", null)
+                        .WithMany()
+                        .HasForeignKey("VersaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RapidWiki.Domain.Entities.Aviso", b =>
+                {
+                    b.Navigation("Destinatarios");
+
+                    b.Navigation("Versoes");
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.Gmud", b =>
                 {
+                    b.Navigation("AmbientesSelecionados");
+
                     b.Navigation("Comunicacoes");
 
                     b.Navigation("Correcoes");
 
                     b.Navigation("Executores");
+
+                    b.Navigation("GestoresEnvolvidos");
 
                     b.Navigation("Historico");
 
@@ -1366,6 +2612,11 @@ namespace RapidWiki.Infrastructure.Migrations
                     b.Navigation("Rascunho");
                 });
 
+            modelBuilder.Entity("RapidWiki.Domain.Entities.ProcedimentoAprovacao", b =>
+                {
+                    b.Navigation("Aprovacoes");
+                });
+
             modelBuilder.Entity("RapidWiki.Domain.Entities.ProcedimentoRascunho", b =>
                 {
                     b.Navigation("Departamentos");
@@ -1374,6 +2625,11 @@ namespace RapidWiki.Infrastructure.Migrations
             modelBuilder.Entity("RapidWiki.Domain.Entities.Usuario", b =>
                 {
                     b.Navigation("Procedimentos");
+                });
+
+            modelBuilder.Entity("RapidWiki.Infrastructure.Communication.OutboxEvent", b =>
+                {
+                    b.Navigation("Targets");
                 });
 #pragma warning restore 612, 618
         }

@@ -70,6 +70,7 @@ export interface MindMapDetails {
 }
 
 export interface MindMapData extends MindMapDetails {
+    nivelMinimo?: number;
     conteudo: MindMapDocument;
 }
 

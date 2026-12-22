@@ -1,8 +1,10 @@
+import { Select } from "@/design-system/Selectors";
 import * as Popover from "@radix-ui/react-popover";
-import { Download, FileImage, FileText, LoaderCircle } from "lucide-react";
+import { Download, FileImage, FileText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { getOperationError } from "@/api/operationError";
+import { Button } from "@/design-system/Controls";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useToast } from "@/contexts/ToastContext";
 import { downloadBlob, getDownloadFileName } from "@/lib/download";
@@ -13,8 +15,8 @@ import styles from "./MindMapExport.module.css";
 type Source = { versao: number } | { revisaoId: string; confirm: () => Promise<number | null> };
 type Format = "png" | "pdf";
 
-export function MindMapExport({ id, source, buttonClass, disabled }: {
-    id: string; source: Source; buttonClass: string; disabled?: boolean;
+export function MindMapExport({ id, source, disabled }: {
+    id: string; source: Source; disabled?: boolean;
 }) {
     const { theme } = useTheme();
     const notify = useToast();
@@ -97,12 +99,13 @@ export function MindMapExport({ id, source, buttonClass, disabled }: {
     }
 
     return <Popover.Root open={open} onOpenChange={value => { if (!working) setOpen(value); }}>
-        <Popover.Trigger type="button" className={buttonClass} disabled={disabled || working}>
-            {working ? <LoaderCircle className={styles.spinner} size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
-            {working ? "Exportando…" : "Exportar"}
+        <Popover.Trigger asChild>
+            <Button disabled={disabled} loading={working}>
+                {!working && <Download size={16} aria-hidden="true" />} {working ? "Exportando…" : "Exportar"}
+            </Button>
         </Popover.Trigger>
         <Popover.Portal>
-            <Popover.Content className={styles.content} align="end" sideOffset={6} aria-label="Opções de exportação">
+            <Popover.Content data-rw-theme={theme} className={styles.content} align="end" sideOffset={6} aria-label="Opções de exportação">
                 <form onSubmit={event => { event.preventDefault(); void run(); }}>
                     <fieldset disabled={working || disabled} className={styles.options}>
                         <div className={styles.formats} role="group" aria-label="Formato">
@@ -114,39 +117,43 @@ export function MindMapExport({ id, source, buttonClass, disabled }: {
                         </div>
                         {format === "png" ? <>
                             <label>Resolução
-                                <select value={scale} onChange={event => setScale(event.target.value as PngScale)}>
-                                    <option value="1">Normal (1×)</option>
-                                    <option value="2">Alta (2×)</option>
-                                    <option value="3">Máxima (3×)</option>
-                                    {fitAvailable && <option value="fit">Ajustar aos limites</option>}
-                                </select>
+                                <Select value={scale} onValueChange={choice => setScale(choice as PngScale)}
+                                    options={[
+                                        { value: "1", label: "Normal (1×)" },
+                                        { value: "2", label: "Alta (2×)" },
+                                        { value: "3", label: "Máxima (3×)" },
+                                        ...(fitAvailable ? [{ value: "fit", label: "Ajustar aos limites" }] : []),
+                                    ]} />
                             </label>
                             <label>Fundo
-                                <select value={background} onChange={event => setBackground(event.target.value)}>
-                                    <option value="branco">Branco</option>
-                                    <option value="transparente">Transparente</option>
-                                    <option value="tema">Tema atual</option>
-                                </select>
+                                <Select value={background} onValueChange={choice => setBackground(choice)}
+                                    options={[
+                                        { value: "branco", label: "Branco" },
+                                        { value: "transparente", label: "Transparente" },
+                                        { value: "tema", label: "Tema atual" },
+                                    ]} />
                             </label>
                         </> : <>
                             <label>Papel
-                                <select value={paper} onChange={event => setPaper(event.target.value)}>
-                                    <option value="a4">A4</option>
-                                    <option value="a3">A3</option>
-                                    <option value="ajustado">Ajustado ao conteúdo</option>
-                                </select>
+                                <Select value={paper} onValueChange={choice => setPaper(choice)}
+                                    options={[
+                                        { value: "a4", label: "A4" },
+                                        { value: "a3", label: "A3" },
+                                        { value: "ajustado", label: "Ajustado ao conteúdo" },
+                                    ]} />
                             </label>
                             {paper !== "ajustado" && <label>Orientação
-                                <select value={orientation} onChange={event => setOrientation(event.target.value)}>
-                                    <option value="auto">Automática</option>
-                                    <option value="retrato">Retrato</option>
-                                    <option value="paisagem">Paisagem</option>
-                                </select>
+                                <Select value={orientation} onValueChange={choice => setOrientation(choice)}
+                                    options={[
+                                        { value: "auto", label: "Automática" },
+                                        { value: "retrato", label: "Retrato" },
+                                        { value: "paisagem", label: "Paisagem" },
+                                    ]} />
                             </label>}
                         </>}
-                        <button className={buttonClass} type="submit">
+                        <Button variant="primary" type="submit">
                             <Download size={15} aria-hidden="true" /> Exportar como {format.toUpperCase()}
-                        </button>
+                        </Button>
                     </fieldset>
                     {working && <p className={styles.status} role="status">Preparando o arquivo…</p>}
                     {issue && <p className={styles.status} role="alert">{issue}</p>}

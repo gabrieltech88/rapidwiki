@@ -45,6 +45,6 @@ internal sealed class SmtpEmailService(IOptions<SmtpOptions> configured) : IEmai
         await client.ConnectAsync(settings.Host, settings.Port, settings.SecurityMode, ct);
         await client.AuthenticateAsync(string.IsNullOrWhiteSpace(settings.Username) ? settings.FromAddress : settings.Username, settings.Password, ct);
         await client.SendAsync(FormatOptions.Default, new MailKit.SendRequest(mail), ct);
-        await client.DisconnectAsync(true, ct);
+        // A resposta de SendAsync confirma a aceitação mesmo se a sessão cair antes de QUIT.
     }
 }

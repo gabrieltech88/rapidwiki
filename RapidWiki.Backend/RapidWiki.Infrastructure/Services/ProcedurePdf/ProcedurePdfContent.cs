@@ -14,7 +14,7 @@ using RapidWiki.Application.Interfaces;
 
 namespace RapidWiki.Infrastructure.Services.ProcedurePdf;
 
-internal sealed partial class ProcedurePdfContent(IImageStorageService storage, Uri baseUri, CancellationToken cancellationToken)
+internal sealed partial class ProcedurePdfContent(IImageStorageService storage, IImagemProcedimento imagens, Uri baseUri, CancellationToken cancellationToken)
 {
     private const int MaxImageBytes = 5 * 1024 * 1024;
     private const int MaxTotalImageBytes = 25 * 1024 * 1024;
@@ -279,6 +279,7 @@ internal sealed partial class ProcedurePdfContent(IImageStorageService storage, 
         try
         {
             if (_imageBytes < MaxTotalImageBytes &&
+                await imagens.PodeLerAsync(name, cancellationToken) &&
                 await storage.OpenReadAsync(name, cancellationToken) is { } image)
             {
                 await using var stream = image.Stream;

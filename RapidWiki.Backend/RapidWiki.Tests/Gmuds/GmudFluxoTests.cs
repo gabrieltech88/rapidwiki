@@ -80,11 +80,6 @@ public class GmudFluxoTests
     }
 
     [Fact]
-    public void Ambiente_fora_da_lista_e_recusado() =>
-        Assert.Throws<GmudOperacaoInvalidaException>(() =>
-            Nova(DadosValidos() with { AmbientesAfetados = ["SISTEMA - INEXISTENTE"] }));
-
-    [Fact]
     public void Fluxo_normal_completo_ate_concluida()
     {
         var gmud = Concluida();
@@ -174,6 +169,61 @@ public class GmudFluxoTests
             gmud.RegistrarValidacao(Ator(ResponsavelTecnico, gestor: true, gerente: false), StatusValidacao.DeAcordo, null));
         Assert.Throws<UnauthorizedAccessException>(() =>
             gmud.RegistrarValidacao(Ator(Executor, gestor: true, gerente: false), StatusValidacao.DeAcordo, null));
+    }
+
+    [Fact]
+    public void Gestor_envolvido_e_responsavel_de_passo_nao_recebem_autorizacao_operacional()
+    {
+        var dados = DadosValidos() with
+        {
+            GestorIds = [Gerente],
+            PassosExecucao =
+            [
+                new DadosPasso("Executar a alteração", "Gestor de operações", Gerente),
+                new DadosPasso("Validar o resultado", "Gerente de operações")
+            ]
+        };
+        var gmud = Nova(dados);
+        var participante = Ator(Gerente, gestor: true, gerente: false);
+
+        Assert.Equal(Gerente, Assert.Single(gmud.GestoresEnvolvidos).UsuarioId);
+        Assert.Equal(Gerente, gmud.PassosExecucao.First().ResponsavelUsuarioId);
+        Assert.Equal("Gerente de operações", gmud.PassosExecucao.Last().Responsavel);
+        Assert.Null(gmud.PassosExecucao.Last().ResponsavelUsuarioId);
+        Assert.False(gmud.PodeValidar(participante));
+        Assert.False(gmud.PodeOperarExecucao(participante));
+        Assert.False(gmud.PodeAprovarEmergencial(participante));
+
+        Assert.Throws<UnauthorizedAccessException>(() => gmud.RegistrarValidacao(participante, StatusValidacao.DeAcordo, null));
+        Assert.Throws<UnauthorizedAccessException>(() => gmud.IniciarExecucao(participante, Codigo));
+
+        var emergencial = EmergencialEmExecucao(dados with { Tipo = TipoGmud.Emergencial });
+        Assert.Throws<UnauthorizedAccessException>(() => emergencial.AprovarEmergencial(participante, null));
+    }
+
+    [Fact]
+    public void Atribuicoes_de_gestores_e_responsaveis_de_passos_ficam_auditadas_ao_editar()
+    {
+        var inicial = DadosValidos() with
+        {
+            GestorIds = [Gerente],
+            PassosExecucao = [new DadosPasso("Executar a alteração", "Equipe A", Gerente)]
+        };
+        var gmud = Nova(inicial);
+        var atualizado = inicial with
+        {
+            GestorIds = [],
+            PassosExecucao = [new DadosPasso("Executar a alteração", "Equipe B")]
+        };
+
+        gmud.Atualizar(Solicitante, atualizado);
+
+        var historico = gmud.Historico.Last(item => item.Acao == AcaoGmud.AtribuicoesAlteradas);
+        Assert.Contains($"Gestores envolvidos removidos: {Gerente}", historico.Comentario);
+        Assert.Contains("Equipe A", historico.Comentario);
+        Assert.Contains("Equipe B", historico.Comentario);
+        Assert.Empty(gmud.GestoresEnvolvidos);
+        Assert.Null(Assert.Single(gmud.PassosExecucao).ResponsavelUsuarioId);
     }
 
     [Fact]

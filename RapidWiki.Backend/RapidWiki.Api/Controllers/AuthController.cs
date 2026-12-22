@@ -1,3 +1,5 @@
+using RapidWiki.Infrastructure.Services;
+using RapidWiki.Application.Common.Authorization;
 using MediatR;
 using Microsoft.AspNetCore.RateLimiting;
 using RapidWiki.Api.Authentication;
@@ -5,7 +7,6 @@ using RapidWiki.Application.PasswordRecovery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RapidWiki.Application.ChangePassword;
-using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.CreateRole;
 using RapidWiki.Application.GetCurrentUser;
 using RapidWiki.Application.SignIn;
@@ -24,12 +25,26 @@ public class AuthController : ControllerBase
         _sender = sender;
     }
 
-    [Authorize(Roles = $"{Roles.Admin}")]
+    [Authorize(Permissions.Administracao.CriarRole)]
     [HttpPost("create_role")]
     public async Task<IActionResult> CreateRole([FromBody] CreateRoleRequest request)
     {
         var result = await _sender.Send(request);
         return Created(string.Empty, result);
+    }
+
+    [Authorize(Permissions.Administracao.ListarRoles)]
+    [HttpGet("roles")]
+    public async Task<IActionResult> ListRoles([FromServices] RoleService roles, CancellationToken ct) =>
+        Ok(new { roles = await roles.ListAsync(ct), catalogo = Permissions.Padrao("gestor") });
+
+    [Authorize(Permissions.Administracao.EditarRole)]
+    [HttpPut("roles/{id:guid}/permissions")]
+    public async Task<IActionResult> UpdateRole(Guid id, [FromBody] string[] permissions,
+        [FromServices] RoleService roles, CancellationToken ct)
+    {
+        await roles.UpdateAsync(id, permissions, ct);
+        return NoContent();
     }
 
     [HttpPost("sign_in")]
@@ -39,15 +54,20 @@ public class AuthController : ControllerBase
         return Ok(result);
     }
 
-    [Authorize]
+    [Authorize(Permissions.Sessao.Consultar)]
     [HttpGet("me")]
     public async Task<IActionResult> Me()
     {
         var result = await _sender.Send(new GetCurrentUserRequest());
-        return Ok(result);
+        return Ok(new
+        {
+            result.Id, result.Nome, result.Role, result.DeveAlterarSenha,
+            nivel = User.FindFirst(Permissions.LevelClaim)?.Value,
+            permissoes = User.FindAll(Permissions.Claim).Select(claim => claim.Value).Distinct()
+        });
     }
 
-    [Authorize]
+    [Authorize(Permissions.Sessao.AlterarSenha)]
     [HttpPut("change_password")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
     {
@@ -88,7 +108,7 @@ public class AuthController : ControllerBase
             extensions: new Dictionary<string, object?> { ["code"] = policy ? "password_policy" : "invalid_reset_link" });
     }
 
-    [Authorize]
+    [Authorize(Permissions.Sessao.Sair)]
     [HttpPost("sign_out")]
     public async Task<IActionResult> SignOutUser()
     {

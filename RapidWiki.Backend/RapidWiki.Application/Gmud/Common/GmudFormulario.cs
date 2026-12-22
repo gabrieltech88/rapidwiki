@@ -18,6 +18,23 @@ public record GmudFormulario : IValidatableObject
     public string? Justificativa { get; init; }
     public List<string> ProtocolosIxc { get; init; } = [];
     public List<string> AmbientesAfetados { get; init; } = [];
+    public List<Guid>? AmbienteIds { get; init; }
+    public List<Guid>? DepartamentoImpactadoIds { get; init; }
+    private Guid? _impactoOpcaoId;
+    private bool _impactoInformado;
+    public Guid? ImpactoOpcaoId
+    {
+        get => _impactoOpcaoId;
+        init
+        {
+            _impactoOpcaoId = value;
+            _impactoInformado = true;
+        }
+    }
+
+    public GmudCatalogSelection ParaSelecaoCatalogo() =>
+        new(AmbienteIds, ImpactoOpcaoId, _impactoInformado, AmbientesAfetados ?? [],
+            HaveraIndisponibilidade, ImpactaClientes);
     public List<string> Documentacoes { get; init; } = [];
     public bool HaveraIndisponibilidade { get; init; }
     public int? DuracaoIndisponibilidadeMinutos { get; init; }
@@ -38,6 +55,7 @@ public record GmudFormulario : IValidatableObject
     public Guid? ResponsavelTecnicoId { get; init; }
     public List<Guid> ExecutorIds { get; init; } = [];
     public List<Guid> ValidadorIds { get; init; } = [];
+    public List<Guid> GestorIds { get; init; } = [];
     public string? RecursosNecessarios { get; init; }
     public List<DadosPasso> PassosExecucao { get; init; } = [];
     public List<DadosComunicacao> Comunicacoes { get; init; } = [];
@@ -85,5 +103,6 @@ public record GmudFormulario : IValidatableObject
         RecursosNecessarios,
         PassosExecucao ?? [],
         Comunicacoes ?? [],
-        Documentacoes ?? []);
+        Documentacoes ?? [],
+        GestorIds ?? []);
 }

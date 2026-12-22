@@ -1,0 +1,48 @@
+.chromeBell { position: relative; }
+.badge {
+    position: absolute;
+    inset: -4px -5px auto auto;
+    min-width: 18px;
+    padding: 1px 4px;
+    border-radius: var(--rw-radius-pill);
+    background: var(--rw-primary);
+    color: var(--rw-on-primary);
+    font-size: var(--rw-font-xs);
+    font-weight: 700;
+    line-height: 16px;
+}
+.panel {
+    z-index: 30;
+    width: min(25rem, calc(100vw - 24px));
+    max-height: var(--radix-popover-content-available-height);
+    overflow: auto;
+    border: 1px solid var(--rw-border);
+    border-radius: var(--rw-radius-panel);
+    background: var(--rw-surface);
+    color: var(--rw-text);
+    box-shadow: var(--rw-shadow);
+}
+.panelHeader, .actions, .history header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--rw-space-2); justify-content: space-between; }
+.panelHeader, .message, .panel .body { padding: var(--rw-space-3); }
+.panelHeader { border-bottom: 1px solid var(--rw-border); }
+.panelHeader strong, .history h1 { font-family: var(--rw-font-heading); }
+.actions { justify-content: flex-end; }
+.body, .history, .items { display: grid; gap: var(--rw-space-3); min-width: 0; }
+.items { margin: 0; padding: 0; list-style: none; }
+.item {
+    display: flex;
+    align-items: start;
+    gap: var(--rw-space-2);
+    padding: var(--rw-space-3);
+    border: 1px solid var(--rw-border);
+    border-inline-start: 3px solid var(--rw-border);
+    border-radius: var(--rw-radius-control);
+    background: var(--rw-surface);
+}
+.unread { border-inline-start-color: var(--rw-primary); background: var(--rw-surface-subtle); }
+.details { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.details p { margin: var(--rw-space-1) 0; white-space: pre-line; color: var(--rw-text-secondary); }
+.details small { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rw-space-2); color: var(--rw-text-muted); }
+.details .subject { text-align: start; padding-inline: var(--rw-space-1); text-decoration: underline; }
+.history { max-width: 52rem; margin-inline: auto; }
+.history h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: var(--rw-line-heading); margin: 0; }

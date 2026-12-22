@@ -16,7 +16,7 @@ public class CreateRoleHandler : IRequestHandler<CreateRoleRequest, Guid>
     {
         if (request is null) throw new ArgumentNullException(nameof(request));
 
-        var roleId = await _roleService.CreateAsync(request.RoleName);
+        var roleId = await _roleService.CreateAsync(request.RoleName, request.Nivel);
 
         if (roleId == Guid.Empty) throw new InvalidOperationException("Failed to create role.");
 

@@ -13,7 +13,7 @@ using RapidWiki.Application.Interfaces;
 namespace RapidWiki.Infrastructure.Services.ProcedurePdf;
 
 internal sealed class ProcedurePdfService(
-    IImageStorageService storage, IConfiguration configuration, IHostEnvironment environment,
+    IImageStorageService storage, IImagemProcedimento imagens, IConfiguration configuration, IHostEnvironment environment,
     ILogger<ProcedurePdfService> logger) : IProcedurePdfService
 {
     private static readonly SemaphoreSlim Exports = new(2, 2);
@@ -40,7 +40,7 @@ internal sealed class ProcedurePdfService(
         {
             QuestPDF.Settings.License = GetLicense(configuration, environment);
             var origin = configuration["ProcedurePdf:PublicBaseUrl"] ?? requestOrigin;
-            var content = new ProcedurePdfContent(storage, new Uri(origin, UriKind.Absolute), token);
+            var content = new ProcedurePdfContent(storage, imagens, new Uri(origin, UriKind.Absolute), token);
             var markup = await content.RenderAsync(procedure.Conteudo);
             // The standalone parser has no resource loader. Only the internal image bytes are passed to QuestPDF.
             using var document = await new HtmlParser().ParseDocumentAsync(markup, token);

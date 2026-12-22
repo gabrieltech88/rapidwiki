@@ -1,5 +1,4 @@
 using MediatR;
-using RapidWiki.Application.Gmuds;
 using RapidWiki.Application.Interfaces;
 
 namespace RapidWiki.Application.CancelarGmud;
@@ -20,12 +19,10 @@ public class CancelarGmudHandler : IRequestHandler<CancelarGmudRequest, Guid>
 
     public async Task<Guid> Handle(CancelarGmudRequest request, CancellationToken cancellationToken)
     {
-        var gmud = await GmudSuporte.CarregarAsync(_gmudRepository, request.Id, cancellationToken);
-
-        gmud.Cancelar(_currentUser.Id, request.Motivo);
-
-        await _gmudRepository.SalvarAsync(cancellationToken);
-
-        return gmud.Id;
+        return await _gmudRepository.ConfirmarTransicaoAsync(request.Id, gmud =>
+        {
+            gmud.Cancelar(_currentUser.Id, request.Motivo);
+            return Task.CompletedTask;
+        }, cancellationToken);
     }
 }

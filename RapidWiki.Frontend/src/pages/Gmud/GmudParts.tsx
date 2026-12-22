@@ -1,4 +1,4 @@
-import clsx from "clsx";
+import { Badge } from "@/design-system/Feedback";
 import { AlertTriangle, CheckCircle2, CircleSlash, LoaderCircle, XCircle } from "lucide-react";
 
 import { PRIORIDADE, RISCO, STATUS_GMUD } from "@/lib/gmud";
@@ -6,36 +6,37 @@ import type { GmudRegra, NivelRisco, PrioridadeGmud, StatusGmud, TipoGmud } from
 
 import styles from "./Gmud.module.css";
 
-const TOM_STATUS: Record<StatusGmud, string | undefined> = {
-    Rascunho: undefined,
-    EmValidacao: styles.toneWarning,
-    Aprovada: styles.toneInfo,
-    EmExecucao: styles.toneSpecial,
-    ValidacaoExecucao: styles.toneWarning,
-    Concluida: styles.toneSuccess,
-    Cancelada: undefined,
+const TOM_STATUS: Record<StatusGmud, NonNullable<Parameters<typeof Badge>[0]["tone"]>> = {
+    Rascunho: "neutral",
+    EmValidacao: "warning",
+    Aprovada: "info",
+    EmExecucao: "info",
+    ValidacaoExecucao: "warning",
+    Concluida: "success",
+    Cancelada: "neutral",
 };
 
-const TOM_RISCO: Record<NivelRisco, string | undefined> = {
-    Baixo: undefined,
-    Medio: styles.toneWarning,
-    Alto: styles.toneDanger,
+const TOM_RISCO: Record<NivelRisco, NonNullable<Parameters<typeof Badge>[0]["tone"]>> = {
+    Baixo: "neutral",
+    Medio: "warning",
+    Alto: "danger",
 };
 
-const TOM_PRIORIDADE: Record<PrioridadeGmud, string | undefined> = {
-    Baixa: undefined,
-    Media: undefined,
-    Alta: styles.toneWarning,
-    Critica: styles.toneDanger,
+const TOM_PRIORIDADE: Record<PrioridadeGmud, NonNullable<Parameters<typeof Badge>[0]["tone"]>> = {
+    Baixa: "neutral",
+    Media: "neutral",
+    Alta: "warning",
+    Critica: "danger",
 };
 
 export function StatusBadge({ status }: { status: StatusGmud }) {
-    return <span className={clsx(styles.badge, TOM_STATUS[status])}>{STATUS_GMUD[status]}</span>;
+    return <Badge tone={TOM_STATUS[status]}>{STATUS_GMUD[status]}</Badge>;
 }
 
-export function GmudBadges({ status, tipo, prioridade, risco, aprovacaoPendente }: {
+export function GmudBadges({ status, tipo, tipoNome, prioridade, risco, aprovacaoPendente }: {
     status: StatusGmud;
     tipo: TipoGmud;
+    tipoNome: string;
     prioridade: PrioridadeGmud;
     risco: NivelRisco;
     aprovacaoPendente: boolean;
@@ -43,18 +44,18 @@ export function GmudBadges({ status, tipo, prioridade, risco, aprovacaoPendente 
     return (
         <span className={styles.badges}>
             <StatusBadge status={status} />
-            {tipo === "Emergencial" && <span className={clsx(styles.badge, styles.toneDanger)}>Emergencial</span>}
-            {aprovacaoPendente && <span className={clsx(styles.badge, styles.toneWarning)}>Aguardando gerente</span>}
-            <span className={clsx(styles.badge, TOM_PRIORIDADE[prioridade])}>Prioridade {PRIORIDADE[prioridade].toLowerCase()}</span>
-            <span className={clsx(styles.badge, TOM_RISCO[risco])}>Risco {RISCO[risco].toLowerCase()}</span>
+            <Badge tone={tipo === "Emergencial" ? "danger" : "neutral"}>{tipoNome || tipo}</Badge>
+            {aprovacaoPendente && <Badge tone={"warning"}>Aguardando gerente</Badge>}
+            <Badge tone={TOM_PRIORIDADE[prioridade]}>Prioridade {PRIORIDADE[prioridade].toLowerCase()}</Badge>
+            <Badge tone={TOM_RISCO[risco]}>Risco {RISCO[risco].toLowerCase()}</Badge>
         </span>
     );
 }
 
 export function Carregando() {
     return (
-        <div className={styles.loading} role="status" aria-label="Carregando">
-            <LoaderCircle size={22} className={styles.spin} aria-hidden="true" />
+        <div className={styles.loading} role="status" >
+            <LoaderCircle size={22} className={styles.spin} aria-hidden="true" /> Carregando…
         </div>
     );
 }

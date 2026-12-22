@@ -1,0 +1,84 @@
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: var(--rw-scrim);
+}
+
+.dialog {
+    position: fixed;
+    inset: 50% auto auto 50%;
+    z-index: 21;
+    inline-size: min(27rem, calc(100% - 2rem));
+    max-block-size: calc(100% - 2rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    transform: translate(-50%, -50%);
+    padding: var(--rw-space-6);
+    border: 1px solid var(--rw-border);
+    border-radius: var(--rw-radius-panel);
+    background: var(--rw-surface);
+    color: var(--rw-text);
+    box-shadow: var(--rw-shadow);
+}
+
+.title {
+    margin: 0;
+    font: 700 1.35rem / var(--rw-line-heading) var(--rw-font-heading);
+}
+
+.description {
+    margin: var(--rw-space-2) 0 var(--rw-space-6);
+    color: var(--rw-text-secondary);
+    font-size: var(--rw-font-sm);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--rw-space-2);
+}
+
+.menu {
+    z-index: 22;
+    min-inline-size: 12rem;
+    max-inline-size: calc(100vw - 1.5rem);
+    max-block-size: var(--radix-dropdown-menu-content-available-height);
+    overflow: auto;
+    padding: var(--rw-space-1);
+    border: 1px solid var(--rw-border);
+    border-radius: var(--rw-radius-control);
+    background: var(--rw-surface);
+    color: var(--rw-text);
+    box-shadow: var(--rw-shadow);
+}
+
+.menuItem {
+    display: flex;
+    align-items: center;
+    gap: var(--rw-space-2);
+    min-block-size: var(--rw-control);
+    padding: var(--rw-space-2) var(--rw-space-3);
+    border-radius: var(--rw-radius-control);
+    outline: none;
+    font-size: var(--rw-font-sm);
+    cursor: pointer;
+
+    &[data-highlighted] {
+        background: var(--rw-selected);
+        box-shadow: inset 0 0 0 2px var(--rw-focus);
+    }
+
+    &[data-disabled] {
+        color: var(--rw-text-muted);
+        cursor: not-allowed;
+    }
+}
+
+@media (forced-colors: active) {
+    .menuItem[data-highlighted] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
+}

@@ -14,7 +14,7 @@
 
     margin-bottom: 28px;
 
-    color: var(--color-text-muted);
+    color: var(--rw-text-muted);
 
     font-size: 0.8rem;
     text-decoration: none;
@@ -23,7 +23,7 @@
 }
 
 .back:hover {
-    color: var(--color-text-primary);
+    color: var(--rw-text);
 }
 
 .header {
@@ -33,7 +33,7 @@
 .header h1 {
     margin: 0;
 
-    color: var(--color-text-primary);
+    color: var(--rw-text);
 
     font-size: 2rem;
     font-weight: 650;
@@ -45,7 +45,7 @@
 
     margin: 8px 0 0;
 
-    color: var(--color-text-muted);
+    color: var(--rw-text-muted);
 
     font-size: 0.88rem;
     line-height: 1.55;
@@ -61,10 +61,10 @@
 .card {
     padding: 22px;
 
-    border: 1px solid var(--color-border-primary);
+    border: 1px solid var(--rw-border);
     border-radius: 12px;
 
-    background-color: var(--color-background-secondary);
+    background-color: var(--rw-surface);
 }
 
 .sectionHeader {
@@ -80,7 +80,7 @@
 .sectionHeader h2 {
     margin: 0;
 
-    color: var(--color-text-primary);
+    color: var(--rw-text);
 
     font-size: 0.95rem;
     font-weight: 600;
@@ -89,7 +89,7 @@
 .sectionHeader p {
     margin: 5px 0 0;
 
-    color: var(--color-text-muted);
+    color: var(--rw-text-muted);
 
     font-size: 0.78rem;
     line-height: 1.5;
@@ -105,7 +105,7 @@
 
     padding: 28px;
 
-    border: 1px dashed var(--color-border-primary);
+    border: 1px dashed var(--rw-border);
     border-radius: 10px;
 
     background-color: var(--color-background-primary);
@@ -134,16 +134,16 @@
 
     margin-bottom: 14px;
 
-    border: 1px solid var(--color-border-primary);
+    border: 1px solid var(--rw-border);
     border-radius: 10px;
 
-    background-color: var(--color-background-tertiary);
+    background-color: var(--rw-surface-subtle);
 
     color: #3b82f6;
 }
 
 .dropZone strong {
-    color: var(--color-text-primary);
+    color: var(--rw-text);
 
     font-size: 0.9rem;
     font-weight: 600;
@@ -152,7 +152,7 @@
 .dropZone span {
     margin-top: 4px;
 
-    color: var(--color-text-muted);
+    color: var(--rw-text-muted);
 
     font-size: 0.8rem;
 }
@@ -160,7 +160,7 @@
 .dropZone small {
     margin-top: 12px;
 
-    color: var(--color-text-muted);
+    color: var(--rw-text-muted);
 
     font-size: 0.7rem;
 }
@@ -177,7 +177,7 @@
 
     padding: 15px;
 
-    border: 1px solid var(--color-border-primary);
+    border: 1px solid var(--rw-border);
     border-radius: 10px;
 
     background-color: var(--color-background-primary);
@@ -213,7 +213,7 @@
 .fileInfo strong {
     overflow: hidden;
 
-    color: var(--color-text-primary);
+    color: var(--rw-text);
 
     font-size: 0.86rem;
 
@@ -222,7 +222,7 @@
 }
 
 .fileInfo span {
-    color: var(--color-text-muted);
+    color: var(--rw-text-muted);
 
     font-size: 0.73rem;
 }
@@ -240,15 +240,15 @@
 
     background: transparent;
 
-    color: var(--color-text-muted);
+    color: var(--rw-text-muted);
 
     cursor: pointer;
 }
 
 .removeFile:hover {
-    background-color: var(--color-hover);
+    background-color: var(--rw-hover);
 
-    color: var(--color-text-primary);
+    color: var(--rw-text);
 }
 
 .formats {
@@ -259,7 +259,7 @@
 
     margin-top: 12px;
 
-    color: var(--color-text-muted);
+    color: var(--rw-text-muted);
 
     font-size: 0.7rem;
 }
@@ -271,81 +271,9 @@
 .selectedCount {
     flex-shrink: 0;
 
-    color: var(--color-text-muted);
+    color: var(--rw-text-muted);
 
     font-size: 0.72rem;
-}
-
-.departmentGrid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-
-    gap: 8px;
-}
-
-.departmentOption {
-    display: flex;
-    align-items: center;
-
-    gap: 10px;
-
-    min-height: 42px;
-
-    padding: 0 12px;
-
-    border: 1px solid var(--color-border-primary);
-    border-radius: 8px;
-
-    background-color: transparent;
-
-    color: var(--color-text-secondary);
-
-    font-family: inherit;
-    font-size: 0.8rem;
-    text-align: left;
-
-    cursor: pointer;
-
-    transition:
-        background-color 150ms ease,
-        border-color 150ms ease,
-        color 150ms ease;
-}
-
-.departmentOption:hover {
-    background-color: var(--color-hover);
-
-    color: var(--color-text-primary);
-}
-
-.departmentOptionSelected {
-    border-color: rgba(59, 130, 246, 0.4);
-
-    background-color: rgba(59, 130, 246, 0.07);
-
-    color: var(--color-text-primary);
-}
-
-.checkbox {
-    width: 18px;
-    height: 18px;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    flex-shrink: 0;
-
-    border: 1px solid var(--color-border-primary);
-    border-radius: 5px;
-
-    color: #60a5fa;
-}
-
-.departmentOptionSelected .checkbox {
-    border-color: rgba(59, 130, 246, 0.45);
-
-    background-color: rgba(59, 130, 246, 0.12);
 }
 
 .error {
@@ -402,15 +330,15 @@
 }
 
 .cancelButton {
-    border: 1px solid var(--color-border-primary);
+    border: 1px solid var(--rw-border);
 
     background-color: transparent;
 
-    color: var(--color-text-secondary);
+    color: var(--rw-text-secondary);
 }
 
 .cancelButton:hover {
-    background-color: var(--color-hover);
+    background-color: var(--rw-hover);
 }
 
 .submitButton {
@@ -458,10 +386,6 @@
         padding: 28px 20px 48px;
     }
 
-    .departmentGrid {
-        grid-template-columns: 1fr;
-    }
-
     .sectionHeader {
         flex-direction: column;
     }
@@ -475,3 +399,10 @@
         width: 100%;
     }
 }
+.page .header h1, .page h2 { font-family: var(--rw-font-heading); }
+.page .dropZone { cursor: default; }
+.page .actions { flex-wrap: wrap; }
+.page .fileInfo { min-width: 0; overflow-wrap: anywhere; }
+
+.uploadStatus:empty { display: none; }
+.uploadStatus { margin: 0; color: var(--rw-text-muted); font-size: var(--rw-font-sm); }

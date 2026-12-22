@@ -14,6 +14,9 @@ internal static class GmudMapper
         Codigo = gmud.Codigo,
         Titulo = gmud.Titulo,
         Tipo = gmud.Tipo,
+        TipoNome = gmud.TipoCatalogo?.Nome ?? gmud.Tipo.ToString(),
+        DepartamentosImpactados = gmud.DepartamentosImpactados.OrderBy(item => item.Nome)
+            .Select(item => new GmudDepartamentoDto(item.Id, item.Nome)).ToArray(),
         Prioridade = gmud.Prioridade,
         Status = gmud.Status,
         Solicitante = Resumo(gmud.Solicitante),
@@ -21,6 +24,9 @@ internal static class GmudMapper
         Justificativa = gmud.Justificativa,
         ProtocolosIxc = gmud.ProtocolosIxc.ToList(),
         AmbientesAfetados = gmud.AmbientesAfetados.ToList(),
+        AmbientesSelecionados = gmud.AmbientesSelecionados.Select(item => new GmudEnvironmentDto(item.AmbienteId, item.Nome)).ToArray(),
+        ImpactoOpcaoId = gmud.ImpactoOpcaoId,
+        ImpactoOpcaoNome = gmud.ImpactoOpcaoNome,
         Documentacoes = gmud.Documentacoes.ToList(),
         HaveraIndisponibilidade = gmud.HaveraIndisponibilidade,
         DuracaoIndisponibilidadeMinutos = gmud.DuracaoIndisponibilidadeMinutos,
@@ -40,6 +46,7 @@ internal static class GmudMapper
         ResponsavelTecnico = ResumoOpcional(gmud.ResponsavelTecnico),
         RecursosNecessarios = gmud.RecursosNecessarios,
         Executores = gmud.Executores.Select(e => Resumo(e.Usuario)).OrderBy(u => u.Nome).ToList(),
+        GestoresEnvolvidos = gmud.GestoresEnvolvidos.Select(g => Resumo(g.Usuario)).OrderBy(u => u.Nome).ToList(),
         Aprovador = ResumoOpcional(gmud.Aprovador),
         AprovadoEm = gmud.AprovadoEm,
         ParecerAprovacao = gmud.ParecerAprovacao,
@@ -101,7 +108,8 @@ internal static class GmudMapper
     private static GmudReferenciaDto Referencia(GmudEntity gmud) => new(gmud.Id, gmud.Codigo, gmud.Titulo, gmud.Status);
 
     private static GmudPassoDto Passo(GmudPasso passo) =>
-        new(passo.Id, passo.Ordem, passo.Descricao, passo.Responsavel, passo.Status, passo.ExecutadoEm, ResumoOpcional(passo.ExecutadoPor));
+        new(passo.Id, passo.Ordem, passo.Descricao, passo.Responsavel, passo.ResponsavelUsuarioId,
+            ResumoOpcional(passo.ResponsavelUsuario), passo.Status, passo.ExecutadoEm, ResumoOpcional(passo.ExecutadoPor));
 
     private static UsuarioResumoDto Resumo(Usuario usuario) => new(usuario.Id, usuario.Nome);
 

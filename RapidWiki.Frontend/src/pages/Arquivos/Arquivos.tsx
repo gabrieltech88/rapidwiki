@@ -1,944 +1,174 @@
-import { DepartmentSections } from "@/components/DepartmentSections/DepartmentSections";
-import { useToast } from "@/contexts/ToastContext";
+import { Download, FileText, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useParams, useSearchParams } from "react-router";
 import { getOperationError } from "@/api/operationError";
-import {
-    ChevronLeft,
-    ChevronRight,
-    Download,
-    FileText,
-    LoaderCircle,
-    Plus,
-    Search,
-    Trash2,
-    X,
-} from "lucide-react";
-
-import {
-    useEffect,
-    useState,
-} from "react";
-
-import {
-    Link,
-    useParams,
-} from "react-router";
-
-import {
-    deleteArquivo,
-    downloadArquivo,
-    getArquivos,
-} from "@/services/arquivoService";
-
-import {
-    getDepartmentById,
-} from "@/services/departmentService";
-
-import {
-    useAuth,
-} from "@/hooks/useAuth";
-
-import type {
-    Arquivo,
-} from "@/types/Arquivo";
-
-import type {
-    Department,
-} from "@/types/Department";
-
+import { ContentVisibilityEditor } from "@/components/ContentVisibility/ContentVisibility";
+import { DepartmentHeader } from "@/components/DepartmentSections/DepartmentSections";
+import { useTheme } from "@/contexts/ThemeContext";
+import { useToast } from "@/contexts/ToastContext";
+import { Button, ButtonLink, Field, SearchInput } from "@/design-system/Controls";
+import { Pagination } from "@/design-system/DataTable";
+import { Badge, Callout, EmptyState } from "@/design-system/Feedback";
+import { ConfirmDialog } from "@/design-system/Overlays";
+import { useAuth } from "@/hooks/useAuth";
+import { listPage, withListPage } from "@/routes/contentNavigation";
+import { deleteArquivo, downloadArquivo, getArquivos } from "@/services/arquivoService";
+import { getDepartmentById } from "@/services/departmentService";
+import type { Arquivo } from "@/types/Arquivo";
 import styles from "./Arquivos.module.css";
 
+const fileNumber = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" });
 
-function formatFileSize(
-    bytes: number
-): string {
-    if (bytes < 1024) {
-        return `${bytes} B`;
-    }
-
-    const kilobytes =
-        bytes / 1024;
-
-    if (kilobytes < 1024) {
-        return `${kilobytes.toFixed(1)} KB`;
-    }
-
-    const megabytes =
-        kilobytes / 1024;
-
-    return `${megabytes.toFixed(1)} MB`;
+function formatFileSize(bytes: number) {
+    if (bytes < 1024) return `${bytes} B`;
+    return bytes < 1024 ** 2 ? `${fileNumber.format(bytes / 1024)} KB` : `${fileNumber.format(bytes / 1024 ** 2)} MB`;
 }
-
-
-function formatDate(
-    date: string
-): string {
-    const parsedDate =
-        new Date(date);
-
-    if (
-        Number.isNaN(
-            parsedDate.getTime()
-        )
-    ) {
-        return date;
-    }
-
-    return parsedDate.toLocaleDateString(
-        "pt-BR",
-        {
-            day: "2-digit",
-            month: "2-digit",
-            year: "numeric",
-        }
-    );
-}
-
 
 export function Arquivos() {
+    const { theme } = useTheme();
     const notify = useToast();
-    const {
-        departmentId,
-    } = useParams();
-
-    const {
-        hasRole,
-    } = useAuth();
-
-    const [
-        deletingId,
-        setDeletingId,
-    ] = useState<string | null>(null);
-
-    const [
-        department,
-        setDepartment,
-    ] = useState<Department | null>(null);
-
-    const [
-        arquivos,
-        setArquivos,
-    ] = useState<Arquivo[]>([]);
-
-    const [
-        page,
-        setPage,
-    ] = useState(1);
-
-    const [
-        totalPages,
-        setTotalPages,
-    ] = useState(1);
-
-    const [
-        totalItems,
-        setTotalItems,
-    ] = useState(0);
-
-    const [
-        search,
-        setSearch,
-    ] = useState("");
-
-    const [
-        searchTerm,
-        setSearchTerm,
-    ] = useState("");
-
-    const [
-        loading,
-        setLoading,
-    ] = useState(true);
-
-    const [
-        departmentLoading,
-        setDepartmentLoading,
-    ] = useState(true);
-
-    const [
-        downloadingId,
-        setDownloadingId,
-    ] = useState<string | null>(null);
-
-    const [
-        error,
-        setError,
-    ] = useState("");
-
+    const { departmentId = "" } = useParams();
+    const { hasRole, can } = useAuth();
+    const canUpload = can("arquivos.enviar") && (hasRole("Admin") || hasRole("Editor"));
+    const canDelete = can("arquivos.excluir") && hasRole("Admin");
+    const [params, setParams] = useSearchParams();
+    const search = params.get("q") ?? "";
+    const [input, setInput] = useState({ search, value: search });
+    const searchInput = input.search === search ? input.value : search;
+    const page = listPage(params);
+    const [container, setContainer] = useState<HTMLDivElement | null>(null);
+    const [retry, setRetry] = useState(0);
+    const [busy, setBusy] = useState<{ id: string; action: "download" | "delete" }>();
+    const [department, setDepartment] = useState<{
+        id: string; data?: Awaited<ReturnType<typeof getDepartmentById>>;
+    }>();
+    const [result, setResult] = useState<{
+        key: string; data?: Awaited<ReturnType<typeof getArquivos>>;
+    }>();
+    const key = JSON.stringify([departmentId, search, page, retry]);
+    const current = result?.key === key ? result : undefined;
+    const data = current?.data;
 
     useEffect(() => {
-        let ignore = false;
-
-        async function loadDepartment() {
-            if (!departmentId) {
-                setDepartmentLoading(false);
-                return;
-            }
-
-            setDepartmentLoading(true);
-
-            try {
-                const data =
-                    await getDepartmentById(
-                        departmentId
-                    );
-
-                if (!ignore) {
-                    setDepartment(
-                        data ?? null
-                    );
-                }
-            } catch (error) {
-                console.error(
-                    "Erro ao carregar departamento:",
-                    error
-                );
-
-                if (!ignore) {
-                    setDepartment(null);
-                }
-            } finally {
-                if (!ignore) {
-                    setDepartmentLoading(false);
-                }
-            }
-        }
-
-        loadDepartment();
-
-        return () => {
-            ignore = true;
-        };
-    }, [
-        departmentId,
-    ]);
-
+        let active = true;
+        getDepartmentById(departmentId).then(data => {
+            if (active) setDepartment({ id: departmentId, data });
+        }).catch(() => {
+            if (active) setDepartment({ id: departmentId });
+        });
+        return () => { active = false; };
+    }, [departmentId]);
 
     useEffect(() => {
-        let ignore = false;
+        let active = true;
+        getArquivos(page, search, departmentId).then(data => {
+            if (active) setResult({ key, data });
+        }).catch(() => {
+            if (active) setResult({ key });
+        });
+        return () => { active = false; };
+    }, [departmentId, search, page, key]);
 
-        async function loadArquivos() {
-            if (!departmentId) {
-                setLoading(false);
-                return;
-            }
+    function changeSearch(value: string) {
+        setInput({ search: value, value });
+        const next = withListPage(params, 1);
+        if (value) next.set("q", value);
+        else next.delete("q");
+        setParams(next);
+    }
 
-            setLoading(true);
-
-            try {
-                const data =
-                    await getArquivos(
-                        page,
-                        searchTerm,
-                        departmentId
-                    );
-
-                if (ignore) {
-                    return;
-                }
-
-                setArquivos(
-                    data.items
-                );
-
-                setTotalPages(
-                    Math.max(
-                        data.totalPages,
-                        1
-                    )
-                );
-
-                setTotalItems(
-                    data.totalItems
-                );
-
-                setError("");
-            } catch (error) {
-                console.error(
-                    "Erro ao carregar arquivos:",
-                    error
-                );
-
-                if (!ignore) {
-                    setArquivos([]);
-                    setTotalItems(0);
-
-                    setError(
-                        "Não foi possível carregar os arquivos."
-                    );
-                }
-            } finally {
-                if (!ignore) {
-                    setLoading(false);
-                }
-            }
-        }
-
-        loadArquivos();
-
-        return () => {
-            ignore = true;
-        };
-    }, [
-        departmentId,
-        page,
-        searchTerm,
-    ]);
-
-
-    function handleSearch(
-        event: React.FormEvent<HTMLFormElement>
-    ) {
+    function submitSearch(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-
-        setPage(1);
-
-        setSearchTerm(
-            search.trim()
-        );
+        changeSearch(String(new FormData(event.currentTarget).get("q") ?? "").trim());
     }
 
-
-    function handleClearSearch() {
-        setSearch("");
-        setSearchTerm("");
-        setPage(1);
-    }
-
-
-    async function handleDownload(
-        arquivo: Arquivo
-    ) {
-        setDownloadingId(
-            arquivo.id
-        );
-
-        setError("");
-
+    async function perform(file: Arquivo, action: "download" | "delete") {
+        if (busy) return;
+        setBusy({ id: file.id, action });
         try {
-            await downloadArquivo(
-                arquivo.id,
-                arquivo.name
-            );
-        } catch (error) {
-            const message = getOperationError(error, "Não foi possível baixar o arquivo.");
-            if (message) notify({ type: "error", message });
-        } finally {
-            setDownloadingId(
-                null
-            );
-        }
-    }
-
-
-    async function handleDelete(
-        arquivo: Arquivo
-    ) {
-        const confirmed =
-            window.confirm(
-                `Deseja excluir o arquivo "${arquivo.name}"? Essa ação não poderá ser desfeita.`
-            );
-
-        if (!confirmed) {
-            return;
-        }
-
-        setDeletingId(
-            arquivo.id
-        );
-
-        setError("");
-
-        try {
-            await deleteArquivo(
-                arquivo.id
-            );
-            notify({ type: "success", message: "Arquivo excluído com sucesso." });
-
-            const isLastItemOnPage =
-                arquivos.length === 1;
-
-            if (
-                isLastItemOnPage &&
-                page > 1
-            ) {
-                setPage(
-                    (current) =>
-                        current - 1
-                );
-
-                return;
+            if (action === "download") {
+                await downloadArquivo(file.id, file.name);
+                notify({ type: "success", message: "Download do arquivo iniciado." });
+            } else {
+                await deleteArquivo(file.id);
+                notify({ type: "success", message: "Arquivo excluído com sucesso." });
+                setRetry(value => value + 1);
             }
-
-            setArquivos(
-                (current) =>
-                    current.filter(
-                        (item) =>
-                            item.id !==
-                            arquivo.id
-                    )
-            );
-
-            setTotalItems(
-                (current) =>
-                    Math.max(
-                        current - 1,
-                        0
-                    )
-            );
-
-            setTotalPages(
-                () =>
-                    Math.max(
-                        Math.ceil(
-                            (totalItems - 1) / 8
-                        ),
-                        1
-                    )
-            );
         } catch (error) {
-            const message = getOperationError(error, "Não foi possível excluir o arquivo.");
+            const message = getOperationError(error, action === "download"
+                ? "Não foi possível baixar o arquivo." : "Não foi possível excluir o arquivo.");
             if (message) notify({ type: "error", message });
         } finally {
-            setDeletingId(
-                null
-            );
+            setBusy(undefined);
         }
     }
 
-
-    if (
-        departmentLoading
-    ) {
-        return (
-            <div
-                className={
-                    styles.loadingPage
-                }
-            >
-                <LoaderCircle
-                    size={24}
-                    className={
-                        styles.spinner
-                    }
-                />
-            </div>
-        );
-    }
-
-
-    if (
-        !departmentId ||
-        !department
-    ) {
-        return (
-            <div
-                className={
-                    styles.page
-                }
-            >
-                <div
-                    className={
-                        styles.empty
-                    }
-                >
-                    <FileText
-                        size={30}
-                    />
-
-                    <h2>
-                        Departamento não encontrado
-                    </h2>
-
-                    <p>
-                        Não foi possível localizar o departamento informado.
-                    </p>
-                </div>
-            </div>
-        );
-    }
-
+    const upload = withListPage(new URLSearchParams({ departmentId }), page);
+    if (search) upload.set("q", search);
+    const changePage = (value: number) => setParams(withListPage(params, value));
 
     return (
-        <div
-            className={
-                styles.page
-            }
-        >
-            <header
-                className={
-                    styles.header
-                }
-            >
-                <div
-                    className={
-                        styles.headerContent
-                    }
-                >
-                    <span
-                        className={
-                            styles.departmentName
-                        }
-                    >
-                        {department.name}
-                    </span>
-
-                    <h1>
-                        Arquivos
-                    </h1>
-
-                    <p>
-                        Arquivos e documentos disponíveis para este departamento.
+        <div className={styles.page} data-rw-theme={theme} ref={setContainer}>
+            {department?.id !== departmentId ? <p role="status">Carregando departamento…</p>
+                : !department.data ? <Callout tone="danger" role="alert" title="Departamento indisponível." />
+                : <>
+                    <DepartmentHeader departmentId={departmentId} name={department.data.name} active="arquivos"
+                        action={canUpload && <ButtonLink variant="primary" to={`/arquivos/novo?${upload}`}>
+                            <Plus size={17} aria-hidden="true" /> Adicionar arquivo
+                        </ButtonLink>} />
+                    <form className={styles.search} role="search" aria-label="Arquivos do departamento" onSubmit={submitSearch}>
+                        <Field label="Buscar arquivos">
+                            {props => <SearchInput {...props} name="q" value={searchInput}
+                            onChange={event => setInput({ search, value: event.target.value })} />}
+                        </Field>
+                        <Button type="submit">Buscar</Button>
+                        {search && <Button variant="ghost" onClick={() => changeSearch("")}>Limpar busca</Button>}
+                    </form>
+                    <p role="status" className={styles.count}>
+                        {!current ? "Carregando arquivos…" : data ? `${data.totalItems} arquivo(s)` : ""}
                     </p>
-                </div>
-
-                {hasRole("Admin") && (
-                    <Link
-                        to="/arquivos/novo"
-                        className={
-                            styles.createButton
-                        }
-                    >
-                        <Plus
-                            size={17}
-                        />
-
-                        <span>
-                            Adicionar arquivo
-                        </span>
-                    </Link>
-                )}
-            </header>
-
-
-            <DepartmentSections departmentId={department.id} active="arquivos" />
-
-            <div
-                className={
-                    styles.toolbar
-                }
-            >
-                <form
-                    className={
-                        styles.searchForm
-                    }
-                    onSubmit={
-                        handleSearch
-                    }
-                >
-                    <Search
-                        size={18}
-                        className={
-                            styles.searchIcon
-                        }
-                    />
-
-                    <input
-                        type="search"
-                        value={
-                            search
-                        }
-                        onChange={(
-                            event
-                        ) =>
-                            setSearch(
-                                event.target.value
-                            )
-                        }
-                        placeholder="Buscar arquivos..."
-                    />
-
-                    {search && (
-                        <button
-                            type="button"
-                            className={
-                                styles.clearSearch
-                            }
-                            onClick={
-                                handleClearSearch
-                            }
-                            aria-label="Limpar busca"
-                        >
-                            <X
-                                size={16}
-                            />
-                        </button>
-                    )}
-                </form>
-
-                <div
-                    className={
-                        styles.resultCount
-                    }
-                >
-                    <strong>
-                        {totalItems}
-                    </strong>
-
-                    <span>
-                        {totalItems === 1
-                            ? "arquivo"
-                            : "arquivos"}
-                    </span>
-                </div>
-            </div>
-
-
-            {searchTerm && (
-                <div
-                    className={
-                        styles.searchResult
-                    }
-                >
-                    Resultados para
-
-                    <strong>
-                        "{searchTerm}"
-                    </strong>
-
-                    <button
-                        type="button"
-                        onClick={
-                            handleClearSearch
-                        }
-                    >
-                        Limpar busca
-                    </button>
-                </div>
-            )}
-
-
-            {loading ? (
-                <div
-                    className={
-                        styles.loading
-                    }
-                >
-                    <LoaderCircle
-                        size={22}
-                        className={
-                            styles.spinner
-                        }
-                    />
-
-                    <span>
-                        Carregando arquivos...
-                    </span>
-                </div>
-            ) : error ? (
-                <div
-                    className={
-                        styles.error
-                    }
-                >
-                    {error}
-                </div>
-            ) : arquivos.length === 0 ? (
-                <div
-                    className={
-                        styles.empty
-                    }
-                >
-                    <div
-                        className={
-                            styles.emptyIcon
-                        }
-                    >
-                        <FileText
-                            size={26}
-                        />
-                    </div>
-
-                    <h2>
-                        {searchTerm
-                            ? "Nenhum arquivo encontrado"
-                            : "Nenhum arquivo cadastrado"}
-                    </h2>
-
-                    <p>
-                        {searchTerm
-                            ? "Tente buscar utilizando outro termo."
-                            : "Ainda não existem arquivos disponíveis neste departamento."}
-                    </p>
-                </div>
-            ) : (
-                <div
-                    className={
-                        styles.fileList
-                    }
-                >
-                    {arquivos.map(
-                        (
-                            arquivo
-                        ) => (
-                            <article
-                                key={
-                                    arquivo.id
-                                }
-                                className={
-                                    styles.fileCard
-                                }
-                            >
-                                <div
-                                    className={
-                                        styles.fileIcon
-                                    }
-                                >
-                                    <FileText
-                                        size={22}
-                                    />
-                                </div>
-
-                                <div
-                                    className={
-                                        styles.fileContent
-                                    }
-                                >
-                                    <div
-                                        className={
-                                            styles.fileHeading
-                                        }
-                                    >
-                                        <strong
-                                            className={
-                                                styles.fileName
-                                            }
-                                        >
-                                            {
-                                                arquivo.name
-                                            }
-                                        </strong>
-
-                                        <span
-                                            className={
-                                                styles.fileType
-                                            }
-                                        >
-                                            {
-                                                arquivo.type.toUpperCase()
-                                            }
-                                        </span>
+                    {current && (data ? data.items.length ? <ul className={styles.list}>
+                        {data.items.map(file => {
+                            const date = new Date(file.createdAt);
+                            return <li key={file.id} className={styles.file}>
+                                <FileText size={21} className={styles.icon} aria-hidden="true" />
+                                <div className={styles.fileContent}>
+                                    <h2>{file.name}</h2>
+                                    <div className={styles.meta}>
+                                        {file.type && <Badge>{file.type.toUpperCase()}</Badge>}
+                                        <span>{formatFileSize(file.sizeBytes)}</span>
+                                        <span>Adicionado em {Number.isNaN(date.getTime()) ? file.createdAt : dateFormat.format(date)}</span>
                                     </div>
-
-                                    <div
-                                        className={
-                                            styles.fileMetadata
-                                        }
-                                    >
-                                        <span>
-                                            {
-                                                formatFileSize(
-                                                    arquivo.sizeBytes
-                                                )
-                                            }
-                                        </span>
-
-                                        <span
-                                            className={
-                                                styles.metadataDivider
-                                            }
-                                        />
-
-                                        <span>
-                                            Adicionado em{" "}
-                                            {
-                                                formatDate(
-                                                    arquivo.createdAt
-                                                )
-                                            }
-                                        </span>
-                                    </div>
-
-                                    {hasRole("Admin") &&
-                                        arquivo.departments.length >
-                                            0 && (
-                                            <div
-                                                className={
-                                                    styles.departments
-                                                }
-                                            >
-                                                {arquivo.departments.map(
-                                                    (
-                                                        department
-                                                    ) => (
-                                                        <span
-                                                            key={
-                                                                department.id
-                                                            }
-                                                            className={
-                                                                styles.departmentBadge
-                                                            }
-                                                        >
-                                                            {
-                                                                department.name
-                                                            }
-                                                        </span>
-                                                    )
-                                                )}
-                                            </div>
-                                        )}
+                                    {hasRole("Admin") && file.departments.length > 0 &&
+                                        <p className={styles.departments}>Departamentos: {file.departments.map(item => item.name).join(", ")}</p>}
                                 </div>
-
-                                <div
-                                    className={
-                                        styles.fileActions
-                                    }
-                                >
-                                    <button
-                                        type="button"
-                                        className={
-                                            styles.downloadButton
-                                        }
-                                        disabled={
-                                            downloadingId ===
-                                            arquivo.id
-                                        }
-                                        onClick={() =>
-                                            handleDownload(
-                                                arquivo
-                                            )
-                                        }
-                                        aria-label={`Baixar ${arquivo.name}`}
-                                    >
-                                        {downloadingId ===
-                                        arquivo.id ? (
-                                            <LoaderCircle
-                                                size={17}
-                                                className={
-                                                    styles.spinner
-                                                }
-                                            />
-                                        ) : (
-                                            <Download
-                                                size={17}
-                                            />
-                                        )}
-
-                                        <span>
-                                            Baixar
-                                        </span>
-                                    </button>
-
-                                    {hasRole("Admin") && (
-                                        <button
-                                            type="button"
-                                            className={
-                                                styles.deleteButton
-                                            }
-                                            disabled={
-                                                deletingId ===
-                                                arquivo.id
-                                            }
-                                            onClick={() =>
-                                                handleDelete(
-                                                    arquivo
-                                                )
-                                            }
-                                            aria-label={`Excluir ${arquivo.name}`}
-                                        >
-                                            {deletingId ===
-                                            arquivo.id ? (
-                                                <LoaderCircle
-                                                    size={17}
-                                                    className={
-                                                        styles.spinner
-                                                    }
-                                                />
-                                            ) : (
-                                                <Trash2
-                                                    size={17}
-                                                />
-                                            )}
-
-                                            <span>
-                                                Excluir
-                                            </span>
-                                        </button>
-                                    )}
+                                <div className={styles.actions}>
+                                    <Button onClick={() => void perform(file, "download")} disabled={!!busy && busy.id !== file.id}
+                                        loading={busy?.id === file.id && busy.action === "download"}
+                                        aria-disabled={busy?.id === file.id && busy.action === "delete"} aria-label={`Baixar ${file.name}`}>
+                                        <Download size={17} aria-hidden="true" /> Baixar
+                                    </Button>
+                                    {canUpload && <ContentVisibilityEditor kind="arquivos" id={file.id} />}
+                                    {canDelete && <ConfirmDialog container={container} variant="danger"
+                                        trigger={<Button variant="ghost" disabled={!!busy} aria-label={`Excluir ${file.name}`}>
+                                            <Trash2 size={17} aria-hidden="true" /> Excluir
+                                        </Button>}
+                                        title="Excluir arquivo?" description={`“${file.name}” será removido permanentemente.`}
+                                        confirmLabel="Excluir arquivo" onConfirm={() => void perform(file, "delete")} />}
                                 </div>
-                            </article>
-                        )
-                    )}
-                </div>
-            )}
-
-
-            {!loading &&
-                !error &&
-                totalPages > 1 && (
-                    <div
-                        className={
-                            styles.pagination
-                        }
-                    >
-                        <span
-                            className={
-                                styles.paginationInfo
-                            }
-                        >
-                            Página{" "}
-                            <strong>
-                                {page}
-                            </strong>{" "}
-                            de{" "}
-                            <strong>
-                                {totalPages}
-                            </strong>
-                        </span>
-
-                        <div
-                            className={
-                                styles.paginationActions
-                            }
-                        >
-                            <button
-                                type="button"
-                                disabled={
-                                    page === 1
-                                }
-                                onClick={() =>
-                                    setPage(
-                                        (
-                                            current
-                                        ) =>
-                                            current -
-                                            1
-                                    )
-                                }
-                                aria-label="Página anterior"
-                            >
-                                <ChevronLeft
-                                    size={17}
-                                />
-
-                                Anterior
-                            </button>
-
-                            <button
-                                type="button"
-                                disabled={
-                                    page >=
-                                    totalPages
-                                }
-                                onClick={() =>
-                                    setPage(
-                                        (
-                                            current
-                                        ) =>
-                                            current +
-                                            1
-                                    )
-                                }
-                                aria-label="Próxima página"
-                            >
-                                Próxima
-
-                                <ChevronRight
-                                    size={17}
-                                />
-                            </button>
-                        </div>
-                    </div>
-                )}
+                            </li>;
+                        })}
+                    </ul> : <EmptyState title="Nenhum arquivo encontrado"
+                        description={search ? "Experimente outro termo ou limpe a busca." : "Os arquivos disponíveis neste departamento aparecem aqui."}
+                        action={page > 1 ? <Button onClick={() => changePage(Math.max(data.totalPages, 1))}>Voltar à última página</Button>
+                            : search ? <Button onClick={() => changeSearch("")}>Limpar busca</Button> : undefined} />
+                        : <Callout tone="danger" role="alert" title="Não foi possível carregar os arquivos.">
+                            <Button onClick={() => setRetry(value => value + 1)}>Tentar novamente</Button>
+                        </Callout>)}
+                    {data && data.totalPages > 1 && page <= data.totalPages &&
+                        <Pagination page={page} totalPages={data.totalPages} onChange={changePage} label="Páginas de arquivos" />}
+                </>}
         </div>
     );
 }

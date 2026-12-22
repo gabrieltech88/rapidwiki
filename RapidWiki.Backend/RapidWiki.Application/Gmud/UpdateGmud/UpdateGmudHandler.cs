@@ -19,15 +19,17 @@ public class UpdateGmudHandler : IRequestHandler<UpdateGmudRequest, Guid>
 
     public async Task<Guid> Handle(UpdateGmudRequest request, CancellationToken cancellationToken)
     {
-        var gmud = await GmudSuporte.CarregarAsync(_gmudRepository, request.Id, cancellationToken);
-        var dados = request.ParaDados();
-
-        await GmudSuporte.ValidarReferenciasAsync(dados, _usuarioRepository, cancellationToken);
-
-        gmud.Atualizar(_currentUser.Id, dados);
-
-        await _gmudRepository.SalvarAsync(cancellationToken);
-
-        return gmud.Id;
+        return await _gmudRepository.ConfirmarTransicaoAsync(request.Id, async gmud =>
+        {
+            var dados = request.ParaDados();
+            var tipoMudou = dados.Tipo != gmud.Tipo;
+            var departamentos = await _gmudRepository.CarregarDepartamentosImpactadosAsync(
+                request.DepartamentoImpactadoIds, cancellationToken);
+            await GmudSuporte.ValidarReferenciasAsync(dados, _usuarioRepository, cancellationToken);
+            await _gmudRepository.AplicarCatalogosAsync(gmud, request.ParaSelecaoCatalogo(), cancellationToken);
+            gmud.Atualizar(_currentUser.Id, dados with { AmbientesAfetados = gmud.AmbientesAfetados }, departamentos);
+            if (tipoMudou)
+                await _gmudRepository.ExigirTipoAtivoAsync(dados.Tipo, cancellationToken);
+        }, cancellationToken);
     }
 }

@@ -1,10 +1,11 @@
+using RapidWiki.Application.Common.Authorization;
 using System.ComponentModel.DataAnnotations;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RapidWiki.Api.Authentication;
 using RapidWiki.Application.AprovarEmergencialGmud;
 using RapidWiki.Application.CancelarGmud;
-using RapidWiki.Application.Common.Authorization;
 using RapidWiki.Application.CreateGmud;
 using RapidWiki.Application.DeleteGmud;
 using RapidWiki.Application.EncerrarExecucaoGmud;
@@ -12,6 +13,7 @@ using RapidWiki.Application.EnviarGmud;
 using RapidWiki.Application.Exceptions;
 using RapidWiki.Application.ExportarGmudPdf;
 using RapidWiki.Application.GetAmbientesGmud;
+using RapidWiki.Application.Gmuds;
 using RapidWiki.Application.GetGmudById;
 using RapidWiki.Application.GetGmuds;
 using RapidWiki.Application.GetUsuariosGmud;
@@ -35,7 +37,6 @@ namespace RapidWiki.Api.Controllers;
 [Route("app/v1/gmud")]
 public class GmudController : ControllerBase
 {
-    private const string Gestores = $"{Roles.Admin}, {Roles.Editor}";
 
     private readonly ISender _sender;
 
@@ -44,21 +45,21 @@ public class GmudController : ControllerBase
         _sender = sender;
     }
 
-    [Authorize]
+    [Authorize(Permissions.Gmuds.Listar)]
     [HttpGet("get_gmuds")]
     public async Task<IActionResult> GetGmuds([FromQuery] GetGmudsRequest request)
     {
         return Ok(await _sender.Send(request));
     }
 
-    [Authorize]
+    [Authorize(Permissions.Gmuds.Consultar)]
     [HttpGet("get_gmud_by_id/{id:guid}")]
     public async Task<IActionResult> GetGmudById(Guid id)
     {
         return Ok(await _sender.Send(new GetGmudByIdRequest(id)));
     }
 
-    [Authorize]
+    [Authorize(Permissions.Gmuds.ExportarPdf)]
     [HttpGet("{id:guid}/pdf")]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/pdf")]
@@ -77,21 +78,26 @@ public class GmudController : ControllerBase
         }
     }
 
-    [Authorize(Roles = Gestores)]
+    [Authorize(Permissions.Gmuds.ListarParticipantes)]
     [HttpGet("get_usuarios")]
     public async Task<IActionResult> GetUsuarios()
     {
         return Ok(await _sender.Send(new GetUsuariosGmudRequest()));
     }
 
-    [Authorize]
+    [Authorize(Permissions.Gmuds.ListarAmbientes)]
     [HttpGet("get_ambientes")]
-    public async Task<IActionResult> GetAmbientes()
+    public async Task<IActionResult> GetAmbientes([FromQuery] bool historico = false)
     {
-        return Ok(await _sender.Send(new GetAmbientesGmudRequest()));
+        return Ok(await _sender.Send(new GetAmbientesGmudRequest(historico)));
     }
 
-    [Authorize(Roles = Gestores)]
+    [Authorize(Permissions.Gmuds.ListarAmbientes)]
+    [HttpGet("catalogos")]
+    public async Task<IActionResult> GetCatalogos(CancellationToken ct) =>
+        Ok(await _sender.Send(new ListarCatalogoGmudRequest(), ct));
+
+    [Authorize(Permissions.Gmuds.Criar)]
     [HttpPost("create_gmud")]
     public async Task<IActionResult> CreateGmud([FromBody] CreateGmudRequest request)
     {
@@ -99,14 +105,14 @@ public class GmudController : ControllerBase
         return Created(string.Empty, id);
     }
 
-    [Authorize(Roles = Gestores)]
+    [Authorize(Permissions.Gmuds.Atualizar)]
     [HttpPut("update_gmud")]
     public async Task<IActionResult> UpdateGmud([FromBody] UpdateGmudRequest request)
     {
         return Ok(await _sender.Send(request));
     }
 
-    [Authorize(Roles = Gestores)]
+    [Authorize(Permissions.Gmuds.Excluir)]
     [HttpDelete("delete_gmud/{id:guid}")]
     public async Task<IActionResult> DeleteGmud(Guid id)
     {
@@ -114,7 +120,7 @@ public class GmudController : ControllerBase
         return NoContent();
     }
 
-    [Authorize(Roles = Gestores)]
+    [Authorize(Permissions.Gmuds.Enviar)]
     [HttpPost("{id:guid}/enviar")]
     public async Task<IActionResult> Enviar(Guid id)
     {
@@ -122,7 +128,7 @@ public class GmudController : ControllerBase
         return NoContent();
     }
 
-    [Authorize]
+    [Authorize(Permissions.Gmuds.AprovarEmergencial)]
     [HttpPost("{id:guid}/aprovar")]
     public async Task<IActionResult> AprovarEmergencial(Guid id, [FromBody] ParecerBody body)
     {
@@ -130,7 +136,7 @@ public class GmudController : ControllerBase
         return NoContent();
     }
 
-    [Authorize(Roles = Gestores)]
+    [Authorize(Permissions.Gmuds.Cancelar)]
     [HttpPost("{id:guid}/cancelar")]
     public async Task<IActionResult> Cancelar(Guid id, [FromBody] MotivoBody body)
     {
@@ -138,7 +144,7 @@ public class GmudController : ControllerBase
         return NoContent();
     }
 
-    [Authorize]
+    [Authorize(Permissions.Gmuds.IniciarExecucao)]
     [HttpPost("{id:guid}/iniciar_execucao")]
     public async Task<IActionResult> IniciarExecucao(Guid id)
     {
@@ -146,7 +152,7 @@ public class GmudController : ControllerBase
         return NoContent();
     }
 
-    [Authorize]
+    [Authorize(Permissions.Gmuds.RegistrarPasso)]
     [HttpPut("{id:guid}/passos/{passoId:guid}")]
     public async Task<IActionResult> RegistrarPasso(Guid id, Guid passoId, [FromBody] StatusPassoBody body)
     {
@@ -154,7 +160,7 @@ public class GmudController : ControllerBase
         return NoContent();
     }
 
-    [Authorize]
+    [Authorize(Permissions.Gmuds.RegistrarComunicacao)]
     [HttpPut("{id:guid}/comunicacoes/{comunicacaoId:guid}")]
     public async Task<IActionResult> RegistrarComunicacao(Guid id, Guid comunicacaoId, [FromBody] ComunicacaoBody body)
     {
@@ -162,7 +168,7 @@ public class GmudController : ControllerBase
         return NoContent();
     }
 
-    [Authorize]
+    [Authorize(Permissions.Gmuds.RegistrarValidacao)]
     [HttpPut("{id:guid}/validacao")]
     public async Task<IActionResult> RegistrarValidacao(Guid id, [FromBody] ValidacaoBody body)
     {
@@ -170,7 +176,7 @@ public class GmudController : ControllerBase
         return NoContent();
     }
 
-    [Authorize]
+    [Authorize(Permissions.Gmuds.EncerrarExecucao)]
     [HttpPost("{id:guid}/encerrar_execucao")]
     public async Task<IActionResult> EncerrarExecucao(Guid id, [FromBody] EncerramentoBody body)
     {
@@ -178,7 +184,7 @@ public class GmudController : ControllerBase
         return NoContent();
     }
 
-    [Authorize]
+    [Authorize(Permissions.Gmuds.RegistrarAvaliacao)]
     [HttpPut("{id:guid}/avaliacao")]
     public async Task<IActionResult> RegistrarAvaliacao(Guid id, [FromBody] AvaliacaoBody body)
     {
@@ -186,7 +192,7 @@ public class GmudController : ControllerBase
         return NoContent();
     }
 
-    [Authorize]
+    [Authorize(Permissions.Gmuds.RegistrarOcorrencia)]
     [HttpPost("{id:guid}/ocorrencias")]
     public async Task<IActionResult> RegistrarOcorrencia(Guid id, [FromBody] OcorrenciaBody body)
     {
